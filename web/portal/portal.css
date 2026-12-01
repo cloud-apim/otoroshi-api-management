@@ -100,7 +100,7 @@ a.pt-announce:hover { border-color: var(--accent-border); box-shadow: var(--shad
 
 /* ------------------------------------------------------------------ api page */
 .pt-api-head { border-bottom: 1px solid var(--border); background: linear-gradient(180deg, var(--surface) 0%, var(--bg) 100%); padding-top: 24px; }
-.pt-api-head .tabs { border-bottom: 0; }
+.pt-api-head .tabs { box-shadow: none; }
 .pt-two-col { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 24px; align-items: start; }
 @media (max-width: 960px) { .pt-two-col { grid-template-columns: 1fr; } }
 .pt-url { display: block; padding: 8px 10px; border-radius: 8px; overflow-x: auto; white-space: nowrap; }
