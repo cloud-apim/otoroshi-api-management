@@ -907,33 +907,54 @@ function Catalogs() {
   );
 }
 
-// a complete export, re-importable elsewhere
+// the workspace, whole, re-importable elsewhere: its secrets left out, or sealed with a passphrase
 function Exchange() {
   const { wapi, slug } = useWs();
   const toast = useToast();
+  const [passphrase, setPassphrase] = useState('');
+  const [busy, setBusy] = useState(false);
   const [text, setText] = useState('');
+  const [importPassphrase, setImportPassphrase] = useState('');
+  const [report, setReport] = useState(null);
+  let parsed = null;
+  try {
+    parsed = text ? JSON.parse(text) : null;
+  } catch (e) {}
+  const sealed = !!parsed?.secrets;
+  const download = async () => {
+    setBusy(true);
+    try {
+      const doc = passphrase ? await wapi.post('/export', { passphrase }) : await wapi.get('/export');
+      const blob = new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `${slug}-export.json`;
+      a.click();
+    } catch (e) {
+      toast(errorMessage(e), 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
-    <div className="grid-2">
+    <div className="grid-2" style={{ alignItems: 'start' }}>
       <div className="card">
         <div className="card-head">
           <Icon name="download" />
           <h3>{tr('Export')}</h3>
         </div>
         <div className="card-body col">
-          <p className="muted small">{tr('Every api (one document per api-version, plans inside, documentation and snapshots beside it), application and subscription of the workspace.')}</p>
-          <button
-            className="btn"
-            style={{ alignSelf: 'flex-start' }}
-            onClick={async () => {
-              const doc = await wapi.get('/export');
-              const blob = new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' });
-              const a = document.createElement('a');
-              a.href = URL.createObjectURL(blob);
-              a.download = `${slug}-export.json`;
-              a.click();
-            }}
-          >
-            <Icon name="download" /> {tr('Download export')}
+          <p className="muted small" style={{ margin: 0 }}>
+            {tr('The whole workspace: its settings and its portal, its members and their roles, its teams, metadata fields, the entities of the gateway it may reference, its policy groups, shared resources and dictionaries with their versions, its APIs with their documentation, snapshots, announcements and reviews, its applications and their credentials, subscriptions, conversations, requests to join, webhooks, catalogs and audit exporters.')}
+          </p>
+          <p className="faint small" style={{ margin: 0 }}>
+            {tr('Left in the installation: what it recorded about what happened — the audit trail, the deliveries, the notifications, the drift reports, the history of the deployments, the payment events, the analytics. The passwords of the people never leave it.')}
+          </p>
+          <Field label={tr('Passphrase')} hint={tr('to carry the secrets — the keys of the applications, the secrets of the webhooks, the headers of the catalogs, the secrets of the shared resources —, sealed with it; 12 characters at least. Without it, they are left out: an import into this installation keeps the ones it has.')}>
+            <Input value={passphrase} onChange={setPassphrase} type="password" autoComplete="new-password" placeholder={tr('none: the secrets are left out')} />
+          </Field>
+          <button className="btn" style={{ alignSelf: 'flex-start' }} disabled={busy || (passphrase && passphrase.length < 12)} onClick={download}>
+            <Icon name="download" /> {passphrase ? tr('Download, its secrets sealed') : tr('Download, without its secrets')}
           </button>
         </div>
       </div>
@@ -943,12 +964,15 @@ function Exchange() {
           <h3>{tr('Import')}</h3>
         </div>
         <div className="card-body col">
-          <p className="muted small">{tr('Idempotent: objects are upserted by id, snapshots are never rewritten, and nothing is deployed. Paste an export document, or load a file and review it.')}</p>
+          <p className="muted small" style={{ margin: 0 }}>
+            {tr('Idempotent: every object upserted by its id, the versions and the snapshots never rewritten. Nothing is deployed nor written to the gateway, and the catalogs come disabled. A person the installation does not have gets an account, without a password. Paste an export, or load a file and review it.')}
+          </p>
           <div className="row">
             <FileButton
               accept=".json,application/json"
               onFile={(content, file) => {
                 setText(content);
+                setReport(null);
                 toast(tr('{0} loaded — review it, then import', [file.name]));
               }}
             >
@@ -956,25 +980,69 @@ function Exchange() {
             </FileButton>
           </div>
           <CodeEditor value={text} onChange={setText} language="json" minHeight={140} maxHeight={360} ariaLabel={tr('export document')} placeholder={tr('paste an export document')} />
+          {sealed && (
+            <Field label={tr('Passphrase of the export')} hint={tr('its secrets are sealed with it')}>
+              <Input value={importPassphrase} onChange={setImportPassphrase} type="password" autoComplete="off" />
+            </Field>
+          )}
           <button
             className="btn primary"
             style={{ alignSelf: 'flex-start' }}
-            disabled={!text}
+            disabled={!parsed || busy || (sealed && !importPassphrase)}
             onClick={async () => {
+              setBusy(true);
               try {
-                const res = await wapi.post('/import', JSON.parse(text));
-                toast(tr('Imported: {0}', [JSON.stringify(res.imported)]));
+                setReport(await wapi.post('/import', { document: parsed, passphrase: importPassphrase || null }));
                 setText('');
+                setImportPassphrase('');
               } catch (e) {
                 toast(errorMessage(e), 'error');
+              } finally {
+                setBusy(false);
               }
             }}
           >
             {tr('Import')}
           </button>
+          {report && <ImportReport report={report} />}
         </div>
       </div>
     </div>
+  );
+}
+
+// what an import did, and what is left to do
+function ImportReport({ report }) {
+  const { slug } = useWs();
+  const toWrite = report.to_write_to_the_gateway || {};
+  return (
+    <Callout kind="positive">
+      <div className="col gap-6">
+        <div className="bold">{tr('Imported')}</div>
+        <div className="small">
+          {Object.entries(report.imported || {})
+            .map(([k, n]) => `${n} ${k.replace(/_/g, ' ')}`)
+            .join(' · ')}
+        </div>
+        {report.accounts_created?.length > 0 && (
+          <div className="small">{tr('Accounts made, without a password — they sign in through an identity provider, or an administrator gives them one: {0}', [report.accounts_created.join(', ')])}</div>
+        )}
+        {(toWrite.shared_entities?.length > 0 || toWrite.dictionaries?.length > 0) && (
+          <div className="small">
+            <Tr
+              text={'Not written to the gateway yet — their pages do it: {0}'}
+              args={[[...(toWrite.shared_entities || []), ...(toWrite.dictionaries || [])].join(', ')]}
+            />
+          </div>
+        )}
+        {report.catalogs_disabled?.length > 0 && (
+          <div className="small">
+            <Tr text={'Catalogs disabled, to enable in {0}: {1}'} args={[<Link to={`/ws/${slug}/settings/catalogs`}>{tr('Catalogs')}</Link>, report.catalogs_disabled.join(', ')]} />
+          </div>
+        )}
+        <div className="small">{tr('The APIs are deployed, and the subscriptions synchronised with the gateway, by an explicit act.')}</div>
+      </div>
+    </Callout>
   );
 }
 

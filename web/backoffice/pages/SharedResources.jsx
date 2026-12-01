@@ -400,6 +400,8 @@ function EntityEditor({ r, reload }) {
                   <div className="row">
                     {projection.status === 'synced' ? (
                       <StatusBadge status="synced" label={tr('written')} />
+                    ) : projection.status === 'imported' ? (
+                      <StatusBadge status="created" label={tr('imported, not written yet')} />
                     ) : projection.status === 'error' ? (
                       <StatusBadge status="error" label={tr('refused')} />
                     ) : (

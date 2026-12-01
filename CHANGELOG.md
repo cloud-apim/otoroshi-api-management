@@ -5,6 +5,18 @@ The notes of each release: the section of a version is the body of its GitHub re
 
 ## Unreleased
 
+- **The export of a workspace is the whole workspace**: it carried its teams, APIs, applications and
+  subscriptions only — its policy groups, shared resources and dictionaries were left out, and an API
+  that pinned one could not be published again where it was imported. It now carries everything the
+  workspace is made of: its settings and portal, its people by their email and their roles, teams and
+  their members, metadata fields, policy groups, shared resources and dictionaries with their versions,
+  announcements, reviews, credentials, conversations, requests to join, webhooks, catalogs, audit
+  exporters. What the installation recorded about what happened stays in it, and so do the passwords.
+  The secrets are left out (`{"$secret": "omitted"}`), or carried sealed with a passphrase
+  (`POST …/export`, `otoroshi-apim export --passphrase`, `APIM_EXPORT_PASSPHRASE`). The import makes the
+  accounts it lacks, without a password, deploys nothing — the shared entities and the dictionaries are
+  written to the gateway, the catalogs enabled, by an explicit act after it (a dictionary has **Write it
+  to the gateway** now) —, and never takes over the objects of another workspace.
 - **The entities of the gateway a workspace may reference from its flows** (#7): many plugins work
   with another entity of the gateway — the `Authentication` plugin an auth module, others a
   certificate, a workflow, an AI provider, a threat policy. A workspace administrator makes them

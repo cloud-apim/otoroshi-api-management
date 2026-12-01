@@ -4,117 +4,14 @@
 
 import { db, newId, slugify } from '../db/index.js';
 import { badRequest, forbidden } from '../http/router.js';
-import { isTeamMember, maskWorkspace } from './identity.js';
+import { isTeamMember } from './identity.js';
 import { audit } from './audit.js';
 import { normalizeDraft } from './model.js';
 import { refsToIds, refsToNames } from './references.js';
 export { inlinePageFiles } from './page-files.js';
 
-export const EXPORT_KIND = 'otoroshi-apim.io/WorkspaceExport';
-
-export async function exportWorkspace(ws) {
-  const teams = await db`select id, name, description, personal, side, metadata from teams where workspace_id = ${ws.id} order by created_at`;
-  const apiRows = await db`select * from apis where workspace_id = ${ws.id} order by created_at`;
-  const apis = [];
-  for (const a of apiRows) {
-    const pages = await db`select id, parent_id, slug, position, title, content from api_doc_pages where api_id = ${a.id} order by position`;
-    const snapshots = await db`select id, number, content, comment, published_at from api_snapshots where api_id = ${a.id} order by number`;
-    apis.push({
-      kind: 'otoroshi-apim.io/Api',
-      id: a.id,
-      slug: a.slug,
-      name: a.name,
-      version: a.version,
-      description: a.description,
-      team_id: a.team_id,
-      tags: a.tags,
-      visibility: a.visibility,
-      acl: a.acl,
-      lifecycle: a.lifecycle,
-      previous_version_id: a.previous_version_id,
-      metadata: a.metadata,
-      categories: a.categories || [],
-      featured: !!a.featured,
-      draft: normalizeDraft(a.draft),
-      pages,
-      snapshots,
-    });
-  }
-  const applications = await db`select id, team_id, name, description, client_id, certificates, metadata, shared_credential from applications where workspace_id = ${ws.id}`;
-  const subscriptions = await db`select id, api_id, plan_id, application_id, auth_kind, status, request, review, payment, dates, history, metadata, shares_credential
-    from subscriptions where workspace_id = ${ws.id}`;
-  return {
-    kind: EXPORT_KIND,
-    version: 1,
-    exported_at: new Date().toISOString(),
-    // the secret of the identity provider of the portal stays in the installation
-    workspace: { slug: ws.slug, name: ws.name, description: ws.description, portal: maskWorkspace(ws).portal },
-    teams,
-    apis,
-    applications,
-    subscriptions,
-    // the entities of the gateway its flows may reference: their type and id, the gateway's
-    gateway_entities: (await db`select type, entity_id as id, name, attributes from gateway_entity_refs where workspace_id = ${ws.id} order by type, name`),
-  };
-}
-
-// Import is idempotent: objects are upserted by id. Snapshots are append-only, an existing one is
-// never rewritten. Nothing is deployed: deploying stays an explicit act.
-export async function importWorkspace(ctx, ws, doc) {
-  if (doc?.kind !== EXPORT_KIND) throw badRequest(`expected a document of kind ${EXPORT_KIND}`);
-  const stats = { teams: 0, apis: 0, pages: 0, snapshots: 0, applications: 0, subscriptions: 0 };
-  await db.begin(async (tx) => {
-    for (const t of doc.teams || []) {
-      // an export made before the sides: a personal team is the portal's, any other the console's
-      const side = t.side === 'portal' || t.side === 'console' ? t.side : t.personal ? 'portal' : 'console';
-      await tx`insert into teams (id, workspace_id, name, description, personal, side, metadata) values (${t.id}, ${ws.id}, ${t.name}, ${t.description || ''}, ${!!t.personal}, ${side}, ${t.metadata || {}})
-        on conflict (id) do update set name = excluded.name, description = excluded.description`;
-      stats.teams++;
-    }
-    // the entities of the gateway its flows may reference, as exported: the gateway is not asked —
-    // a reference it no longer has is reported by the validation of a draft
-    for (const g of doc.gateway_entities || []) {
-      if (!g?.type || !g?.id) continue;
-      await tx`insert into gateway_entity_refs (workspace_id, type, entity_id, name, attributes, created_by)
-        values (${ws.id}, ${g.type}, ${g.id}, ${g.name || ''}, ${g.attributes || {}}, ${ctx.user?.email || null})
-        on conflict ((coalesce(workspace_id, '')), type, entity_id) do nothing`;
-    }
-    for (const a of doc.apis || []) {
-      await tx`insert into apis (id, workspace_id, team_id, slug, name, version, description, tags, visibility, acl, lifecycle, previous_version_id, draft, metadata, categories, featured)
-        values (${a.id}, ${ws.id}, ${a.team_id || null}, ${a.slug}, ${a.name}, ${a.version}, ${a.description || ''}, ${a.tags || []}, ${a.visibility || 'public'},
-          ${a.acl || []}, ${a.lifecycle || 'created'}, ${a.previous_version_id || null}, ${normalizeDraft(a.draft)}, ${a.metadata || {}}, ${a.categories || []}, ${!!a.featured})
-        on conflict (id) do update set name = excluded.name, description = excluded.description, tags = excluded.tags, visibility = excluded.visibility,
-          acl = excluded.acl, draft = excluded.draft, team_id = excluded.team_id, categories = excluded.categories, featured = excluded.featured, draft_updated_at = now()`;
-      stats.apis++;
-      for (const p of a.pages || []) {
-        await tx`insert into api_doc_pages (id, api_id, parent_id, slug, position, title, content)
-          values (${p.id || newId('page')}, ${a.id}, ${p.parent_id || null}, ${p.slug}, ${p.position || 0}, ${p.title || {}}, ${p.content || {}})
-          on conflict (id) do update set slug = excluded.slug, position = excluded.position, title = excluded.title, content = excluded.content`;
-        stats.pages++;
-      }
-      for (const s of a.snapshots || []) {
-        const r = await tx`insert into api_snapshots (id, api_id, number, content, comment, published_at)
-          values (${s.id}, ${a.id}, ${s.number}, ${s.content}, ${s.comment || ''}, ${s.published_at || new Date()}) on conflict do nothing returning id`;
-        stats.snapshots += r.length;
-      }
-    }
-    for (const app of doc.applications || []) {
-      await tx`insert into applications (id, workspace_id, team_id, name, description, client_id, certificates, metadata, shared_credential)
-        values (${app.id}, ${ws.id}, ${app.team_id}, ${app.name}, ${app.description || ''}, ${app.client_id || null}, ${app.certificates || []}, ${app.metadata || {}}, ${!!app.shared_credential})
-        on conflict (id) do update set name = excluded.name, description = excluded.description, client_id = excluded.client_id, shared_credential = excluded.shared_credential`;
-      stats.applications++;
-    }
-    for (const s of doc.subscriptions || []) {
-      await tx`insert into subscriptions (id, workspace_id, api_id, plan_id, application_id, auth_kind, status, request, review, payment, dates, history, metadata, projection, shares_credential)
-        values (${s.id}, ${ws.id}, ${s.api_id}, ${s.plan_id}, ${s.application_id}, ${s.auth_kind}, ${s.status}, ${s.request || {}}, ${s.review || {}},
-          ${s.payment || {}}, ${s.dates || {}}, ${s.history || []}, ${s.metadata || {}}, ${{ status: 'none' }}, ${!!s.shares_credential})
-        on conflict (id) do nothing`;
-      stats.subscriptions++;
-    }
-  });
-  await audit(ctx, { action: 'workspace.import', workspaceId: ws.id, entityKind: 'workspace', entityId: ws.id, summary: `import: ${JSON.stringify(stats)}` });
-  return { imported: stats };
-}
+// the export of a workspace, whole: server/domain/workspace-exchange.js
+export { EXPORT_KIND, exportWorkspace, importWorkspace } from './workspace-exchange.js';
 
 // ---------------------------------------------------------------- declarative documents
 // The declarative unit is the api-version: one document carries the api and its plans, with its

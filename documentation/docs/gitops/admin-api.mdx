@@ -126,7 +126,43 @@ curl -X POST http://localhost:9000/api/audit/exporters \
 
 ## Export and import
 
-`GET …/export` returns the whole workspace — teams, every API (one document per API-version, with
-its documentation pages and snapshot history), applications and subscriptions — and `POST …/import`
-re-imports it elsewhere. Import is idempotent: objects are upserted by id, snapshots are
-never rewritten, and nothing is deployed.
+`GET …/export` returns the **whole workspace**, as one document (`otoroshi-apim.io/WorkspaceExport`,
+version 2):
+
+- its settings — name, description, metadata, portal and its design, payments, email, the domains of
+  its APIs, the kinds of shared entities it excludes, whether it creates shared resources — and its
+  typed metadata fields;
+- its **people**, by their email: the members of the console and the users of the portal with their
+  roles and metadata, the teams and their members;
+- the entities of the gateway it may reference, its **policy groups**, **shared resources** and
+  **dictionaries**, each with its versions;
+- its **APIs** — one document per API-version, its documentation pages and its snapshots —, their
+  announcements and reviews;
+- its **applications** and their credentials, its **subscriptions**, its conversations and the requests
+  to join it;
+- its **webhooks**, **catalogs** and **audit exporters**, and the published versions and assets of its
+  portal.
+
+What the installation recorded about what happened stays in it: the audit trail, the deliveries of
+emails and webhooks, the notifications, the drift reports, the history of the deployments, the payment
+events and usage reports, the analytics. A password never leaves it.
+
+**The secrets** — the keys of the applications, the secrets of the webhooks, the headers of the
+catalogs, of the audit exporters and of the sources of the dictionaries, the client secret of the
+portal's identity provider, the secrets the plans and the shared resources hold — are sealed by the
+product with the key of its installation, which no other installation has. `GET …/export` leaves them
+out, each marked `{"$secret": "omitted"}`. `POST …/export` with `{"passphrase": "…"}` (12 characters at
+least) carries them sealed with it — scrypt, then AES-256-GCM —, never in clear. A secret in the
+configuration of a plugin is a configuration like the rest: give a vault reference
+(`${vault://…}`) rather than the secret.
+
+`POST …/import` takes the document, or `{"document": …, "passphrase": "…"}`. It is **idempotent** —
+every object upserted by its id, the versions and the snapshots never rewritten — and **deploys
+nothing**: the APIs are deployed, the subscriptions synchronised, the shared entities and the
+dictionaries written to the gateway, and the catalogs (imported disabled) enabled, by an explicit act
+after it. A secret left out keeps the value the installation has, or none. A person the installation
+does not have gets an account, without a password: they sign in through an identity provider, or an
+administrator gives them one. An object that belongs to another workspace of the installation is never
+taken over: an export goes into another installation, or back into its own workspace. The answer says
+what was imported, the accounts made, what is left to write to the gateway, the catalogs disabled.
+

@@ -158,7 +158,8 @@ describe('the entities of the gateway a workspace may reference', () => {
   test('carried by the export of a workspace; gone from the gateway, said by the validation', async () => {
     const doc = await ok('GET', w('/export'));
     expect(doc.gateway_entities).toEqual([{ type: TYPE, id: BASIC, name: `Directory ${RUN}`, attributes: { type: 'basic' } }]);
-    await ok('POST', w('/import', WS2), { ...doc, teams: [], apis: [], applications: [], subscriptions: [] });
+    // its selection alone, carried to another workspace: the rest of the export belongs to the first one
+    await ok('POST', w('/import', WS2), { kind: doc.kind, version: doc.version, gateway_entities: doc.gateway_entities });
     expect((await ok('GET', w('/gateway-entities', WS2))).usable.map((u) => u.id)).toEqual([BASIC]);
     // the gateway deletes it: still usable here, reported as gone
     await otoroshi('DELETE', `${AUTH_MODULES}/${BASIC}`);

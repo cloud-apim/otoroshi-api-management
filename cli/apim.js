@@ -141,8 +141,9 @@ ${SETUP_HELP}
                                        prices of the plans; xlsx and csv written to --out (or the name
                                        the server gives) — the periods are in UTC
   audit <ws> [--limit n] [--q text]
-  export <ws>                           full export, re-importable
-  import <ws> -f <file>
+  export <ws> [--passphrase p]         the whole workspace, re-importable — its secrets sealed with the passphrase
+                                       (better: APIM_EXPORT_PASSPHRASE), or left out
+  import <ws> -f <file> [--passphrase p]   idempotent; deploys nothing, writes nothing to the gateway, catalogs disabled
 `;
 
 function parseArgs(argv) {
@@ -836,11 +837,23 @@ async function main() {
       const target = `/workspaces/${flags['to-workspace'] || sub}/promotions`;
       return printPromotion(await callAt(to, need(flags['to-token'] || process.env.APIM_TO_TOKEN, '--to-token (or APIM_TO_TOKEN)'), 'POST', target, { document: doc, ...opts }));
     }
-    case 'export':
-      return console.log(JSON.stringify(await call('GET', `${ws(sub)}/export`), null, 2));
+    case 'export': {
+      // its secrets sealed with a passphrase — from APIM_EXPORT_PASSPHRASE rather than the command line —, or left out
+      const passphrase = typeof flags.passphrase === 'string' ? flags.passphrase : process.env.APIM_EXPORT_PASSPHRASE || null;
+      const doc = passphrase ? await call('POST', `${ws(sub)}/export`, { passphrase }) : await call('GET', `${ws(sub)}/export`);
+      return console.log(JSON.stringify(doc, null, 2));
+    }
     case 'import': {
       const doc = JSON.parse(readFileSync(need(flags.file, '-f <file>'), 'utf8'));
-      return print(await call('POST', `${ws(sub)}/import`, doc));
+      const passphrase = typeof flags.passphrase === 'string' ? flags.passphrase : process.env.APIM_EXPORT_PASSPHRASE || null;
+      const r = await call('POST', `${ws(sub)}/import`, { document: doc, passphrase });
+      if (OUTPUT !== 'table') return print(r);
+      console.log(Object.entries(r.imported).map(([k, n]) => `${n} ${k.replace(/_/g, ' ')}`).join(', '));
+      if (r.accounts_created.length) console.log(`accounts made, without a password: ${r.accounts_created.join(', ')}`);
+      const toWrite = [...r.to_write_to_the_gateway.shared_entities, ...r.to_write_to_the_gateway.dictionaries];
+      if (toWrite.length) console.log(`not written to the gateway yet: ${toWrite.join(', ')}`);
+      if (r.catalogs_disabled.length) console.log(`catalogs disabled: ${r.catalogs_disabled.join(', ')}`);
+      return;
     }
     default:
       throw new Error(`unknown command ${cmd}\n\n${HELP}`);

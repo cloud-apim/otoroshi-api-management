@@ -105,6 +105,13 @@ export async function updateDictionary(ctx, d, input = {}) {
   return getDictionary(row.workspace_id, row.id);
 }
 
+// the values written to the gateway again: after an import, or a change made there
+export async function projectDictionary(ctx, d) {
+  await db`update dictionaries set projection = ${{ status: 'pending', at: new Date().toISOString() }} where id = ${d.id}`;
+  await audit(ctx, { action: 'dictionary.project', workspaceId: d.workspace_id, entityKind: 'dictionary', entityId: d.id, summary: `dictionary ${d.name} written to the gateway again` });
+  await project(d);
+}
+
 export async function deleteDictionary(ctx, d) {
   const ws = (await db`select slug from workspaces where id = ${d.workspace_id}`)[0];
   await db`delete from dictionaries where id = ${d.id}`;

@@ -1710,10 +1710,17 @@ r.get('/workspaces/:ws/home', async ({ ctx, params }) => {
 
 // ---------------------------------------------------------------- export / import
 
+// the workspace, whole: its secrets left out — or, given a passphrase, sealed with it
 r.get('/workspaces/:ws/export', async ({ ctx, params }) => {
   const c = await ws(ctx, params, ['admin']);
-  await audit(c, { action: 'workspace.export', entityKind: 'workspace', entityId: c.workspace.id, summary: 'workspace exported' });
+  await audit(c, { action: 'workspace.export', entityKind: 'workspace', entityId: c.workspace.id, summary: 'workspace exported, its secrets left out' });
   return exportWorkspace(c.workspace);
+});
+r.post('/workspaces/:ws/export', async ({ ctx, params, body }) => {
+  const c = await ws(ctx, params, ['admin']);
+  const doc = await exportWorkspace(c.workspace, { passphrase: body?.passphrase || null });
+  await audit(c, { action: 'workspace.export', entityKind: 'workspace', entityId: c.workspace.id, summary: `workspace exported, ${doc.secrets ? 'its secrets sealed with a passphrase' : 'its secrets left out'}` });
+  return doc;
 });
 
 r.post('/workspaces/:ws/import', async ({ ctx, params, body }) => {
@@ -1874,6 +1881,12 @@ r.get('/workspaces/:ws/dictionaries/:d', async ({ ctx, params }) => {
 r.put('/workspaces/:ws/dictionaries/:d', async ({ ctx, params, body }) => {
   const c = await ws(ctx, params, ['admin', 'producer']);
   return dictionaries.updateDictionary(c, await dictionaries.getDictionary(c.workspace.id, params.d), body);
+});
+r.post('/workspaces/:ws/dictionaries/:d/project', async ({ ctx, params }) => {
+  const c = await ws(ctx, params, ['admin', 'producer']);
+  const d = await dictionaries.getDictionary(c.workspace.id, params.d);
+  await dictionaries.projectDictionary(c, d);
+  return dictionaries.getDictionary(c.workspace.id, d.id);
 });
 r.post('/workspaces/:ws/dictionaries/:d/refresh', async ({ ctx, params }) => {
   const c = await ws(ctx, params, ['admin', 'producer']);

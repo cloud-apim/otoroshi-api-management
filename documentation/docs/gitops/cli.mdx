@@ -94,8 +94,8 @@ The same commands, three ways:
 | `apis export-snapshot <ws> <api> [--snapshot n]` | a snapshot as a [promotion](./promotion.mdx) document (default: the deployed one) |
 | `promote <ws> -f <file> [--dry-run] [--deploy] [--replace-draft]` | take a promoted snapshot on this installation |
 | `promote <ws> <api> --to <url> --to-token <t> [--to-workspace ws] [--snapshot n] [--dry-run] [--deploy] [--replace-draft]` | send a snapshot of this installation to the next one |
-| `export <ws>` | the full export, re-importable |
-| `import <ws> -f <file>` | |
+| `export <ws> [--passphrase p]` | [the whole workspace](./admin-api.mdx#export-and-import), re-importable — its secrets sealed with the passphrase (better: `APIM_EXPORT_PASSPHRASE`), or left out |
+| `import <ws> -f <file> [--passphrase p]` | idempotent; deploys nothing, writes nothing to the gateway, the catalogs disabled; says the accounts made |
 
 ## Round trip
 

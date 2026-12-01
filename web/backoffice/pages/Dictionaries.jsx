@@ -261,6 +261,23 @@ function DictionaryEditor({ d, reload }) {
       />
       <div className="row wrap gap-8 mb-16">
         <GatewayState state={d.gateway} />
+        {['missing', 'drifted'].includes(d.gateway) && (
+          <button
+            className="btn sm"
+            onClick={async () => {
+              try {
+                await wapi.post(`/dictionaries/${d.id}/project`);
+                toast(tr('Written to the gateway'));
+                reload();
+              } catch (e) {
+                toast(errorMessage(e), 'error');
+              }
+            }}
+          >
+            <Icon name="refresh" /> {tr('Write it to the gateway')}
+          </button>
+        )}
+        {d.projection?.status === 'imported' && <span className="muted small">{tr('imported: written to the gateway by an explicit act')}</span>}
         {d.projection?.status === 'error' && <Callout kind="negative">{tr('Not projected: {0}', [d.projection.error])}</Callout>}
         {d.source.kind === 'url' && d.refreshed?.at && (
           <span className="muted small">
