@@ -209,7 +209,8 @@ function accessModeConfiguration(plan, draft) {
     case 'mtls':
       return {
         // the chain of a client certificate has to lead to one of the CAs of the plan
-        trusted_ca_refs: (c.trustedCAs || []).map((pem) => derivedCaId(draft.__apiId, plan.id, pem)),
+        // and those the gateway has already, referenced
+        trusted_ca_refs: [...(c.trustedCAs || []).map((pem) => derivedCaId(draft.__apiId, plan.id, pem)), ...(c.trustedCaRefs || []).filter(Boolean)],
         regex_subject_dns: c.regexSubjectDNs || [],
         regex_issuer_dns: c.regexIssuerDNs || [],
         dn_match: 'all',

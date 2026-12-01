@@ -325,9 +325,16 @@ async function consoleTour(page) {
   await go(page, `${W}/shared-resources`);
   await shot(page, 'console-shared-resources', 'Shared resources — an authorization server described once, pinned by the plans');
   const resources = await api(page, `/backoffice/api/workspaces/${WS}/shared-resources`);
-  if (resources[0]) {
-    await go(page, `${W}/shared-resources/${resources[0].id}`);
+  const server = resources.find((r) => r.kind === 'authorization-server');
+  if (server) {
+    await go(page, `${W}/shared-resources/${server.id}`);
     await shot(page, 'console-shared-resource', 'A shared resource — its draft, its versions, the plans that pin it');
+  }
+  const entity = resources.find((r) => r.kind === 'gateway-entity');
+  if (entity) {
+    await go(page, `${W}/shared-resources/${entity.id}`);
+    await editors(page);
+    await shot(page, 'console-shared-entity', 'A shared entity — an auth module the workspace owns: its YAML, written to the gateway when published, what references it, its versions');
   }
   await go(page, `${W}/dictionaries`);
   await shot(page, 'console-dictionaries', 'Dictionaries — named values given to the expression language of the gateway');
@@ -388,7 +395,7 @@ async function consoleTour(page) {
     ['members', 'console-ws-members', 'Workspace settings — the members of the console: administrators, producers, viewers'],
     ['teams', 'console-ws-teams', 'Workspace settings — the teams of the console'],
     ['metadata', 'console-ws-metadata', 'Workspace settings — typed metadata fields'],
-    ['entities?type=security.otoroshi.io%2Fauth-modules', 'console-ws-entities', 'Workspace settings — the entities of the gateway its flows may reference: the auth modules of the gateway, one made usable'],
+    ['entities?type=security.otoroshi.io%2Fauth-modules', 'console-ws-entities', 'Workspace settings — the entities of the gateway its flows and plans may reference: the auth modules of the gateway, one made usable; the kinds of shared entities it may create'],
     ['payments', 'console-ws-payments', 'Workspace settings — payments: the Stripe account the paid plans are sold with, and what Stripe said'],
     ['email', 'console-ws-email', 'Workspace settings — email: the notifications sent by email, to the people of the portal and to the producers, kind by kind'],
     ['webhooks', 'console-ws-webhooks', 'Workspace settings — webhooks: the events of the workspace sent to endpoints, signed, retried'],

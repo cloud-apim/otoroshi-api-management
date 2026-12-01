@@ -67,7 +67,8 @@ others a certificate, a workflow, a remote catalog — and the plugins of the ex
 kinds, an AI provider, a threat policy. Their form names such a field, and the endpoint that lists
 the candidates.
 
-**The entities a workspace may reference** are chosen by its administrators, kind by kind —
+**The entities a workspace may reference** are its [shared entities](./shared-resources.mdx#shared-entities),
+which it owns, and the entities of the gateway its administrators choose, kind by kind —
 **Workspace settings › Gateway entities**: the kinds the plugins of the gateway reference, the
 entities of a kind on the gateway, each made usable or not. An installation administrator makes some
 usable by every workspace at once, **Global settings › Gateway entities**. They stay the gateway's:
@@ -96,6 +97,9 @@ not among them.
   not. The product completes their descriptions with the same endpoints, nested fields included —
   the group of a nested field made where the description has none —; the tunnels of the tunnel plugin
   are not entities the gateway declares, and stay ids to type.
+
+[The plans](./plans.mdx#what-a-plan-references-on-the-gateway) pick their JWT verifier, auth module,
+key pair and CAs the same way.
 
 The admin API: `GET …/gateway-entities` (the kinds, and what is usable), `GET …/gateway-entities/candidates?type=<group>/<plural>`,
 `PUT …/gateway-entities` (`{"items": [{"type", "id"}]}`, the selection of the workspace replaced),

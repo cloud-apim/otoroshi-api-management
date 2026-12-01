@@ -295,6 +295,33 @@ async function candidatesView(workspaceId, type) {
   return list.map((e) => ({ ...e, usable: chosen.find((s) => s.id === e.id)?.scope || null }));
 }
 
+// the kinds of entity a workspace may create as shared entities: excluded by the product, or by its
+// administrators
+r.get('/workspaces/:ws/shared-entity-kinds', async ({ ctx, params }) => {
+  const c = await ws(ctx, params);
+  const kinds = await usable.entityKinds(c.workspace);
+  if (!kinds) throw badRequest('the gateway does not answer: its kinds of entity are needed');
+  return kinds;
+});
+r.put('/workspaces/:ws/shared-entity-kinds', async ({ ctx, params, body }) => {
+  const c = await ws(ctx, params, ['admin']);
+  return usable.setExcludedKinds(c, c.workspace, body?.excluded);
+});
+
+// what the plans of a workspace may reference on the gateway, by what they pick: its usable JWT
+// verifiers, auth modules, key pairs and CAs
+r.get('/workspaces/:ws/gateway-references', async ({ ctx, params }) => {
+  const c = await ws(ctx, params);
+  const [jwtVerifiers, authModules, certificates] = await Promise.all([usable.usableOf(c.workspace.id, usable.JWT_VERIFIERS), usable.usableOf(c.workspace.id, usable.AUTH_MODULES), usable.usableOf(c.workspace.id, usable.CERTIFICATES)]);
+  return {
+    jwtVerifiers,
+    authModules,
+    keyPairs: certificates.filter((x) => x.attributes?.keypair),
+    cas: certificates.filter((x) => x.attributes?.ca),
+    defaultKeyPair: usable.DEFAULT_KEY_PAIR,
+  };
+});
+
 r.get('/gateway/entities', async ({ ctx }) => {
   identity.requireAdmin(ctx);
   return entitiesView(null);
@@ -1278,6 +1305,10 @@ r.post('/workspaces/:ws/adopt', async ({ ctx, params, body }) => {
     draft: draftFromOtoroshi(entity, await trustedChains(entity), { name }),
     metadata: { adopted_from: { otoroshi_api_id: entity.id, at: new Date().toISOString(), created_by: entity.metadata?.created_by || null } },
   });
+  // what it references on the gateway already runs: usable in the workspace, so that it is published again
+  const madeUsable = await usable
+    .makeUsable(c.workspace.id, { plugins: normalizeDraft(created.draft).flows.flatMap((f) => f.plugins || []), plans: normalizeDraft(created.draft).plans }, { by: ctx.user?.email || 'adoption' })
+    .catch(() => []);
   // deprecated on the gateway, deprecated in the product: its first deployment does not put it back
   if (entity.state === 'deprecated') created.lifecycle = (await db`update apis set lifecycle = 'deprecated' where id = ${created.id} returning lifecycle`)[0].lifecycle;
   // its subscriptions and their keys too, unless asked otherwise: the consumers keep calling with them
@@ -1295,9 +1326,10 @@ r.post('/workspaces/:ws/adopt', async ({ ctx, params, body }) => {
     action: 'api.adopt',
     entityKind: 'api',
     entityId: created.id,
-    summary: `otoroshi api ${entity.id} adopted as a draft${adopted ? `, with ${adopted.subscriptions} subscription(s) and ${adopted.credentials} key(s)` : ''} (nothing written to the gateway)`,
+    summary: `otoroshi api ${entity.id} adopted as a draft${adopted ? `, with ${adopted.subscriptions} subscription(s) and ${adopted.credentials} key(s)` : ''}${madeUsable.length ? `, ${madeUsable.length} entit${madeUsable.length === 1 ? 'y' : 'ies'} of the gateway it references made usable` : ''} (nothing written to the gateway)`,
+    data: madeUsable.length ? { usable: madeUsable } : undefined,
   });
-  return { ...created, adopted };
+  return { ...created, adopted, usable: madeUsable };
 });
 
 // ---------------------------------------------------------------- applications
@@ -1779,16 +1811,27 @@ r.delete('/workspaces/:ws/policy-groups/:pg', async ({ ctx, params }) => {
 r.get('/workspaces/:ws/shared-resources', async ({ ctx, params }) => {
   const c = await ws(ctx, params);
   const list = await sharedResources.listResources(c.workspace.id);
-  return Promise.all(list.map(async (x) => ({ ...x, usage: await sharedResources.resourceUsage(c.workspace.id, x.id), versions: (await sharedResources.listVersions(x.id)).map((v) => v.number) })));
+  return Promise.all(list.map(async (x) => ({ ...(await sharedResources.withKind(x)), usage: await sharedResources.usageOf(x), versions: (await sharedResources.listVersions(x.id)).map((v) => v.number) })));
 });
 r.post('/workspaces/:ws/shared-resources', async ({ ctx, params, body }) => {
   const c = await ws(ctx, params, ['admin', 'producer']);
   return sharedResources.createResource(c, c.workspace.id, body);
 });
+// what a new shared entity of a kind starts from: the template of the gateway
+r.get('/workspaces/:ws/shared-resources/template', async ({ ctx, params, query }) => {
+  const c = await ws(ctx, params, ['admin', 'producer']);
+  const k = await sharedResources.requireCreatable(c.workspace.id, query.get('type'));
+  return sharedResources.template(k.type);
+});
 r.get('/workspaces/:ws/shared-resources/:res', async ({ ctx, params }) => {
   const c = await ws(ctx, params);
   const x = await sharedResources.getResource(c.workspace.id, params.res);
-  return { ...x, versions: await sharedResources.listVersions(x.id), usage: await sharedResources.resourceUsage(c.workspace.id, x.id) };
+  return { ...(await sharedResources.withKind(x)), versions: await sharedResources.listVersions(x.id), usage: await sharedResources.usageOf(x), gateway: await sharedResources.gatewayStateOf(x) };
+});
+// a shared entity written to the gateway again: its published version
+r.post('/workspaces/:ws/shared-resources/:res/project', async ({ ctx, params }) => {
+  const c = await ws(ctx, params, ['admin', 'producer']);
+  return sharedResources.projectEntity(c, await sharedResources.getResource(c.workspace.id, params.res));
 });
 r.put('/workspaces/:ws/shared-resources/:res', async ({ ctx, params, body }) => {
   const c = await ws(ctx, params, ['admin', 'producer']);

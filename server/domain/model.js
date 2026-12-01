@@ -92,8 +92,9 @@ export function defaultAuthConfig(kind) {
     case 'mtls':
       // trustedCAs: the CA certificates the plan trusts, derived as certificates of the gateway: the
       // chain of a client certificate has to lead to one of them. The DN patterns, when given, must
-      // all match (each list by one of its patterns)
-      return { regexSubjectDNs: [], regexIssuerDNs: [], clientIdField: 'CN', trustedCAs: [] };
+      // all match (each list by one of its patterns). trustedCaRefs: CA certificates the gateway has
+      // already — usable in the workspace, or its shared entities —, referenced by their id
+      return { regexSubjectDNs: [], regexIssuerDNs: [], clientIdField: 'CN', trustedCAs: [], trustedCaRefs: [] };
     case 'oauth2-local':
       return { defaultKeyPair: 'otoroshi-jwt-signing', expiration: 3600 };
     case 'oauth2-remote':
@@ -476,7 +477,7 @@ export function validateDraft(draft) {
           code: 'no_client_id_field',
           message: `plan "${p.name}": without a client id field (CN, typically), the gateway names a consumer after its whole certificate — the expected client_id of an application can never match it`,
         });
-      if (!cas.length && SERVED_STATUSES.includes(p.status))
+      if (!cas.length && !(p.auth.config.trustedCaRefs || []).length && SERVED_STATUSES.includes(p.status))
         warnings.push({
           path: `plans[${i}].auth.config.trustedCAs`,
           code: 'no_trusted_ca',

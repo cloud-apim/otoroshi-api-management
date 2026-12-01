@@ -123,6 +123,24 @@ if (entities.gateway && !entities.usable.some((u) => u.id === DIRECTORY)) {
   await call('PUT', '/workspaces/default/gateway-entities', { items: [...items, { type: 'security.otoroshi.io/auth-modules', id: DIRECTORY }] }).catch((e) => console.warn(`default   gateway entities: ${e.message}`));
   console.log('default   the auth module Corporate directory usable in its flows');
 }
+// and an entity the workspace owns, without going to the gateway: a shared entity, written there when
+// published
+if (entities.gateway && !(await call('GET', '/workspaces/default/shared-resources')).some((r) => r.name === 'Partner accounts')) {
+  try {
+    const template = await call('GET', `/workspaces/default/shared-resources/template?type=${encodeURIComponent('security.otoroshi.io/auth-modules')}`);
+    const r = await call('POST', '/workspaces/default/shared-resources', {
+      name: 'Partner accounts',
+      description: 'the accounts of the partners, kept by the platform team',
+      kind: 'gateway-entity',
+      type: 'security.otoroshi.io/auth-modules',
+      content: { ...template, type: 'basic', name: 'Partner accounts', desc: 'the accounts of the partners', users: [] },
+    });
+    await call('POST', `/workspaces/default/shared-resources/${r.id}/publish`, { comment: 'the partners of the launch' });
+    console.log('default   the shared entity Partner accounts, an auth module written to the gateway');
+  } catch (e) {
+    console.warn(`default   shared entity: ${e.message}`);
+  }
+}
 
 // what the screens show beyond the apis: an event-driven api, a dictionary, a shared resource, the
 // catalogue of the portal, and activity for every dashboard

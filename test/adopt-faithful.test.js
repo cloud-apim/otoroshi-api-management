@@ -166,8 +166,13 @@ const own = (a) => {
 const onGateway = () => otoroshi('GET', `${APIS}/${API}`);
 const lines = (changes) => changes.map((c) => `${c.path}: ${JSON.stringify(c.before)} -> ${JSON.stringify(c.after)}`);
 
+const VERIFIERS = '/apis/security.otoroshi.io/v1/jwt-verifiers';
+
 beforeAll(async () => {
   server = await start();
+  // the verifier its jwt plan references: an operator made it — adopted, it is made usable in the workspace
+  const verifier = await otoroshi('GET', `${VERIFIERS}/_template`);
+  await otoroshi('POST', `${VERIFIERS}/verifier_harbour`, { ...verifier, id: 'verifier_harbour', name: 'Harbour tokens' });
   await call('POST', '/workspaces', { name: `Faithful ${RUN}`, slug: WS });
   await otoroshi('POST', `${APIS}/${API}`, TUNED);
   await otoroshi('POST', SUBS, { _loc: { tenant: 'default', teams: ['default'] }, id: SUB, name: 'Dockers', description: 'the night shift', tags: ['night'], metadata: { contract: 'C-12' }, status: 'enabled', dates: {}, owner_ref: 'dockers', plan_ref: 'plan_dock', api_ref: API, payment_ref: {}, subscription_kind: 'apikey', token_refs: [] });
@@ -182,6 +187,7 @@ afterAll(async () => {
     if (state.adopted) await call('DELETE', ws(`/apis/${API}`));
     if (state.old) await call('DELETE', ws(`/apis/${OLD}`));
     for (const id of [API, OLD]) await otoroshi('DELETE', `${APIS}/${id}`).catch(() => null);
+    await otoroshi('DELETE', `${VERIFIERS}/verifier_harbour`).catch(() => null);
     await call('DELETE', `/workspaces/${WS}`);
   } catch (e) {
     console.error('cleanup', e.message);
@@ -193,6 +199,8 @@ describe('an Api tuned by hand, adopted', () => {
   test('its first deployment announces no change but the marks of the product', async () => {
     state.adopted = await call('POST', ws('/adopt'), { otoroshi_api_id: API });
     expect([state.adopted.name, state.adopted.version]).toEqual(['Harbour', '2.1.0']);
+    // what it references runs already: usable in the workspace
+    expect(state.adopted.usable).toEqual([{ type: 'security.otoroshi.io/jwt-verifiers', id: 'verifier_harbour', name: 'Harbour tokens' }]);
     await call('POST', ws(`/apis/${API}/publish`), { comment: 'adopted' });
     const plan = await call('POST', ws(`/apis/${API}/deploy`), { dry_run: true });
     expect(plan.gatewayChanges.map((c) => c.path).sort()).toEqual(['owner_marker', 'snapshot']);

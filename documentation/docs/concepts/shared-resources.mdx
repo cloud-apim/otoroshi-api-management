@@ -1,7 +1,7 @@
 ---
 sidebar_position: 7.5
 title: Shared resources
-description: An authorization server described once for the workspace, published by versions, pinned by the plans that use it.
+description: An authorization server described once for the workspace, published by versions, pinned by the plans that use it; and the shared entities, any kind of entity of the gateway a workspace owns.
 ---
 
 # Shared resources
@@ -41,3 +41,45 @@ a directory) would come the same way.
 
 The client secret of the gateway at the server is kept in the versions and the snapshots as it is
 given: prefer a vault reference (`${vault://…}`).
+
+## Shared entities
+
+A workspace often needs an entity of the gateway of its own — the auth module of its partners, a
+certificate, a WASM plugin, a workflow, an AI provider, a threat policy — without going to the
+backoffice of Otoroshi. A **shared entity** is one: **APIs → Shared resources → New shared entity**,
+a kind, a name.
+
+- **Any kind of entity the gateway declares**, its extensions included (`GET /apis/entities`), but
+  those the product never lets a workspace create: the ones it makes itself — APIs, routes, API keys,
+  subscriptions, backends, drafts, route compositions, remote catalogs — and the ones that administer
+  the gateway — admins and their sessions and rights, tenants, teams, organizations, the global
+  configuration, data exporters, listeners and TCP services, scripts, error and route templates,
+  the users of auth modules, alerts and dashboards. The administrators of a workspace exclude more,
+  kind by kind: **Workspace settings → Gateway entities → Kinds of shared entities**
+  (`otoroshi-apim shared-resources exclude|include <ws> <type>`).
+- **Written as the gateway reads it**, in YAML or JSON, from the template of the gateway for its kind.
+  The form of the authorization server stays the form above; every other kind is this editor.
+- **Published, written to the gateway at once** — through the task queue, under the id of the
+  resource, marked as the product's (`created_by`, its workspace and its version in its metadata).
+  Unlike an authorization server, a shared entity is **not pinned**: the plugins and the plans
+  reference it by its id, and see each new version, as they would an edit made in Otoroshi. The
+  versions stay, to compare and to go back to (**Load** one into the editor, publish it).
+- **Usable by its workspace without being chosen**, and by no other: the forms of the plugins and the
+  plans of the workspace offer it, the validation of a draft accepts it; it is never a candidate to
+  make usable elsewhere. Its page says what references it — the drafts and the deployed snapshots of
+  the APIs, the policy groups.
+- **On the gateway**: its page says whether the gateway has it, at which version, and writes it again
+  on demand (after a refusal of the gateway, or an entity changed or deleted there).
+- **Deleted** once nothing references it — and from the gateway with it.
+
+```bash
+otoroshi-apim shared-resources kinds payments
+otoroshi-apim shared-resources template payments security.otoroshi.io/auth-modules > partners.yaml
+otoroshi-apim shared-resources create payments --name "Partner accounts" --type security.otoroshi.io/auth-modules -f partners.yaml
+otoroshi-apim shared-resources publish payments "Partner accounts" --comment "the partners of the launch"
+```
+
+A secret written in a shared entity — a client secret, a private key, a password — is kept in clear in
+its versions, as given: the editor says so, prefer a vault reference (`${vault://…}`).
+
+![A shared entity: an auth module the workspace owns, its YAML, written to the gateway when published](/img/screens/console-shared-entity.png)

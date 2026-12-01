@@ -208,6 +208,10 @@
     "title": "A shared resource — its draft, its versions, the plans that pin it"
   },
   {
+    "file": "console-shared-entity.png",
+    "title": "A shared entity — an auth module the workspace owns: its YAML, written to the gateway when published, what references it, its versions"
+  },
+  {
     "file": "console-dictionaries.png",
     "title": "Dictionaries — named values given to the expression language of the gateway"
   },
@@ -297,7 +301,7 @@
   },
   {
     "file": "console-ws-entities.png",
-    "title": "Workspace settings — the entities of the gateway its flows may reference: the auth modules of the gateway, one made usable"
+    "title": "Workspace settings — the entities of the gateway its flows and plans may reference: the auth modules of the gateway, one made usable; the kinds of shared entities it may create"
   },
   {
     "file": "console-ws-payments.png",

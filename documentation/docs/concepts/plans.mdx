@@ -33,6 +33,18 @@ open API publishes a `keyless` plan. The draft says so (`no_served_plan`).
 | `oauth2-remote` | a token of a remote IdP, validated by an Otoroshi auth module | a reference to an auth module, **or** a description of the authorization server the product derives the module from (see below); client id claim; user profile |
 | `keyless` | nothing | the expression the caller identity is derived from (`${req.ip}`) — an ephemeral identity, so quotas still apply per caller |
 
+### What a plan references on the gateway
+
+A plan that references an entity of the gateway — the JWT verifier of a `jwt` plan, the auth module
+of an `oauth2-remote` plan, the signing key pair of an `oauth2-local` plan, CAs of an `mtls` plan —
+picks it among the entities **usable in its workspace**: the ones its administrators made usable,
+those every workspace may use, and the [shared entities](./shared-resources.mdx#shared-entities) of
+the workspace ([Gateway entities](./policy-flows.mdx#plugins-that-reference-another-entity-of-the-gateway)).
+None usable of a kind, the field takes an id, and says where they are made usable. A reference to
+another one, or to one the gateway no longer has, is an error of the draft: it is not published. The
+key pair of the gateway, `otoroshi-jwt-signing`, is always offered to an `oauth2-local` plan.
+`GET …/gateway-references` answers what the plans of a workspace may pick.
+
 ### Derived JWT verifiers
 
 Instead of referencing a verifier that already exists on the gateway, a `jwt` plan can describe how
@@ -71,6 +83,10 @@ only compares text anyone can write in a certificate of their own: the draft war
 the certificate as the client id by default; without a client id field, the gateway names a
 consumer after its whole certificate and no application can be reconciled with it.
 
+The plan can also trust **CAs the gateway has already** — **Trusted CAs of the gateway**: usable
+certificates that are authorities, referenced by their id (`trustedCaRefs`) rather than described,
+projected in its `trusted_ca_refs` with the derived ones and never removed with it.
+
 Two gateway settings decide whether the plan can work at all, and the deployment dry run says so:
 the gateway must **ask callers for a client certificate** (TLS client auth `Want` or `Need`), and if
 it trusts a fixed list of CAs (`trustedCAsServer`), the derived ones must be on it. Both belong to
@@ -86,6 +102,7 @@ auth:
         -----BEGIN CERTIFICATE-----
         MIID…
         -----END CERTIFICATE-----
+    trustedCaRefs: [partners-ca]   # a CA of the gateway, usable in the workspace
 ```
 
 ### The authorization server of an oauth2-remote plan

@@ -21,6 +21,23 @@ The notes of each release: the section of a version is the body of its GitHub re
   workspace. Upgrading: the entities the drafts of a workspace — its APIs, its policy groups — already
   reference are made usable there at the first start, once the gateway answers (a task of the queue),
   so that they go on being published. Two migrations of the database.
+- **Shared entities**: a workspace has entities of the gateway of its own without going to Otoroshi —
+  **APIs › Shared resources › New shared entity**: any kind the gateway declares, its extensions
+  included, written in YAML or JSON from the template of the gateway; a published version is written
+  to the gateway at once, under the id of the resource, marked as the product's; usable by the plugins
+  and the plans of its workspace, and of no other; its page says what references it and what the
+  gateway holds; deleted, once nothing references it, from the gateway with it. The kinds the product
+  makes itself (APIs, routes, keys, backends, remote catalogs…) and those that administer the gateway
+  (admins, tenants, the global configuration, data exporters, scripts…) are never created; the
+  administrators of a workspace exclude more (**Workspace settings › Gateway entities › Kinds of shared
+  entities**). The authorization server keeps its form and its pinned versions. Admin API, `otoroshi-apim
+  shared-resources kinds|exclude|include|template|create|get|put|publish|project|delete`. A migration of
+  the database.
+- **The plans pick what they reference among the usable entities**: the JWT verifier of a `jwt` plan,
+  the auth module of an `oauth2-remote` plan, the key pair of an `oauth2-local` plan — the ones made
+  usable in the workspace, its shared entities —, a reference to another one an error of the draft;
+  an `mtls` plan also trusts CAs the gateway has already, referenced (`trustedCaRefs`). An API adopted
+  from the gateway makes usable in its workspace the entities it references there.
 
 ## 0.3.0 — beta
 

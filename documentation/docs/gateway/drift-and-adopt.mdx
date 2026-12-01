@@ -87,6 +87,11 @@ one to let the product decide. The id of the `Api`, where it is, whether it serv
 the product are never kept: the `Api` lands in the default location of Otoroshi. A jwt, mtls or
 oauth2-remote plan that did not ask for a subscription keeps not asking, and the validation says so
 until you drop that setting. An `Api` deprecated on the gateway is deprecated in the product.
+What its plugins and its plans reference on the gateway — an auth module, a JWT verifier, a
+certificate… — runs already: the entities the gateway has are made
+[usable in the workspace](../concepts/policy-flows.mdx#plugins-that-reference-another-entity-of-the-gateway)
+(`usable` in the answer), so that the API is published again; one the gateway no longer has is an
+error of its draft.
 
 Its **subscriptions and their keys** are taken over too, as they are. Each owner on the gateway — its
 `owner_ref`, and the client id on token and certificate plans — becomes an application of the

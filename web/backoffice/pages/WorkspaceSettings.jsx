@@ -10,7 +10,7 @@ import { ListToolbar, Pager, useLocalPaging } from '../../shared/lists.jsx';
 import { tr, Tr } from '../../shared/i18n.jsx';
 import { PaymentsSettings } from './Payments.jsx';
 import { ConsoleMembers } from './People.jsx';
-import { GatewayEntities } from './GatewayEntities.jsx';
+import { GatewayEntities, SharedEntityKinds } from './GatewayEntities.jsx';
 import { WorkspaceEmail } from './Email.jsx';
 import { WebhooksSettings } from './Webhooks.jsx';
 
@@ -975,7 +975,12 @@ function Exchange() {
 // the entities of the gateway its flows may reference: chosen by its administrators, read by its producers
 function WorkspaceGatewayEntities() {
   const { wapi, isAdmin } = useWs();
-  return <GatewayEntities client={wapi} scope="workspace" canEdit={isAdmin} />;
+  return (
+    <div className="col gap-16">
+      <GatewayEntities client={wapi} scope="workspace" canEdit={isAdmin} />
+      <SharedEntityKinds canEdit={isAdmin} />
+    </div>
+  );
 }
 
 export function WorkspaceSettingsPage({ tab }) {

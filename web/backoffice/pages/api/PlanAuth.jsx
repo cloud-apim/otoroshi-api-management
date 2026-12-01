@@ -3,8 +3,75 @@
 import React, { useState } from 'react';
 import { Callout, Field, Icon, Input, Seg, Select, Setting, Switch, TagsInput, errorMessage, useLoad } from '../../../shared/ui.jsx';
 import { CertificateList } from '../../../shared/certificates.jsx';
+import { Link } from '../../../shared/router.jsx';
 import { api as rootApi, useWs } from '../../context.jsx';
 import { tr, Tr } from '../../../shared/i18n.jsx';
+
+// where the entities of the gateway are made usable in a workspace
+function UsableWhere() {
+  const { slug } = useWs();
+  return <Link to={`/ws/${slug}/settings/entities`}>{tr('Workspace settings › Gateway entities')}</Link>;
+}
+
+const labelOf = (o) => {
+  const name = o.name || o.id;
+  if (o.scope === 'shared') return tr('{0} (shared entity)', [name]);
+  return o.present === false ? `${name} — ${tr('no longer on the gateway')}` : name;
+};
+
+// an entity of the gateway a plan references: one usable in the workspace — chosen for it, or one of
+// its shared entities —; none usable, an id to type, said where they are made usable
+export function UsablePicker({ value, onChange, options, kind, builtIn = [], ariaLabel }) {
+  const list = [...builtIn, ...(options || [])];
+  if (!list.length)
+    return (
+      <>
+        <Input value={value || ''} onChange={onChange} mono placeholder={tr('an id of an entity of the gateway')} aria-label={ariaLabel} />
+        <div className="hint">
+          <Tr text={'an id — no {0} entity is usable in this workspace yet: {1}'} args={[kind, <UsableWhere />]} />
+        </div>
+      </>
+    );
+  const stray = value && !list.some((o) => o.id === value) ? [{ value, label: `${value} — ${tr('not usable in this workspace')}` }] : [];
+  return (
+    <>
+      <Select
+        value={value || ''}
+        onChange={onChange}
+        aria-label={ariaLabel}
+        options={[...(builtIn.length ? [] : [{ value: '', label: tr('choose…') }]), ...list.map((o) => ({ value: o.id, label: labelOf(o) })), ...stray]}
+      />
+      <div className="hint">
+        <Tr text={'the {0} entities usable in this workspace — {1}'} args={[kind, <UsableWhere />]} />
+      </div>
+    </>
+  );
+}
+
+// the CAs of the gateway an mtls plan trusts besides the ones it describes: usable certificates that
+// are authorities, referenced by their id
+export function TrustedCaRefs({ value = [], onChange, options }) {
+  const list = options || [];
+  const stray = value.filter((id) => !list.some((o) => o.id === id));
+  return (
+    <Setting label={tr('Trusted CAs of the gateway')} help={tr('certificate authorities the gateway has already, referenced rather than described: the plan accepts the client certificates they signed too')}>
+      {list.length || stray.length ? (
+        <div className="col gap-6">
+          {list.map((o) => (
+            <Switch key={o.id} checked={value.includes(o.id)} onChange={(on) => onChange(on ? [...value, o.id] : value.filter((x) => x !== o.id))} label={labelOf(o)} />
+          ))}
+          {stray.map((id) => (
+            <Switch key={id} checked onChange={() => onChange(value.filter((x) => x !== id))} label={`${id} — ${tr('not usable in this workspace')}`} />
+          ))}
+        </div>
+      ) : (
+        <div className="hint">
+          <Tr text={'no {0} entity is usable in this workspace yet: {1}'} args={[tr('CA certificate'), <UsableWhere />]} />
+        </div>
+      )}
+    </Setting>
+  );
+}
 
 const inspect = (pem) => rootApi.post('/certificates/inspect', { pem });
 
@@ -134,12 +201,7 @@ export function AuthorizationServer({ config, setAuthConfig, authModules, shared
           </>
         ) : (
           <>
-            <Select
-              value={config.verifier}
-              onChange={(v) => setAuthConfig({ verifier: v })}
-              options={[{ value: '', label: tr('choose…') }, ...(authModules || []).map((v) => ({ value: v.id, label: v.name }))]}
-            />
-            <Input value={config.verifier} onChange={(v) => setAuthConfig({ verifier: v })} placeholder={tr('or an id')} mono />
+            <UsablePicker value={config.verifier} onChange={(v) => setAuthConfig({ verifier: v })} options={authModules} kind="AuthModule" ariaLabel={tr('auth module')} />
           </>
         )}
       </Setting>

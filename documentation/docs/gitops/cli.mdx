@@ -74,6 +74,13 @@ The same commands, three ways:
 | `portal preview\|publish\|versions <ws> [--comment c]` | a link to the draft for an hour, a version from the draft (`--comment`), the versions |
 | `policy-groups list\|upgrade <ws> [<group>] [--publish] [--deploy]` | the shared policy groups, their APIs behind; `upgrade` moves those to the latest version — their drafts, and on demand their snapshots and deployments |
 | `shared-resources list\|upgrade <ws> [<resource>] [--publish] [--deploy]` | the same for the shared resources |
+| `shared-resources kinds <ws>` | the kinds of entity of the gateway the workspace may create as [shared entities](../concepts/shared-resources.mdx#shared-entities), and the excluded ones |
+| `shared-resources exclude\|include <ws> <type>…` | a kind its administrators exclude, or no longer |
+| `shared-resources template <ws> <type>` | the entity a new one of a kind starts from, as YAML |
+| `shared-resources create <ws> --name n --type <type> [-f entity.yaml] [--description d]` | a shared entity — the template of the gateway when no file; without `--type`, an authorization server |
+| `shared-resources get\|put <ws> <resource> [-f entity.yaml]` | its draft, read or replaced |
+| `shared-resources publish <ws> <resource> [--comment c]` | a version — a shared entity is written to the gateway at once |
+| `shared-resources project\|delete <ws> <resource>` | written to the gateway again; deleted once nothing uses it, and from the gateway |
 | `dictionaries list\|get\|set\|refresh\|delete <ws> [<name>]` | the dictionaries of a workspace; `set -f values.json [--description d]` writes a static one |
 | `subscriptions ending <ws> <id> <date\|none>` | the end date of a subscription: past, it expires; `none` renews it |
 | `subscriptions renew <ws> <id>` | another term for a subscription with one, the same keys: from its end, or from now once ended |

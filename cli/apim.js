@@ -104,8 +104,19 @@ ${SETUP_HELP}
   policy-groups upgrade <ws> <group> [--publish] [--deploy]
                                        move the apis behind to its latest version: their drafts, and on demand
                                        their snapshots and their deployments (where they run)
-  shared-resources list <ws>
+  shared-resources list <ws>            authorization servers and shared entities, their latest version, what uses them
   shared-resources upgrade <ws> <resource> [--publish] [--deploy]
+  shared-resources kinds <ws>           the kinds of entity of the gateway the workspace may create, and the excluded ones
+  shared-resources exclude|include <ws> <type>…   a kind its administrators exclude, or no longer
+  shared-resources template <ws> <type> the entity a new one of a kind starts from
+  shared-resources create <ws> --name n --type <type> [-f entity.yaml|json] [--description d]
+                                       a shared entity of any kind the workspace may create (security.otoroshi.io/auth-modules…),
+                                       the template of the gateway when no file; without --type, an authorization server
+  shared-resources get <ws> <resource>  its draft, as YAML (-o json for json)
+  shared-resources put <ws> <resource> -f entity.yaml|json   its draft replaced
+  shared-resources publish <ws> <resource> [--comment c]     a version — a shared entity is written to the gateway at once
+  shared-resources project <ws> <resource>   a shared entity written to the gateway again
+  shared-resources delete <ws> <resource>    once nothing uses it — a shared entity leaves the gateway with it
   dictionaries list <ws>
   dictionaries get <ws> <name>         its values, and the expression that reads them
   dictionaries set <ws> <name> -f values.json [--description d]   a static dictionary, created or replaced
@@ -544,11 +555,61 @@ async function main() {
     case 'shared-resources': {
       // the shared objects an api pins at a version: listed, and the apis behind upgraded on demand
       const path = cmd === 'policy-groups' ? 'policy-groups' : 'shared-resources';
+      if (cmd === 'shared-resources') {
+        const base = `${ws(a1)}/shared-resources`;
+        const entityFile = () => {
+          const doc = readDocs(need(flags.file, '-f <entity.yaml|json>'))[0];
+          if (!doc || typeof doc !== 'object') throw new Error(`${flags.file}: no entity in it`);
+          return doc;
+        };
+        if (sub === 'kinds')
+          return print(await call('GET', `${ws(a1)}/shared-entity-kinds`), [
+            ['kind', 'kind'],
+            ['type', 'type'],
+            ['creatable', (k) => (k.excluded ? `no — ${{ product: 'the product makes it', gateway: 'administers the gateway', workspace: 'excluded by the workspace' }[k.excluded]}` : 'yes')],
+          ]);
+        if (sub === 'exclude' || sub === 'include') {
+          const types = args.slice(3);
+          if (!types.length) throw new Error(`shared-resources ${sub} <ws> <type>…`);
+          const mine = (await call('GET', `${ws(a1)}/shared-entity-kinds`)).filter((k) => k.excluded === 'workspace').map((k) => k.type);
+          const excluded = sub === 'exclude' ? [...new Set([...mine, ...types])] : mine.filter((t) => !types.includes(t));
+          const kinds = await call('PUT', `${ws(a1)}/shared-entity-kinds`, { excluded });
+          return print(kinds.filter((k) => k.excluded === 'workspace'), [['excluded by the workspace', 'kind'], ['type', 'type']]);
+        }
+        if (sub === 'template') return console.log(YAML.stringify(await call('GET', `${base}/template?type=${encodeURIComponent(need(a2, '<type>'))}`)));
+        if (sub === 'create') {
+          const body = { name: need(flags.name, '--name <name>'), description: flags.description || '', ...(flags.type ? { kind: 'gateway-entity', type: flags.type } : { kind: 'authorization-server' }), ...(flags.file ? { content: entityFile() } : {}) };
+          const res = await call('POST', base, body);
+          return console.log(`${res.name} (${res.id}) created — ${flags.type ? 'shared-resources publish writes it to the gateway' : 'publish a version, and the plans can pin it'}`);
+        }
+        if (['get', 'put', 'publish', 'project', 'delete'].includes(sub)) {
+          const ref = need(a2, '<resource>');
+          const found = (await call('GET', base)).find((x) => x.id === ref || x.name === ref);
+          if (!found) throw new Error(`unknown shared resource ${ref}`);
+          if (sub === 'get') return OUTPUT === 'json' ? console.log(JSON.stringify(found.draft, null, 2)) : console.log(YAML.stringify(found.draft));
+          if (sub === 'put') {
+            await call('PUT', `${base}/${found.id}`, { content: entityFile() });
+            return console.log(`${found.name}: draft replaced`);
+          }
+          if (sub === 'publish') {
+            const v = await call('POST', `${base}/${found.id}/publish`, { comment: flags.comment || '' });
+            return console.log(`${found.name} v${v.number} published${found.kind === 'gateway-entity' ? ' — written to the gateway' : ''}`);
+          }
+          if (sub === 'project') {
+            const r = await call('POST', `${base}/${found.id}/project`);
+            return console.log(`${found.name} v${r.last_version}: ${r.projection?.status === 'synced' ? 'on the gateway' : `${r.projection?.status}${r.projection?.error ? ` — ${r.projection.error}` : ''}`}`);
+          }
+          await call('DELETE', `${base}/${found.id}`);
+          return console.log(`${found.name} deleted${found.kind === 'gateway-entity' && found.last_version ? ', and from the gateway' : ''}`);
+        }
+      }
       const list = await call('GET', `${ws(a1)}/${path}`);
       if (sub === 'list')
         return print(list, [
           ['name', 'name'],
+          ...(cmd === 'shared-resources' ? [['kind', (x) => (x.kind === 'gateway-entity' ? x.entity_type : 'authorization server')]] : []),
           ['version', (x) => (x.last_version ? `v${x.last_version}` : 'draft only')],
+          ...(cmd === 'shared-resources' ? [['gateway', (x) => (x.kind === 'gateway-entity' ? x.projection?.status || '' : '')]] : []),
           ['apis', (x) => x.usage.length],
           ['behind', (x) => x.usage.filter((u) => u.behind).length],
         ]);
@@ -567,7 +628,7 @@ async function main() {
           ['note', (r) => r.reason || ''],
         ]);
       }
-      throw new Error(`${cmd} list|upgrade`);
+      throw new Error(cmd === 'shared-resources' ? 'shared-resources list|upgrade|kinds|exclude|include|template|create|get|put|publish|project|delete' : `${cmd} list|upgrade`);
     }
     case 'messages': {
       const base = `${ws(a1)}/conversations`;

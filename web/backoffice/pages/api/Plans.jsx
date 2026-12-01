@@ -4,7 +4,7 @@ import { Badge, Callout, Drawer, Empty, Field, Icon, Input, NumberInput, Seg, Se
 import { api as rootApi, useMetadataFields, useWs } from '../../context.jsx';
 import { InsightLinks } from '../../insights.jsx';
 import { MetadataForm } from '../../../shared/metadata.jsx';
-import { AuthorizationServer, SharedResourcePicker, TrustedCAs } from './PlanAuth.jsx';
+import { AuthorizationServer, SharedResourcePicker, TrustedCAs, TrustedCaRefs, UsablePicker } from './PlanAuth.jsx';
 import { THREAT_DEFAULTS, ThreatProtection } from './PlanThreats.jsx';
 import { planText, resourceText } from './tabs.jsx';
 import { ListToolbar, Pager, useLocalPaging } from '../../../shared/lists.jsx';
@@ -302,7 +302,9 @@ function PlanTerm({ term, paid, onChange }) {
 function PlanEditor({ value, draft, onSave, onClose }) {
   const [p, setP] = useState(value);
   const [section, setSection] = useState('general');
-  const refs = useLoad(() => rootApi.get('/gateway/references').catch(() => ({ jwtVerifiers: [], authModules: [], keyPairs: [] })), []);
+  // what its plans may reference on the gateway: the entities usable in the workspace
+  const { wapi, slug } = useWs();
+  const refs = useLoad(() => wapi.get('/gateway-references').catch(() => ({ jwtVerifiers: [], authModules: [], keyPairs: [], cas: [] })), [slug]);
   const metaFields = useMetadataFields('plan');
   const set = (patch) => setP((x) => ({ ...x, ...patch }));
   const setIn = (key, patch) => setP((x) => ({ ...x, [key]: { ...x[key], ...patch } }));
@@ -439,12 +441,7 @@ function PlanEditor({ value, draft, onSave, onClose }) {
           {p.auth.kind === 'jwt' && !p.auth.config.derive?.enabled && !p.auth.config.sharedResource?.id && (
             <>
               <Setting label={tr('JWT verifier')} help={tr('infrastructure of the gateway the plan references')}>
-                <Select
-                  value={p.auth.config.verifier}
-                  onChange={(v) => setAuthConfig({ verifier: v })}
-                  options={[{ value: '', label: tr('choose…') }, ...(refs.data?.jwtVerifiers || []).map((v) => ({ value: v.id, label: v.name }))]}
-                />
-                <Input value={p.auth.config.verifier} onChange={(v) => setAuthConfig({ verifier: v })} placeholder={tr('or an id')} mono />
+                <UsablePicker value={p.auth.config.verifier} onChange={(v) => setAuthConfig({ verifier: v })} options={refs.data?.jwtVerifiers} kind="JwtVerifier" ariaLabel={tr('JWT verifier')} />
               </Setting>
               <Setting label={tr('Client id claim')} help={tr("where the consumer's client_id is read in the token")}>
                 <Input value={p.auth.config.clientIdPath} onChange={(v) => setAuthConfig({ clientIdPath: v })} mono />
@@ -454,7 +451,8 @@ function PlanEditor({ value, draft, onSave, onClose }) {
           {p.auth.kind === 'mtls' && (
             <>
               <TrustedCAs value={p.auth.config.trustedCAs || []} onChange={(v) => setAuthConfig({ trustedCAs: v })} />
-              {!(p.auth.config.trustedCAs || []).length && (
+              <TrustedCaRefs value={p.auth.config.trustedCaRefs || []} onChange={(v) => setAuthConfig({ trustedCaRefs: v })} options={refs.data?.cas} />
+              {!(p.auth.config.trustedCAs || []).length && !(p.auth.config.trustedCaRefs || []).length && (
                 <Callout kind="warning">{tr('Without a trusted CA, the plan accepts a client certificate from any authority the gateway trusts, JDK CAs included.')}</Callout>
               )}
               <Setting label={tr('Allowed issuer DNs')} help={tr("Java regexes on the issuer DN in Otoroshi's form (OU=…, O=…, CN=…, C=…). Both lists, when given, must match")}>
@@ -471,7 +469,14 @@ function PlanEditor({ value, draft, onSave, onClose }) {
           {p.auth.kind === 'oauth2-local' && (
             <>
               <Setting label={tr('Signing key pair')}>
-                <Select value={p.auth.config.defaultKeyPair} onChange={(v) => setAuthConfig({ defaultKeyPair: v })} options={[{ value: 'otoroshi-jwt-signing', label: tr('otoroshi-jwt-signing') }, ...(refs.data?.keyPairs || []).filter((k) => k.id !== 'otoroshi-jwt-signing').map((k) => ({ value: k.id, label: k.name }))]} />
+                <UsablePicker
+                  value={p.auth.config.defaultKeyPair}
+                  onChange={(v) => setAuthConfig({ defaultKeyPair: v })}
+                  builtIn={[{ id: 'otoroshi-jwt-signing', name: tr('otoroshi-jwt-signing — the key pair of the gateway') }]}
+                  options={(refs.data?.keyPairs || []).filter((k) => k.id !== 'otoroshi-jwt-signing')}
+                  kind="Certificate"
+                  ariaLabel={tr('signing key pair')}
+                />
               </Setting>
               <Setting label={tr('Token lifetime (s)')}>
                 <NumberInput value={p.auth.config.expiration} onChange={(v) => setAuthConfig({ expiration: v })} />

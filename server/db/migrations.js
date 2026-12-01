@@ -866,6 +866,17 @@ insert into tasks (id, kind, payload, dedupe_key)
 values ('task_' || replace(gen_random_uuid()::text, '-', ''), 'adopt_gateway_entity_refs', '{}', 'adopt_gateway_entity_refs');
 `,
   },
+  {
+    version: '0032_shared_gateway_entities',
+    sql: `
+-- a shared resource of any kind of entity the gateway declares: its type (group/plural), and how its
+-- last published version reached the gateway
+alter table resources add column entity_type text;
+alter table resources add column projection jsonb not null default '{}';
+-- the kinds a workspace may not create, besides those the product never lets a workspace create
+alter table workspaces add column excluded_entity_types jsonb not null default '[]';
+`,
+  },
 ];
 
 export const analyticsMigrations = [
