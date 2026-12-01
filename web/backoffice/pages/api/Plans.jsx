@@ -115,6 +115,7 @@ export function PlansTab({ api, draft, setDraft, readOnly, order }) {
   const { slug, wapi } = useWs();
   const apiId = api?.id;
   const [editing, setEditing] = useState(null);
+  const [fieldsOpen, setFieldsOpen] = useState(false);
   const wsFields = useMetadataFields('subscription');
   // what deploying the saved draft would do to the keys of the subscriptions
   const keys = useLoad(() => (apiId ? wapi.get(`/apis/${apiId}/keys-impact`).catch(() => null) : Promise.resolve(null)), [apiId, api?.draft_updated_at]);
@@ -131,32 +132,16 @@ export function PlansTab({ api, draft, setDraft, readOnly, order }) {
         <p className="muted small grow">
           {tr('The policy lives in the plan: adding a tier is a catalogue operation, never an infrastructure one. One API, N plans, N auth mechanisms, on a single set of routes.')}
         </p>
+        <button className="btn" onClick={() => setFieldsOpen(true)} title={tr('the metadata fields of the subscriptions of every plan of this API')}>
+          <Icon name="key" /> {tr('Subscription metadata')}
+          {(draft.subscriptionFields || []).length > 0 && <span className="badge">{draft.subscriptionFields.length}</span>}
+          {keys.data?.subscriptions > 0 && <span className="badge warning" title={tr('deploying the saved draft synchronises the keys of {0} subscription(s) again', [keys.data.subscriptions])}>{keys.data.subscriptions}</span>}
+        </button>
         {!readOnly && (
           <button className="btn primary" onClick={() => setEditing(newPlan())}>
             <Icon name="plus" /> {tr('Add plan')}
           </button>
         )}
-      </div>
-      {keys.data?.subscriptions > 0 && (
-        <KeysResync count={keys.data.subscriptions} plans={keys.data.plans.map(planName)} when={tr('The metadata on the key of the saved draft differ from the ones running: deploying it synchronises these subscriptions again.')} />
-      )}
-      <div className="card">
-        <div className="card-head">
-          <Icon name="key" />
-          <h3 className="grow">{tr('Metadata of the subscriptions')}</h3>
-        </div>
-        <div className="card-body col gap-8">
-          <p className="muted small" style={{ margin: 0 }}>
-            {tr('The fields of the subscriptions of every plan of this API, beside the workspace’s (Workspace settings › Metadata); a plan adds its own. A field asked in the request form, or written in hard; given a name on the key, its value lands in the metadata of the keys of the gateway — published and deployed with the API.')}
-          </p>
-          <SubscriptionFields
-            level="api"
-            fields={draft.subscriptionFields || []}
-            inherited={mergeFields([{ origin: 'workspace', fields: wsFields }])}
-            readOnly={readOnly}
-            onChange={(v) => setDraft((d) => ({ ...d, subscriptionFields: v }))}
-          />
-        </div>
       </div>
       <div>
         <ListToolbar paging={page} placeholder={tr('search plans, auth kinds, statuses')} />
@@ -212,7 +197,54 @@ export function PlansTab({ api, draft, setDraft, readOnly, order }) {
         )}
       </div>
       {editing && <PlanEditor value={editing} draft={draft} onSave={save} onClose={() => setEditing(null)} />}
+      {fieldsOpen && (
+        <ApiSubscriptionFields
+          draft={draft}
+          wsFields={wsFields}
+          readOnly={readOnly}
+          keys={keys.data}
+          planName={planName}
+          onApply={(v) => {
+            setDraft((d) => ({ ...d, subscriptionFields: v }));
+            setFieldsOpen(false);
+          }}
+          onClose={() => setFieldsOpen(false)}
+        />
+      )}
     </div>
+  );
+}
+
+// the metadata fields of the subscriptions of every plan of the api, in a window of their own: edited
+// there, applied to the draft as a plan is
+function ApiSubscriptionFields({ draft, wsFields, readOnly, keys, planName, onApply, onClose }) {
+  const [fields, setFields] = useState(draft.subscriptionFields || []);
+  return (
+    <Drawer
+      title={tr('Subscription metadata')}
+      subtitle={tr('every plan of this API')}
+      onClose={onClose}
+      footer={
+        <>
+          <button className="btn" onClick={onClose}>
+            {readOnly ? tr('Close') : tr('Cancel')}
+          </button>
+          {!readOnly && (
+            <button className="btn primary" onClick={() => onApply(fields)}>
+              {tr('Apply to the draft')}
+            </button>
+          )}
+        </>
+      }
+    >
+      <p className="muted small" style={{ marginTop: 0 }}>
+        {tr('The fields of the subscriptions of every plan of this API, beside the workspace’s (Workspace settings › Metadata); a plan adds its own. A field asked in the request form, or written in hard; given a name on the key, its value lands in the metadata of the keys of the gateway — published and deployed with the API.')}
+      </p>
+      {keys?.subscriptions > 0 && (
+        <KeysResync count={keys.subscriptions} plans={keys.plans.map(planName)} when={tr('The metadata on the key of the saved draft differ from the ones running: deploying it synchronises these subscriptions again.')} />
+      )}
+      <SubscriptionFields level="api" fields={fields} inherited={mergeFields([{ origin: 'workspace', fields: wsFields }])} readOnly={readOnly} onChange={setFields} />
+    </Drawer>
   );
 }
 

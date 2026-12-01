@@ -8,8 +8,8 @@ The notes of each release: the section of a version is the body of its GitHub re
 - **The metadata of the subscriptions, by API and by plan, and on their keys**: an API declares fields
   for the subscriptions of all its plans, a plan for its own — beside the workspace's, a field of the
   same key taking the place of the one above —, in the draft: published, deployed and exported with
-  the API (**API › Design › Plans › Metadata of the subscriptions**, the tab **Subscription metadata**
-  of a plan). A field, the workspace's too, may write its value in hard — every subscription has it,
+  the API (**API › Design › Plans › Subscription metadata**, the tab **Subscription metadata** of a
+  plan). A field, the workspace's too, may write its value in hard — every subscription has it,
   nobody gives it — and give it a name on the key: its value lands in the metadata of the
   ApiSubscription, which Otoroshi copies on the keys it mints, where the application reads it with
   the identity of its caller. The request form of the portal is the plan's. When what lands on the

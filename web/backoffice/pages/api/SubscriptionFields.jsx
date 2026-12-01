@@ -6,6 +6,7 @@
 import React, { useState } from 'react';
 import { Badge, Callout, Field, Icon, Input, Modal, Select, Switch, TagsInput } from '../../../shared/ui.jsx';
 import { MetadataForm } from '../../../shared/metadata.jsx';
+import { ListToolbar, Pager, useLocalPaging } from '../../../shared/lists.jsx';
 import { tr, Tr } from '../../../shared/i18n.jsx';
 
 const TYPES = ['string', 'text', 'number', 'boolean', 'date', 'url', 'email', 'enum'];
@@ -58,12 +59,19 @@ export function KeysResync({ count, plans = [], when }) {
   );
 }
 
+const fieldText = (f) => `${f.key} ${f.label || ''} ${f.type} ${f.origin || ''} ${f.key_name || ''} ${f.value ?? ''} ${f.help || ''}`;
+
 export function SubscriptionFields({ fields = [], onChange, readOnly = false, inherited = [], level }) {
   const [editing, setEditing] = useState(null);
   const own = fields || [];
+  // both lists searched and paged, in the window they are shown in
+  const above = useLocalPaging(inherited, { local: true, size: 10, text: fieldText });
+  const mine = useLocalPaging(own.map((f, i) => ({ ...f, _i: i })), { local: true, size: 10, text: fieldText });
   return (
     <div className="col gap-8">
       {inherited.length > 0 && (
+        <>
+        <ListToolbar paging={above} placeholder={tr('search the fields from above')} />
         <div className="table-wrap">
           <table className="table">
             <thead>
@@ -74,7 +82,7 @@ export function SubscriptionFields({ fields = [], onChange, readOnly = false, in
               </tr>
             </thead>
             <tbody>
-              {inherited.map((f) => {
+              {above.items.map((f) => {
                 const replaced = own.some((x) => x.key === f.key);
                 return (
                   <tr key={`in-${f.key}`} className={replaced ? 'faint' : ''}>
@@ -98,8 +106,12 @@ export function SubscriptionFields({ fields = [], onChange, readOnly = false, in
             </tbody>
           </table>
         </div>
+        <Pager paging={above} total={above.total} />
+        </>
       )}
       {own.length > 0 ? (
+        <>
+        <ListToolbar paging={mine} placeholder={level === 'plan' ? tr('search the fields of this plan') : tr('search the fields of this API')} />
         <div className="table-wrap">
           <table className="table">
             <thead>
@@ -111,7 +123,7 @@ export function SubscriptionFields({ fields = [], onChange, readOnly = false, in
               </tr>
             </thead>
             <tbody>
-              {own.map((f, i) => (
+              {mine.items.map(({ _i: i, ...f }) => (
                 <tr key={`own-${f.key}-${i}`}>
                   <td>
                     <span className="mono small">{f.key}</span> <span className="small">{f.label}</span>
@@ -143,6 +155,8 @@ export function SubscriptionFields({ fields = [], onChange, readOnly = false, in
             </tbody>
           </table>
         </div>
+        <Pager paging={mine} total={mine.total} />
+        </>
       ) : (
         <p className="faint small" style={{ margin: 0 }}>
           {level === 'plan' ? tr('No field of its own: its subscriptions have the fields above.') : tr('No field of its own: its subscriptions have the fields of the workspace, and of their plan.')}

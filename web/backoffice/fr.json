@@ -2552,5 +2552,11 @@
   "The gateway pushes with another token than the one of the ingester, and its events are lost: install the exporter again from {0}, or give it the token of {1}.": "La gateway envoie avec un autre token que celui de l’ingester, et ses événements sont perdus : réinstallez l’exporter depuis {0}, ou donnez-lui le token de {1}.",
   "Gateway › Connection": "Gateway › Connexion",
   "The last push the ingester received could not be stored: read its error above.": "Le dernier envoi reçu par l’ingester n’a pas pu être stocké : lisez son erreur ci-dessus.",
-  "No event stored for 15 minutes. Without traffic, the gateway pushes nothing; with traffic, check that its data exporter is installed and reaches the ingester — {0}.": "Aucun événement stocké depuis 15 minutes. Sans trafic, la gateway n’envoie rien ; avec du trafic, vérifiez que son data exporter est installé et atteint l’ingester — {0}."
+  "No event stored for 15 minutes. Without traffic, the gateway pushes nothing; with traffic, check that its data exporter is installed and reaches the ingester — {0}.": "Aucun événement stocké depuis 15 minutes. Sans trafic, la gateway n’envoie rien ; avec du trafic, vérifiez que son data exporter est installé et atteint l’ingester — {0}.",
+  "the metadata fields of the subscriptions of every plan of this API": "les champs de métadonnées des souscriptions de tous les plans de cette API",
+  "deploying the saved draft synchronises the keys of {0} subscription(s) again": "déployer le brouillon enregistré resynchronise les clés de {0} souscription(s)",
+  "every plan of this API": "tous les plans de cette API",
+  "search the fields from above": "rechercher les champs hérités",
+  "search the fields of this plan": "rechercher les champs de ce plan",
+  "search the fields of this API": "rechercher les champs de cette API"
 }
