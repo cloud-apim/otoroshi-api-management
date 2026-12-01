@@ -17,6 +17,9 @@ The notes of each release: the section of a version is the body of its GitHub re
   subscriptions with keys are synchronised again, their secrets unchanged, and the console says so
   before, with how many (`?dry_run=true`, `GET …/apis/<api>/keys-impact`, `keys` in the dry run of a
   deployment); a hand on the gateway is a drift. A migration of the database.
+- **The last push of events of the gateway**, in **Gateway › Status** and, outcome by outcome —
+  stored, refused for its token, unreadable, failed to store, with the error —, in **Gateway ›
+  Ingestion**: whether the gateway sends its events, and what goes wrong when it does not.
 - **The tab bars no longer scroll up and down**, and **a window holds within the screen**: its content
   scrolls — a long diff in the publication of a snapshot —, its title and its buttons stay.
 - **The export of a workspace is the whole workspace**: it carried its teams, APIs, applications and

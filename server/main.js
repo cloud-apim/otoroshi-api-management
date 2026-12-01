@@ -17,6 +17,7 @@ import { adminRouter } from './roles/admin-api.js';
 import * as portalDesign from './domain/portal-design.js';
 import { portalRouter, testProxy } from './roles/portal-api.js';
 import { ingest, parseEvents } from './domain/ingest.js';
+import { recordPush } from './domain/ingest-pushes.js';
 import { workOnce } from './domain/tasks.js';
 import { runDriftDetection } from './otoroshi/drift.js';
 import { consoleAuth, portalAuth, publicAuthConfig } from './auth/settings.js';
@@ -127,6 +128,7 @@ async function handleIngest(req) {
   const token = auth.replace(/^Bearer\s+/i, '') || req.headers.get('x-apim-ingest-token') || new URL(req.url).searchParams.get('token');
   if (token !== config.ingest.token) {
     observeBatch('rejected');
+    recordPush('rejected', { token: token ? 'another token' : 'no token' });
     return json({ error: 'unauthorized' }, 401);
   }
   if (req.method !== 'POST') return json({ error: 'method not allowed' }, 405);
@@ -135,14 +137,17 @@ async function handleIngest(req) {
     events = parseEvents(await req.text());
   } catch (e) {
     observeBatch('invalid');
+    recordPush('invalid', { error: e.message });
     throw e;
   }
   try {
     const stored = await ingest(events);
     observeBatch('stored');
+    recordPush('stored', { events: stored.received, calls: stored.calls });
     return json(stored);
   } catch (e) {
     observeBatch('error');
+    recordPush('error', { events: events.length, error: e.message });
     throw e;
   }
 }

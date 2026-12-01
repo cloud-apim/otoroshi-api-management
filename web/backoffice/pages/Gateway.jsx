@@ -24,7 +24,7 @@ function Status() {
     <Loader state={st}>
       {(s) => (
         <div className="col gap-16">
-          <div className={s.ingest ? 'grid-4' : 'grid-3'}>
+          <div className="grid-4">
             <StatTile
               label={tr('Gateway')}
               value={s.health.ok ? tr('Reachable') : tr('Unreachable')}
@@ -32,7 +32,17 @@ function Status() {
             />
             <StatTile label={tr('Projections waiting')} value={(s.queue.pending || 0) + (s.queue.running || 0)} hint={tr('{0} failed · {1} done', [s.queue.failed || 0, s.queue.done || 0])} />
             <StatTile label={tr('Drift')} value={(s.drift?.drifted || 0) + (s.drift?.missing || 0)} hint={s.drift ? tr('checked {0}', [fmtRelative(s.drift.at)]) : tr('not checked yet')} />
-            {s.ingest && <StatTile label={tr('Ingested calls')} value={fmtNumber(s.ingest.calls)} hint={s.ingest.last_at ? tr('last {0}', [fmtRelative(s.ingest.last_at)]) : tr('nothing received yet')} />}
+            <StatTile
+              label={tr('Events from the gateway')}
+              value={s.pushes?.stored ? fmtRelative(s.pushes.stored.at) : tr('never')}
+              hint={
+                s.pushes?.stored
+                  ? s.ingest
+                    ? tr('its last push: {0} event(s) · {1} calls kept', [fmtNumber(s.pushes.stored.events || 0), fmtNumber(s.ingest.calls)])
+                    : tr('the last push of its events')
+                  : tr('no push received: it pushes when there is traffic')
+              }
+            />
           </div>
           <Callout kind="info">
             {tr('The product is never in the request path: if it is down, traffic still flows. Its operations are asynchronous and replayable — a projection that cannot reach the gateway waits in this queue and runs when the gateway is back.')}
@@ -340,6 +350,68 @@ function Exporter({ ingest }) {
 // call; the raw path keeps a share of them; personal data are pseudonymised before anything is stored
 const since = (at, more) => (at ? tr('since {0} · {1}', [fmtDate(at), more]) : more);
 
+// the pushes of the gateway to the ingester, the last one of each outcome: whether it sends its
+// events, and what goes wrong when it does not
+const PUSH_OUTCOMES = [
+  ['stored', () => tr('Stored'), 'positive'],
+  ['rejected', () => tr('Refused: not the ingester’s token'), 'negative'],
+  ['invalid', () => tr('Unreadable'), 'negative'],
+  ['error', () => tr('Failed to store'), 'negative'],
+];
+const QUIET = 15 * 60000;
+
+function Pushes({ pushes }) {
+  const stored = pushes?.stored;
+  const after = (o) => o && (!stored || new Date(o.at) > new Date(stored.at));
+  const quiet = !stored || Date.now() - new Date(stored.at).getTime() > QUIET;
+  return (
+    <div className="card">
+      <div className="card-head">
+        <h3>{tr('Pushes of the gateway')}</h3>
+      </div>
+      <div className="card-body col gap-8">
+        <p className="muted small" style={{ margin: 0 }}>
+          {tr('The data exporter of Otoroshi pushes its events to the ingester in batches, when there are some: no traffic, no push. The last push of each outcome:')}
+        </p>
+        <div className="table-wrap">
+          <table className="table small">
+            <tbody>
+              {PUSH_OUTCOMES.map(([key, label, kind]) => {
+                const p = pushes?.[key];
+                return (
+                  <tr key={key}>
+                    <td>
+                      <span className={`badge ${p ? kind : ''}`}>{label()}</span>
+                    </td>
+                    <td>{p ? <span title={fmtDate(p.at)}>{fmtRelative(p.at)}</span> : <span className="faint">{tr('never')}</span>}</td>
+                    <td className="muted">
+                      {p?.events !== undefined && tr('{0} event(s)', [fmtNumber(p.events)])}
+                      {p?.calls !== undefined && ` · ${tr('{0} call(s)', [fmtNumber(p.calls)])}`}
+                      {p?.token && (p.token === 'no token' ? tr('without a token') : tr('with another token'))}
+                      {p?.error && <span className="negative-text">{p.error}</span>}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        {after(pushes?.rejected) && (
+          <Callout kind="negative">
+            <Tr text={'The gateway pushes with another token than the one of the ingester, and its events are lost: install the exporter again from {0}, or give it the token of {1}.'} args={[<Link to="/gateway/connection">{tr('Gateway › Connection')}</Link>, <code>APIM_INGEST_TOKEN</code>]} />
+          </Callout>
+        )}
+        {(after(pushes?.invalid) || after(pushes?.error)) && <Callout kind="negative">{tr('The last push the ingester received could not be stored: read its error above.')}</Callout>}
+        {quiet && !after(pushes?.rejected) && (
+          <Callout kind="warning">
+            <Tr text={'No event stored for 15 minutes. Without traffic, the gateway pushes nothing; with traffic, check that its data exporter is installed and reaches the ingester — {0}.'} args={[<Link to="/gateway/connection">{tr('Gateway › Connection')}</Link>]} />
+          </Callout>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function Ingestion() {
   const toast = useToast();
   const confirm = useConfirm();
@@ -390,6 +462,7 @@ function Ingestion() {
           <Callout kind="info">
             {tr('The computed path counts every call — the dashboards, the consumption of a subscription, the attribution to a plan — and is never sampled. The raw path keeps the events themselves, for diagnosis: optional, sampled, lightened. Both are pseudonymised before anything is stored. A change applies to what is received from now on.')}
           </Callout>
+          {status.data?.pushes && <Pushes pushes={status.data.pushes} />}
           {status.data?.ingest && (
             <div className="grid-4">
               <StatTile label={tr('Calls kept')} value={fmtNumber(status.data.ingest.calls)} hint={since(status.data.ingest.oldest_at, tr('{0} not rolled up yet', [fmtNumber(status.data.ingest.rollup_pending)]))} />

@@ -12,6 +12,7 @@ import * as deployments from '../domain/deployments.js';
 import * as applications from '../domain/applications.js';
 import * as subscriptions from '../domain/subscriptions.js';
 import * as subscriptionFields from '../domain/subscription-fields.js';
+import { lastPushes } from '../domain/ingest-pushes.js';
 import { keyDefinitions } from '../domain/field-rules.js';
 import * as analytics from '../domain/analytics.js';
 import { invalidatePolicy as invalidateIngestPolicy, normalize as normalizeIngest, policy as ingestPolicy, publicPolicy } from '../domain/ingest-policy.js';
@@ -221,9 +222,12 @@ r.get('/gateway/status', async ({ ctx }) => {
     queueStats({ workspaceIds: await visibleWorkspaces(ctx) }),
     db`select value from settings where key = 'drift.last_run'`.then((x) => x[0]?.value || null),
   ]);
+  // the last push of events of the gateway: when, for anyone — its outcomes and their errors, for the
+  // administrators of the installation
+  const pushes = await lastPushes().catch(() => ({ last: null }));
   if (ctx.user.is_admin) {
     const ingest = await analytics.ingestStats().catch(() => null);
-    return { health, queue, drift: lastDrift, ingest };
+    return { health, queue, drift: lastDrift, ingest, pushes };
   }
   // anyone else sees the state of the gateway for its own workspaces: whether it answers, its
   // projections, its drift — not the settings of the gateway (its url, its errors) nor the volumes of
@@ -235,6 +239,7 @@ r.get('/gateway/status', async ({ ctx }) => {
     health: { ok: health.ok, latencyMs: health.latencyMs },
     queue,
     drift: lastDrift && { at: lastDrift.at, drifted: count('drifted'), missing: count('missing') },
+    pushes: { stored: pushes.stored ? { at: pushes.stored.at } : null },
   };
 });
 

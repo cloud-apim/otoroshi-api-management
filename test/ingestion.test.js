@@ -245,6 +245,22 @@ describe('the traffic of an api', () => {
     expect(new Date(after.gateway_last_event_at) >= new Date(after.last_call_at)).toBe(true);
     if (before.last_call_at) expect(new Date(after.last_call_at) >= new Date(before.last_call_at)).toBe(true);
   });
+
+  test('the last push of the gateway, of each outcome: stored, refused for its token, unreadable', async () => {
+    const { forgetThrottle } = await import('../server/domain/ingest-pushes.js');
+    forgetThrottle();
+    const started = Date.now();
+    await ingest([event(`${RUN}-push-1`, { status: 200, duration: 3, path: '/v1/push' }), event(`${RUN}-push-2`, { status: 200, duration: 3, path: '/v1/push' })]);
+    expect((await fetch(`${ROOT}/ingest`, { method: 'POST', headers: { authorization: 'Bearer not-the-token' }, body: '' })).status).toBe(401);
+    expect((await fetch(`${ROOT}/ingest`, { method: 'POST', headers: { authorization: `Bearer ${config.ingest.token}` }, body: '{not json' })).status).toBeGreaterThanOrEqual(400);
+    await Bun.sleep(200); // written without the gateway waiting for it
+    const { pushes } = await ok('GET', '/gateway/status');
+    expect(pushes.stored).toMatchObject({ events: 2, calls: 2 });
+    expect(new Date(pushes.stored.at).getTime()).toBeGreaterThanOrEqual(started - 1000);
+    expect(pushes.rejected).toMatchObject({ token: 'another token' });
+    expect(pushes.invalid.error).toBeTruthy();
+    expect(['rejected', 'invalid', 'stored']).toContain(pushes.last.outcome);
+  });
 });
 
 describe('the dashboards', () => {

@@ -23,6 +23,17 @@ Authorization: Bearer <APIM_INGEST_TOKEN>
 The token is also accepted as an `X-Apim-Ingest-Token` header or a `token` query parameter. The body
 is a JSON array, a single event, `{ "events": [ … ] }`, or newline-delimited JSON.
 
+### The pushes of the gateway
+
+The data exporter of Otoroshi pushes its events in batches, when there are some: no traffic, no push.
+The ingester keeps the last push of each outcome — **stored** (with its events and calls), **refused**
+(not its token: the events are lost), **unreadable**, **failed to store** (with the error) —, when it
+came, and shows them in **Gateway › Ingestion**; **Gateway › Status** shows when the last push was
+stored. A push refused after the last one stored, or no event stored for 15 minutes, is said there,
+with where to look. `GET /api/gateway/status` answers them (`pushes`; the time of the last one stored
+for anyone, the outcomes and their errors for the administrators of the installation). Each instance
+writes them at most every five seconds, without the gateway waiting for it.
+
 ## The computed path — mandatory, exhaustive
 
 Every `GatewayEvent` becomes one row, **attributed to the catalogue at ingestion**: workspace, API,
