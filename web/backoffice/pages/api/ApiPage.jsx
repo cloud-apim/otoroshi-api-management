@@ -466,7 +466,10 @@ function PublishModal({ api, onClose, onDone }) {
         </Callout>
       ))}
       <div className="label">{tr('Changes since the last snapshot')}</div>
-      <Loader state={changes}>{(c) => (c.changes ? <DiffView changes={c.changes} /> : <p className="small muted">{tr('First snapshot of this API.')}</p>)}</Loader>
+      {/* the changes scroll; the comment and the deployment below stay in place */}
+      <div className="modal-scroll">
+        <Loader state={changes}>{(c) => (c.changes ? <DiffView changes={c.changes} /> : <p className="small muted">{tr('First snapshot of this API.')}</p>)}</Loader>
+      </div>
       <Field label={tr('Comment')}>
         <Input value={comment} onChange={setComment} placeholder={tr('what changes, and why')} />
       </Field>
@@ -535,7 +538,8 @@ function DeployModal({ api, snapshot, onClose, onDone }) {
                 when={tr('This snapshot changes the metadata its plans put on the keys: deploying it synchronises these subscriptions again.')}
               />
             )}
-            <div className="grid-2">
+            {/* the changes scroll; what is around them stays in place */}
+            <div className="grid-2 modal-scroll" style={{ alignItems: 'start' }}>
               <div className="col">
                 <div className="label">
                   <Tr text={'Catalogue changes {0}'} args={[p.running ? tr('(snapshot #{0} → #{1})', [p.running.number, p.snapshot.number]) : tr('(first deployment)')]} />
