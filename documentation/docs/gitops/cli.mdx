@@ -51,6 +51,7 @@ The same commands, three ways:
 | `gateway-entities candidates (<ws> \| --installation) <type>` | the entities of a kind on the gateway (`security.otoroshi.io/auth-modules`), each usable or not |
 | `gateway-entities add\|remove (<ws> \| --installation) <type> <id>` | made usable, or no longer |
 | `workspaces domains <ws> [<domain>… \| --none]` | [the domains its APIs may be served on](../concepts/workspaces-teams-users.mdx#the-domains-of-its-apis) — `api.example.com`, `*.example.com`: printed, set, or none (any domain) |
+| `workspaces shared-resources <ws> [--allow \| --forbid]` | [whether shared resources are created in it](../concepts/workspaces-teams-users.mdx#its-shared-resources): the ones it has keep working |
 | `members list <ws> [--console\|--portal] [--q text]` | the people of a workspace, their roles and their metadata: the members of its console (admin, producer, viewer), the users of its portal |
 | `members requests <ws> [--status pending\|accepted\|rejected\|all] [--q text]` | the people who ask to [join the portal](../developer-portal.mdx#joining-the-portal) — the ones waiting by default |
 | `members show <ws> <request\|email>` | a request: the answers, the motivation, the earlier requests of the person |

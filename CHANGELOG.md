@@ -30,7 +30,9 @@ The notes of each release: the section of a version is the body of its GitHub re
   makes itself (APIs, routes, keys, backends, remote catalogs…) and those that administer the gateway
   (admins, tenants, the global configuration, data exporters, scripts…) are never created; the
   administrators of a workspace exclude more (**Workspace settings › Gateway entities › Kinds of shared
-  entities**). The authorization server keeps its form and its pinned versions. Admin API, `otoroshi-apim
+  entities**), and decide whether shared resources are created at all (**Workspace settings › General ›
+  Shared resources**, allowed by default; off, the ones it has keep working). The authorization server
+  keeps its form and its pinned versions. Admin API, `otoroshi-apim
   shared-resources kinds|exclude|include|template|create|get|put|publish|project|delete`. A migration of
   the database.
 - **The plans pick what they reference among the usable entities**: the JWT verifier of a `jwt` plan,

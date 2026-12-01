@@ -10,7 +10,8 @@ A plan that validates tokens — a `jwt` or an `oauth2-remote` plan — describe
 server that issues them: its issuer, its keys, its endpoints, the client the gateway uses with it.
 On thirty APIs, that is thirty copies of the same identity provider, and a change of its keys is
 thirty changes. A **shared resource** names it once for the workspace (**APIs → Shared resources**),
-and the plans **reference** it rather than describing it again.
+and the plans **reference** it rather than describing it again. The administrators of a workspace
+decide whether shared resources are [created in it](./workspaces-teams-users.mdx#its-shared-resources).
 
 Like a [shared policy group](./shared-policy-groups.mdx), it creates no gateway capability:
 

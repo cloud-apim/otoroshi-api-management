@@ -20,7 +20,9 @@ const kindLabel = (r) => (r.kind === 'gateway-entity' ? r.entity_kind || (r.enti
 // by versions, pinned by the plans that use it; and the shared entities, any kind of entity of the
 // gateway, written to it when published
 export function SharedResourcesPage() {
-  const { wapi, slug } = useWs();
+  const { wapi, slug, ws } = useWs();
+  // the administrators of the workspace decide whether shared resources are created in it
+  const allowed = ws?.allow_shared_resources !== false;
   const { navigate } = useRouter();
   const toast = useToast();
   const state = useLoad(() => wapi.get('/shared-resources'), [slug]);
@@ -39,16 +41,24 @@ export function SharedResourcesPage() {
         )}
         actions={
           <>
-            <button className="btn" onClick={() => setEntity({ name: '', description: '', type: '' })}>
+            <button className="btn" disabled={!allowed} onClick={() => setEntity({ name: '', description: '', type: '' })}>
               <Icon name="plus" /> {tr('New shared entity')}
             </button>
-            <button className="btn primary" onClick={() => setCreating({ name: '', description: '' })}>
+            <button className="btn primary" disabled={!allowed} onClick={() => setCreating({ name: '', description: '' })}>
               <Icon name="plus" /> {tr('New authorization server')}
             </button>
           </>
         }
       />
       <ApisTabs current="resources" />
+      {!allowed && (
+        <Callout kind="info">
+          <Tr
+            text={'This workspace does not create shared resources: the ones it has keep working. Its administrators allow them in {0}.'}
+            args={[<Link to={`/ws/${slug}/settings/general`}>{tr('Workspace settings › General')}</Link>]}
+          />
+        </Callout>
+      )}
       <ListToolbar paging={page} placeholder={tr('search resources, issuers, apis')} onReload={state.reload} loading={state.loading} />
       <Loader state={state}>
         {() =>

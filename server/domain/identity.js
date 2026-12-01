@@ -219,9 +219,21 @@ export async function updateWorkspace(ctx, ws, patch) {
     if (invalid.length) throw badRequest(`not a domain: ${invalid.join(', ')} — a domain (api.example.com), or *. and a domain for any domain under it (*.example.com)`);
     apiDomains = domains;
   }
+  // whether shared resources are created in it
+  let allowShared = ws.allow_shared_resources !== false;
+  if (patch.allow_shared_resources !== undefined) {
+    if (typeof patch.allow_shared_resources !== 'boolean') throw badRequest('allow_shared_resources is true or false');
+    allowShared = patch.allow_shared_resources;
+  }
   const rows = await db`update workspaces set name = ${name}, description = ${description}, portal = ${portal},
-    metadata = ${metadata}, api_domains = ${apiDomains}, updated_at = now() where id = ${ws.id} returning *`;
-  await audit(ctx, { action: 'workspace.update', workspaceId: ws.id, entityKind: 'workspace', entityId: ws.id, summary: `workspace ${name} updated` });
+    metadata = ${metadata}, api_domains = ${apiDomains}, allow_shared_resources = ${allowShared}, updated_at = now() where id = ${ws.id} returning *`;
+  await audit(ctx, {
+    action: 'workspace.update',
+    workspaceId: ws.id,
+    entityKind: 'workspace',
+    entityId: ws.id,
+    summary: `workspace ${name} updated${allowShared !== (ws.allow_shared_resources !== false) ? `: shared resources ${allowShared ? 'allowed' : 'no longer created'}` : ''}`,
+  });
   return rows[0];
 }
 

@@ -187,6 +187,9 @@ export async function usageOf(r) {
 }
 
 export async function createResource(ctx, workspaceId, { name, description = '', kind = 'authorization-server', content = {}, type = null }) {
+  // the administrators of the workspace decide whether shared resources are created in it
+  const ws = (await db`select allow_shared_resources from workspaces where id = ${workspaceId}`)[0];
+  if (ws && ws.allow_shared_resources === false) throw badRequest('this workspace does not allow creating shared resources — its administrators allow it in Workspace settings › General');
   if (!name) throw badRequest('name is required');
   if (!RESOURCE_KINDS.includes(kind)) throw badRequest(`a resource is one of ${RESOURCE_KINDS.join(', ')}`);
   await requireFreeName('resource', workspaceId, name);

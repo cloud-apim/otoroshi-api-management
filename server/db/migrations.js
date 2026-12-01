@@ -877,6 +877,14 @@ alter table resources add column projection jsonb not null default '{}';
 alter table workspaces add column excluded_entity_types jsonb not null default '[]';
 `,
   },
+  {
+    version: '0033_workspace_shared_resources_flag',
+    sql: `
+-- whether shared resources are created in the workspace — authorization servers, shared entities —;
+-- those it has keep working
+alter table workspaces add column allow_shared_resources boolean not null default true;
+`,
+  },
 ];
 
 export const analyticsMigrations = [

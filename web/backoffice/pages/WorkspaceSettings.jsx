@@ -30,7 +30,7 @@ function ReadOnly({ when, children }) {
 function General() {
   const { wapi, ws, session, isAdmin } = useWs();
   const toast = useToast();
-  const [f, setF] = useState({ name: ws.name, description: ws.description, api_domains: ws.api_domains || [] });
+  const [f, setF] = useState({ name: ws.name, description: ws.description, api_domains: ws.api_domains || [], allow_shared_resources: ws.allow_shared_resources !== false });
   return (
     <ReadOnly when={!isAdmin}>
     <div className="card">
@@ -49,6 +49,12 @@ function General() {
           help={tr('the domains its APIs may be served on: api.example.com, or *.example.com for any domain under it. None: any domain. A new API takes a domain under the first; an API on another domain is not published until its domain changes.')}
         >
           <TagsInput value={f.api_domains} onChange={(v) => setF({ ...f, api_domains: v })} placeholder={tr('api.example.com, *.example.com')} />
+        </Setting>
+        <Setting
+          label={tr('Shared resources')}
+          help={tr('whether its producers and administrators create shared resources — authorization servers, and shared entities written to the gateway (APIs › Shared resources). Off, the ones it has keep working: they are edited, published and deleted, and no other is created.')}
+        >
+          <Switch checked={f.allow_shared_resources} onChange={(v) => setF({ ...f, allow_shared_resources: v })} label={f.allow_shared_resources ? tr('created in this workspace') : tr('not created in this workspace')} />
         </Setting>
         <div className="row mt-16">
           <button

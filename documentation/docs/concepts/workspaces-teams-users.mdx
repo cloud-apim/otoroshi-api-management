@@ -34,6 +34,14 @@ of its APIs**, `PUT /api/workspaces/<ws>` with `{"api_domains": [...]}` —: a d
 - **An API made before** on another domain is still edited, and is not published until its domain
   changes: its draft shows the error. What is deployed keeps being served.
 
+### Its shared resources
+
+Its administrators decide whether [shared resources](./shared-resources.mdx) are created in it —
+authorization servers, and shared entities written to the gateway: **Workspace settings › General ›
+Shared resources**, `PUT /api/workspaces/<ws>` with `{"allow_shared_resources": false}`,
+`otoroshi-apim workspaces shared-resources <ws> --forbid`. Allowed by default. Off, no other is
+created; the ones it has keep working — edited, published, deleted.
+
 ## Accounts, members and users
 
 An **account** is a person of the installation: **global**, one per person, with memberships in

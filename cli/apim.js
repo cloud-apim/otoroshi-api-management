@@ -57,6 +57,7 @@ ${SETUP_HELP}
                                        the entities of a kind on the gateway (type: group/plural, e.g.
                                        security.otoroshi.io/auth-modules), each usable or not
   gateway-entities add|remove (<ws> | --installation) <type> <id>
+  workspaces shared-resources <ws> [--allow | --forbid]   whether shared resources are created in it
   workspaces domains <ws> [<domain>… | --none]
                                        the domains its APIs may be served on (api.example.com, *.example.com):
                                        printed, set, or none (any domain)
@@ -401,7 +402,13 @@ async function main() {
         if (OUTPUT !== 'table') return print({ api_domains: r.api_domains });
         return console.log(r.api_domains?.length ? r.api_domains.join('\n') : 'any domain');
       }
-      return print(await call('GET', '/workspaces'), [['slug', 'slug'], ['name', 'name'], ['api_domains', (w) => (w.api_domains || []).join(' ')], ['id', 'id']]);
+      if (sub === 'shared-resources') {
+        if (flags.allow && flags.forbid) throw new Error('--allow or --forbid, not both');
+        const r = flags.allow || flags.forbid ? await call('PUT', ws(a1), { allow_shared_resources: !!flags.allow }) : await call('GET', ws(a1));
+        if (OUTPUT !== 'table') return print({ allow_shared_resources: r.allow_shared_resources !== false });
+        return console.log(r.allow_shared_resources !== false ? 'shared resources are created in this workspace' : 'no shared resource is created in this workspace: the ones it has keep working');
+      }
+      return print(await call('GET', '/workspaces'), [['slug', 'slug'], ['name', 'name'], ['api_domains', (w) => (w.api_domains || []).join(' ')], ['shared resources', (w) => (w.allow_shared_resources !== false ? 'allowed' : 'not created')], ['id', 'id']]);
     }
     case 'members': {
       const answers = (x) => Object.entries(x.answers || x.metadata || {}).map(([k, v]) => `${k}=${v}`).join(' ');

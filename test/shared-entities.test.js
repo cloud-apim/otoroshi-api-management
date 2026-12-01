@@ -236,3 +236,27 @@ describe('the plans pick what they reference among the usable entities', () => {
     expect(projected.plans.find((p) => p.id === mtls.id).access_mode_configuration.trusted_ca_refs).toEqual(['otoroshi-intermediate-ca']);
   });
 });
+
+describe('whether a workspace creates shared resources', () => {
+  test('its administrators decide; off, none is created, the ones it has keep working', async () => {
+    const r = await ok('POST', w('/shared-resources'), { name: `Kept ${RUN}`, kind: 'gateway-entity', type: AUTH_MODULES });
+    expect((await call('PUT', w(''), { allow_shared_resources: false }, ids.producer)).status).toBe(403);
+    expect((await call('PUT', w(''), { allow_shared_resources: 'no' })).status).toBe(400);
+    expect((await ok('PUT', w(''), { allow_shared_resources: false })).allow_shared_resources).toBe(false);
+    for (const body of [{ name: 'Another', kind: 'gateway-entity', type: AUTH_MODULES }, { name: 'An IdP', kind: 'authorization-server' }]) {
+      const refused = await call('POST', w('/shared-resources'), body, ids.producer);
+      expect(refused.status).toBe(400);
+      expect(refused.body.error).toContain('this workspace does not allow creating shared resources');
+    }
+    // the one it has: published, written to the gateway, deleted
+    await ok('POST', w(`/shared-resources/${r.id}/publish`), { comment: 'v1' }, ids.producer);
+    await drain();
+    expect(await onGateway(AUTH_MODULES, r.id)).toMatchObject({ id: r.id });
+    // another workspace: its own say
+    expect((await call('POST', w('/shared-resources', WS2), { name: `Elsewhere ${RUN}`, kind: 'authorization-server' })).status).toBe(200);
+    await ok('PUT', w(''), { allow_shared_resources: true });
+    await ok('DELETE', w(`/shared-resources/${r.id}`));
+    await drain();
+    expect(await onGateway(AUTH_MODULES, r.id)).toBeNull();
+  });
+});
