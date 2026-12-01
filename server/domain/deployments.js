@@ -4,6 +4,7 @@
 // acting. Rollback is the redeployment of an earlier snapshot.
 
 import { db, newId } from '../db/index.js';
+import { keyedSubscriptions, plansWithOtherKeys, workspaceFields } from './subscription-fields.js';
 import { likePattern } from '../http/paging.js';
 import { threatWarnings } from '../otoroshi/threats.js';
 import { badRequest, notFound } from '../http/router.js';
@@ -117,8 +118,20 @@ export async function planDeployment(api, snapshotRef) {
     snapshot: { id: snapshot.id, number: snapshot.number, published_at: snapshot.published_at, comment: snapshot.comment },
     running: running ? { id: running.id, number: running.number } : null,
     changes: running ? diff(running.content, snapshot.content) : null,
+    keys: await keysImpact(api, running, snapshot),
     ...preview,
   };
+}
+
+// the subscriptions whose keys the deployment changes: the plans whose metadata fields on the key, or
+// what they write in hard, differ between the snapshot that runs and the one deployed. Every
+// deployment synchronises the subscriptions again; those see their keys rebuilt
+async function keysImpact(api, running, snapshot) {
+  if (!running) return { plans: [], subscriptions: 0 };
+  const ws = await workspaceFields(api.workspace_id);
+  const plans = plansWithOtherKeys(ws, normalizeDraft(running.content?.draft || {}), ws, normalizeDraft(snapshot.content?.draft || {}));
+  if (!plans.length) return { plans: [], subscriptions: 0 };
+  return { plans, subscriptions: (await keyedSubscriptions(api.workspace_id, { apiId: api.id, planIds: plans })).length };
 }
 
 // what deploying a content would change on the gateway, and what the gateway's own settings make

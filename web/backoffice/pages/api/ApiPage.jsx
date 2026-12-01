@@ -16,6 +16,7 @@ import { AnalyticsDashboard, SecurityEvents } from '../Observability.jsx';
 import { RequestComposer } from '../../../shared/composer.jsx';
 import { CodeView } from '../../../shared/code-editor.jsx';
 import { ExportModal } from './Export.jsx';
+import { KeysResync } from './SubscriptionFields.jsx';
 import { OtoroshiLink } from '../../otoroshi.jsx';
 import { tr, Tr } from '../../../shared/i18n.jsx';
 
@@ -414,6 +415,9 @@ function PublishModal({ api, onClose, onDone }) {
   const { wapi } = useWs();
   const toast = useToast();
   const changes = useLoad(() => wapi.get(`/apis/${api.id}/changes`), [api.id]);
+  // what deploying it would do to the keys of the subscriptions
+  const keys = useLoad(() => wapi.get(`/apis/${api.id}/keys-impact`).catch(() => null), [api.id]);
+  const planName = (id) => (api.draft?.plans || []).find((p) => p.id === id)?.name || id;
   const [comment, setComment] = useState('');
   const [deploy, setDeploy] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -467,6 +471,9 @@ function PublishModal({ api, onClose, onDone }) {
         <Input value={comment} onChange={setComment} placeholder={tr('what changes, and why')} />
       </Field>
       <Switch checked={deploy} onChange={setDeploy} label={tr('Deploy to the gateway right after (shows its diff first on the deployment tab otherwise)')} />
+      {deploy && keys.data?.subscriptions > 0 && (
+        <KeysResync count={keys.data.subscriptions} plans={keys.data.plans.map(planName)} when={tr('This snapshot changes the metadata its plans put on the keys: deploying it synchronises these subscriptions again.')} />
+      )}
     </Modal>
   );
 }
@@ -521,6 +528,13 @@ function DeployModal({ api, snapshot, onClose, onDone }) {
                 {w.message}
               </Callout>
             ))}
+            {p.keys?.subscriptions > 0 && (
+              <KeysResync
+                count={p.keys.subscriptions}
+                plans={p.keys.plans.map((id) => (api.draft?.plans || []).find((x) => x.id === id)?.name || id)}
+                when={tr('This snapshot changes the metadata its plans put on the keys: deploying it synchronises these subscriptions again.')}
+              />
+            )}
             <div className="grid-2">
               <div className="col">
                 <div className="label">

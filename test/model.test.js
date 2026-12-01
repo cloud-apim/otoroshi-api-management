@@ -374,3 +374,19 @@ describe('the domains of a workspace', () => {
     expect(suggestDomain(['api.partner.io', '*.example.com'], 'tides')).toBe('api.partner.io');
   });
 });
+
+describe('the metadata fields of the subscriptions', () => {
+  test('in the draft of an API and of a plan, never on its Api: only a subscription puts them on its keys', () => {
+    const d = normalizeDraft({
+      subscriptionFields: [{ key: 'shop', label: 'Shop', portal: true, key_name: 'shop' }],
+      plans: [{ id: 'p_gold', name: 'Gold', status: 'published', auth: { kind: 'apikey' }, subscriptionFields: [{ key: 'tier', value: 'gold', key_name: 'tier' }] }],
+    });
+    const e = buildOtoroshiApi({ api: { id: 'a', name: 'x', version: '1', workspace_id: 'ws' }, draft: d });
+    expect(JSON.stringify(e)).not.toContain('subscriptionFields');
+    expect(JSON.stringify(e)).not.toContain('key_name');
+    // the subscription: what its fields put on the key, then the marks of the product, which nothing replaces
+    const s = buildOtoroshiSubscription({ id: 's1', status: 'active', application_id: 'app', workspace_id: 'ws', api_id: 'a', plan_id: 'p_gold', auth_kind: 'apikey', dates: {} }, { application: { name: 'App' }, keyMetadata: { tier: 'gold', apim_subscription_id: 'forged' } });
+    expect(s.metadata).toMatchObject({ tier: 'gold', apim_subscription_id: 's1' });
+  });
+});
+

@@ -12,7 +12,9 @@ import { currentDeployment, deployedSnapshot } from './deployments.js';
 import { aclAllows, isTeamMember, userAclTags } from './identity.js';
 import { oto } from '../otoroshi/client.js';
 import { buildOtoroshiSubscription } from '../otoroshi/projection.js';
-import { checkValues } from './metadata.js';
+import { validateValues } from './metadata.js';
+import { keyMetadata } from './field-rules.js';
+import { keyMetadataFor, subscriptionFields } from './subscription-fields.js';
 import { notify, notifyApiTeam } from './notifications.js';
 import { requireUnmanaged } from './applications.js';
 import { config } from '../config.js';
@@ -166,8 +168,12 @@ export async function requestSubscription(ctx, workspaceId, input) {
     and status = any(${'{' + OPEN_STATUSES.join(',') + '}'}::text[])`;
   if (dup.length) throw conflict('this application already has an open subscription to this plan');
 
-  // the request form of the plan: the subscription-scoped fields asked to the requester
-  const metadata = await checkValues(workspaceId, 'subscription', input.metadata || {}, { only: (f) => f.portal });
+  // the request form of the plan: the fields of its subscriptions — the workspace's, the api's, the
+  // plan's — asked to the requester; the ones written in hard are the plan's, nobody gives them
+  const fields = await subscriptionFields(workspaceId, api.id, plan.id);
+  const checked = validateValues(fields, input.metadata || {}, { only: (f) => f.portal });
+  if (checked.errors.length) throw badRequest(`invalid metadata: ${checked.errors.map((e) => e.message).join(', ')}`, { errors: checked.errors });
+  const metadata = checked.values;
   const paid = plan.pricing?.kind === 'paid';
   // a paid plan is sold through the Stripe account the workspace linked
   if (paid && (config.payments.provider === 'off' || !(await db`select payments from workspaces where id = ${workspaceId}`)[0]?.payments?.account?.id))
@@ -775,7 +781,8 @@ registerTaskHandler('sync_subscription', async ({ subscription_id }) => {
       await setProjection({ ...sub.projection, status: 'waiting', error: 'the api is not deployed yet: the subscription will be projected at deployment' });
       throw new Error('api not deployed');
     }
-    const entity = buildOtoroshiSubscription(sub, { application: app });
+    // what it puts on its keys: the metadata of its fields given a name there
+    const entity = buildOtoroshiSubscription(sub, { application: app, keyMetadata: await keyMetadataFor(sub) });
     // a subscription that shares the credential of its application asks for it at its creation: the
     // gateway makes it with the first one, then names it, and mints the alias of the subscription
     const fresh = sub.shares_credential ? [{ shared: true }] : [];
@@ -838,11 +845,29 @@ registerTaskHandler('sync_subscription', async ({ subscription_id }) => {
   }
 });
 
-export async function setSubscriptionMetadata(ctx, sub, values) {
-  const metadata = await checkValues(sub.workspace_id, 'subscription', { ...sub.metadata, ...values });
+// its metadata changed: checked against the fields of its plan; what lands on its keys changed, and
+// it has keys, it is synchronised again — Otoroshi rebuilds them, their secrets unchanged. A dry run
+// says whether it would be
+export async function setSubscriptionMetadata(ctx, sub, values, { dryRun = false } = {}) {
+  const fields = await subscriptionFields(sub.workspace_id, sub.api_id, sub.plan_id);
+  const checked = validateValues(fields, { ...sub.metadata, ...values });
+  if (checked.errors.length) throw badRequest(`invalid metadata: ${checked.errors.map((e) => e.message).join(', ')}`, { errors: checked.errors });
+  const metadata = checked.values;
+  const before = keyMetadata(fields, sub.metadata || {});
+  const after = keyMetadata(fields, metadata);
+  const resync = PROJECTED_STATUSES.includes(sub.status) && JSON.stringify(before) !== JSON.stringify(after);
+  if (dryRun) return { dry_run: true, key_metadata: { before, after }, resync };
   await db`update subscriptions set metadata = ${metadata}, updated_at = now() where id = ${sub.id}`;
-  await audit(ctx, { action: 'subscription.metadata', workspaceId: sub.workspace_id, entityKind: 'subscription', entityId: sub.id, summary: `metadata of ${sub.id} updated` });
-  return (await db`select * from subscriptions where id = ${sub.id}`)[0];
+  await audit(ctx, {
+    action: 'subscription.metadata',
+    workspaceId: sub.workspace_id,
+    entityKind: 'subscription',
+    entityId: sub.id,
+    summary: `metadata of ${sub.id} updated${resync ? ', its keys synchronised again' : ''}`,
+    data: resync ? { key_metadata: { before, after } } : undefined,
+  });
+  if (resync) await enqueue('sync_subscription', { subscription_id: sub.id }, { dedupeKey: `sub:${sub.id}` });
+  return { ...(await db`select * from subscriptions where id = ${sub.id}`)[0], resync };
 }
 
 export async function resync(ctx, sub) {

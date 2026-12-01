@@ -337,10 +337,11 @@ export async function importWorkspace(ctx, ws, input) {
       count('workspace');
     }
     for (const f of doc.metadata_fields || []) {
-      await tx`insert into metadata_fields (id, workspace_id, scope, key, label, type, options, required, portal, help, position, translations)
-        values (${f.id}, ${ws.id}, ${f.scope}, ${f.key}, ${f.label || f.key}, ${f.type || 'string'}, ${f.options || []}, ${!!f.required}, ${!!f.portal}, ${f.help || ''}, ${f.position || 0}, ${f.translations || {}})
+      await tx`insert into metadata_fields (id, workspace_id, scope, key, label, type, options, required, portal, help, position, translations, value, key_name)
+        values (${f.id}, ${ws.id}, ${f.scope}, ${f.key}, ${f.label || f.key}, ${f.type || 'string'}, ${f.options || []}, ${!!f.required}, ${!!f.portal}, ${f.help || ''}, ${f.position || 0}, ${f.translations || {}},
+          ${f.value ?? null}, ${f.key_name || null})
         on conflict (id) do update set label = excluded.label, type = excluded.type, options = excluded.options, required = excluded.required,
-          portal = excluded.portal, help = excluded.help, position = excluded.position, translations = excluded.translations`;
+          portal = excluded.portal, help = excluded.help, position = excluded.position, translations = excluded.translations, value = excluded.value, key_name = excluded.key_name`;
       count('metadata_fields');
     }
     for (const m of doc.members || []) {

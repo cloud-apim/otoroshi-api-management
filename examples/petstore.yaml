@@ -92,6 +92,13 @@ spec:
         validation: manual
         usageStatement: { enabled: true, required: true, prompt: Tell us about your shop }
         flowRef: business_flow
+        # written in hard on the keys of its subscriptions: the backend tells a business caller apart
+        subscriptionFields:
+          - { key: tier, label: Tier, type: string, value: business, key_name: tier }
+    # the fields of the subscriptions of every plan: the shop of the caller, asked in the request form
+    # and put on its key, where the backend reads it
+    subscriptionFields:
+      - { key: shop, label: Name of your shop, type: string, portal: true, key_name: shop }
     openapi:
       format: yaml
       content: |

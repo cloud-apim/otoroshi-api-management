@@ -213,9 +213,12 @@ async function consoleTour(page) {
   await click(page, 'Cancel');
   await page.setViewport({ width: 1440, height: 900 });
   await go(page, `${W}/apis/petstore/plans`);
+  await shot(page, 'console-api-subscription-fields', 'API — plans: the metadata fields of the subscriptions of every plan, asked in the request form and put on their keys', { full: false });
   await clickNth(page, 'button', 1, 'Edit');
   await scrollTo(page, 'Plan plugins');
   await shot(page, 'console-plan-flow', 'Plan editor — the flow a plan adds on top of the route, for its consumers only', { full: false });
+  await click(page, 'Subscription metadata', { selector: '[role=tab]' });
+  await shot(page, 'console-plan-subscription-fields', 'Plan editor — the metadata of its subscriptions: the workspace’s and the API’s above, its own below — a value written in hard on its keys', { full: false });
 
   await go(page, `${A}/plans`);
   await shot(page, 'console-api-plans', 'API — plans: the policy lives here');

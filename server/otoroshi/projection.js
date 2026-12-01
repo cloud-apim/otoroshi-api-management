@@ -647,7 +647,7 @@ export const IDENTITY_KINDS = ['jwt', 'mtls', 'oauth2-remote'];
 // carries the client id the application declares: Otoroshi provisions the key the plan resolves for
 // that consumer, enabled while the subscription is. The client id of a subscription never changes on
 // the gateway: when the application declares another one, the subscription is made again.
-export function buildOtoroshiSubscription(sub, { application }) {
+export function buildOtoroshiSubscription(sub, { application, keyMetadata = {} }) {
   const enabled = sub.status === 'active';
   const clientId = IDENTITY_KINDS.includes(sub.auth_kind) && application?.client_id ? application.client_id : null;
   return {
@@ -656,7 +656,10 @@ export function buildOtoroshiSubscription(sub, { application }) {
     name: `${application?.name || sub.application_id} → ${sub.plan_id}`,
     description: `managed by otoroshi-api-management`,
     tags: [],
+    // what its fields put on the keys — the gateway copies the metadata of a subscription on its keys —,
+    // then the marks of the product, which a field never takes the place of
     metadata: {
+      ...keyMetadata,
       [META.application]: sub.application_id,
       [META.subscription]: sub.id,
       [META.workspace]: sub.workspace_id,

@@ -885,6 +885,15 @@ alter table workspaces add column excluded_entity_types jsonb not null default '
 alter table workspaces add column allow_shared_resources boolean not null default true;
 `,
   },
+  {
+    version: '0034_subscription_key_metadata',
+    sql: `
+-- a field of the metadata of a subscription: a value written in hard, which every subscription has, and
+-- the name it takes in the metadata of the keys of the gateway
+alter table metadata_fields add column value jsonb;
+alter table metadata_fields add column key_name text;
+`,
+  },
 ];
 
 export const analyticsMigrations = [

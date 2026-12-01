@@ -34,8 +34,9 @@ export function SubscribeModal({ api: a, plan, onClose }) {
   const [formFields, setFormFields] = useState([]);
   const [answers, setAnswers] = useState({});
   useEffect(() => {
-    api.get('/metadata-fields').then((f) => setFormFields(f.filter((x) => x.scope === 'subscription'))).catch(() => {});
-  }, []);
+    // the request form of this plan: the fields of the workspace, of the api and of the plan
+    api.get(`/metadata-fields?api=${encodeURIComponent(a.id)}&plan=${encodeURIComponent(plan.id)}`).then((f) => setFormFields(f.filter((x) => x.scope === 'subscription'))).catch(() => {});
+  }, [a.id, plan.id]);
 
   useEffect(() => {
     if (apps.data && !appId) setAppId(apps.data[0]?.id || '__new__');

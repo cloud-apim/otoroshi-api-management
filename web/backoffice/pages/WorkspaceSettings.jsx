@@ -11,6 +11,7 @@ import { tr, Tr } from '../../shared/i18n.jsx';
 import { PaymentsSettings } from './Payments.jsx';
 import { ConsoleMembers } from './People.jsx';
 import { GatewayEntities, SharedEntityKinds } from './GatewayEntities.jsx';
+import { FieldFlags } from './api/SubscriptionFields.jsx';
 import { WorkspaceEmail } from './Email.jsx';
 import { WebhooksSettings } from './Webhooks.jsx';
 
@@ -323,6 +324,7 @@ const TYPES = ['string', 'text', 'number', 'boolean', 'date', 'url', 'email', 'e
 function MetadataSettings() {
   const { wapi, slug, ws, session, isAdmin } = useWs();
   const toast = useToast();
+  const confirm = useConfirm();
   const state = useLoad(() => wapi.get('/metadata-fields'), [slug]);
   const wsFields = useMetadataFields('workspace');
   const [fields, setFields] = useState(null);
@@ -336,6 +338,16 @@ function MetadataSettings() {
       {() => {
         const save = async () => {
           try {
+            // the keys of the gateway follow the fields of the subscriptions: said before they change
+            const impact = await wapi.put('/metadata-fields?dry_run=true', { fields: list });
+            if (impact.keys_change && impact.subscriptions > 0) {
+              const ok = await confirm({
+                title: tr('Synchronise the keys of {0} subscription(s) again?', [impact.subscriptions]),
+                message: tr('These fields change what the subscriptions put on their keys — a name on the key, or a value written in hard. Saving synchronises every subscription of the workspace that has keys again: Otoroshi rebuilds them with their new metadata. The applications keep calling with the same client ids and secrets, and read the new values in the metadata of their keys.'),
+                confirmLabel: tr('Save and synchronise the keys'),
+              });
+              if (!ok) return;
+            }
             await wapi.put('/metadata-fields', { fields: list });
             setFields(null);
             toast(tr('Metadata fields saved'));
@@ -349,7 +361,7 @@ function MetadataSettings() {
           <div className="col gap-16">
             {!isAdmin && <Callout kind="info">{tr('Read only: the administrators of the workspace change these settings.')}</Callout>}
             <Callout kind="info">
-              <Tr text={'Typed key/values attached to an object, wherever the model cannot foresee everything. They serve display, notifications and the review of requests, and are never projected on the gateway. On the subscription scope, the fields marked {0} form the request form of every plan.'} args={[<b>{tr('portal')}</b>]} />
+              <Tr text={'Typed key/values attached to an object, wherever the model cannot foresee everything. They serve display, notifications and the review of requests, and stay in the product. On the subscription scope, the fields marked {0} form the request form of every plan — an API and a plan add their own —, a field may write its value in hard, and one given a name on the key puts its value in the metadata of the keys of the gateway.'} args={[<b>{tr('portal')}</b>]} />
             </Callout>
             <div className="card">
               <div className="card-head">
@@ -384,7 +396,13 @@ function MetadataSettings() {
                           <td>{f.label}</td>
                           <td className="small">{f.type === 'enum' ? tr('enum ({0})', [f.options.join(', ')]) : f.type}</td>
                           <td className="small">
-                            {f.required && <Badge kind="warning">{tr('required')}</Badge>} {f.portal && <Badge kind="accent">{tr('portal')}</Badge>}
+                            {f.scope === 'subscription' ? (
+                              <FieldFlags f={f} />
+                            ) : (
+                              <>
+                                {f.required && <Badge kind="warning">{tr('required')}</Badge>} {f.portal && <Badge kind="accent">{tr('portal')}</Badge>}
+                              </>
+                            )}
                           </td>
                           <td className="actions">
                             <button className="btn ghost sm icon" disabled={!isAdmin} onClick={() => setEditing({ ...f, _index: list.indexOf(f) })} aria-label={tr('edit')}>
@@ -452,6 +470,9 @@ function MetadataSettings() {
                     onClick={() => {
                       const { _new, _index, ...f } = editing;
                       const clean = { ...f, label: f.label || f.key, options: f.type === 'enum' ? f.options : [] };
+                      // a value written in hard and a name on the key: the fields of a subscription only
+                      if (clean.scope !== 'subscription' || clean.value === '' || clean.value === undefined) clean.value = null;
+                      if (clean.scope !== 'subscription' || !clean.key_name) clean.key_name = null;
                       setFields(_new ? [...list, clean] : list.map((x, j) => (j === _index ? clean : x)));
                       setEditing(null);
                     }}
@@ -499,6 +520,16 @@ function MetadataSettings() {
                     </div>
                   );
                 })}
+                {editing.scope === 'subscription' && (
+                  <>
+                    <Field label={tr('Written in hard')} hint={tr('a value every subscription has: nobody is asked for it, nobody changes it on a subscription. Empty: given by the requester, or by the producers.')}>
+                      <MetadataForm fields={[{ ...editing, key: 'value', label: tr('Value'), help: '', required: false }]} values={{ value: editing.value ?? undefined }} onChange={(v) => setEditing({ ...editing, value: v.value })} />
+                    </Field>
+                    <Field label={tr('On the key as')} hint={tr('the name its value takes in the metadata of the keys of the gateway — the application reads it there with the identity of its caller. Empty: it stays in the product.')}>
+                      <Input value={editing.key_name || ''} onChange={(v) => setEditing({ ...editing, key_name: v.trim() })} mono placeholder={tr('tier')} />
+                    </Field>
+                  </>
+                )}
                 <div className="row gap-24">
                   <Switch checked={editing.required} onChange={(v) => setEditing({ ...editing, required: v })} label={tr('Required')} />
                   {['subscription', 'application', 'member'].includes(editing.scope) && (

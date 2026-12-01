@@ -5,6 +5,7 @@ import { api as rootApi, useMetadataFields, useWs } from '../../context.jsx';
 import { InsightLinks } from '../../insights.jsx';
 import { MetadataForm } from '../../../shared/metadata.jsx';
 import { AuthorizationServer, SharedResourcePicker, TrustedCAs, TrustedCaRefs, UsablePicker } from './PlanAuth.jsx';
+import { KeysResync, SubscriptionFields, mergeFields } from './SubscriptionFields.jsx';
 import { THREAT_DEFAULTS, ThreatProtection } from './PlanThreats.jsx';
 import { planText, resourceText } from './tabs.jsx';
 import { ListToolbar, Pager, useLocalPaging } from '../../../shared/lists.jsx';
@@ -111,9 +112,13 @@ function PlanSummary({ p, draft }) {
 }
 
 export function PlansTab({ api, draft, setDraft, readOnly, order }) {
-  const { slug } = useWs();
+  const { slug, wapi } = useWs();
   const apiId = api?.id;
   const [editing, setEditing] = useState(null);
+  const wsFields = useMetadataFields('subscription');
+  // what deploying the saved draft would do to the keys of the subscriptions
+  const keys = useLoad(() => (apiId ? wapi.get(`/apis/${apiId}/keys-impact`).catch(() => null) : Promise.resolve(null)), [apiId, api?.draft_updated_at]);
+  const planName = (id) => draft.plans.find((p) => p.id === id)?.name || id;
   const page = useLocalPaging(draft.plans, { prefix: 'plans', size: 25, text: planText });
   const save = (p) => {
     setDraft((d) => ({ ...d, plans: d.plans.some((x) => x.id === p.id) ? d.plans.map((x) => (x.id === p.id ? p : x)) : [...d.plans, p] }));
@@ -131,6 +136,27 @@ export function PlansTab({ api, draft, setDraft, readOnly, order }) {
             <Icon name="plus" /> {tr('Add plan')}
           </button>
         )}
+      </div>
+      {keys.data?.subscriptions > 0 && (
+        <KeysResync count={keys.data.subscriptions} plans={keys.data.plans.map(planName)} when={tr('The metadata on the key of the saved draft differ from the ones running: deploying it synchronises these subscriptions again.')} />
+      )}
+      <div className="card">
+        <div className="card-head">
+          <Icon name="key" />
+          <h3 className="grow">{tr('Metadata of the subscriptions')}</h3>
+        </div>
+        <div className="card-body col gap-8">
+          <p className="muted small" style={{ margin: 0 }}>
+            {tr('The fields of the subscriptions of every plan of this API, beside the workspace’s (Workspace settings › Metadata); a plan adds its own. A field asked in the request form, or written in hard; given a name on the key, its value lands in the metadata of the keys of the gateway — published and deployed with the API.')}
+          </p>
+          <SubscriptionFields
+            level="api"
+            fields={draft.subscriptionFields || []}
+            inherited={mergeFields([{ origin: 'workspace', fields: wsFields }])}
+            readOnly={readOnly}
+            onChange={(v) => setDraft((d) => ({ ...d, subscriptionFields: v }))}
+          />
+        </div>
       </div>
       <div>
         <ListToolbar paging={page} placeholder={tr('search plans, auth kinds, statuses')} />
@@ -305,6 +331,7 @@ function PlanEditor({ value, draft, onSave, onClose }) {
   // what its plans may reference on the gateway: the entities usable in the workspace
   const { wapi, slug } = useWs();
   const refs = useLoad(() => wapi.get('/gateway-references').catch(() => ({ jwtVerifiers: [], authModules: [], keyPairs: [], cas: [] })), [slug]);
+  const subFields = useMetadataFields('subscription');
   const metaFields = useMetadataFields('plan');
   const set = (patch) => setP((x) => ({ ...x, ...patch }));
   const setIn = (key, patch) => setP((x) => ({ ...x, [key]: { ...x[key], ...patch } }));
@@ -347,8 +374,25 @@ function PlanEditor({ value, draft, onSave, onClose }) {
           { id: 'security', label: tr('Threat protection') },
           { id: 'catalogue', label: tr('Catalogue & approval') },
           { id: 'pricing', label: tr('Pricing') },
+          { id: 'subscriptions', label: tr('Subscription metadata') },
         ]}
       />
+      {section === 'subscriptions' && (
+        <div className="col gap-8 mt-16">
+          <p className="muted small" style={{ margin: 0 }}>
+            {tr('The fields of the subscriptions of this plan, beside the workspace’s and the API’s: one of the same key takes their place. Given a name on the key, a value — asked, or written in hard — lands in the metadata of the keys of the gateway.')}
+          </p>
+          <SubscriptionFields
+            level="plan"
+            fields={p.subscriptionFields || []}
+            inherited={mergeFields([
+              { origin: 'workspace', fields: subFields },
+              { origin: 'api', fields: draft.subscriptionFields || [] },
+            ])}
+            onChange={(v) => set({ subscriptionFields: v })}
+          />
+        </div>
+      )}
       {section === 'general' && (
         <div>
           <Setting label={tr('Name')}>

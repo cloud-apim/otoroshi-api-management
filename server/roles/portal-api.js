@@ -16,6 +16,8 @@ import { normalizeDraft, parseSpec } from '../domain/model.js';
 import { gatewaySettings, oto } from '../otoroshi/client.js';
 import YAML from 'yaml';
 import { listFields } from '../domain/metadata.js';
+import { isFixed } from '../domain/field-rules.js';
+import { subscriptionFields } from '../domain/subscription-fields.js';
 import * as notifications from '../domain/notifications.js';
 import { resolveLocal } from '../otoroshi/vault-refs.js';
 import * as billing from '../payments/billing.js';
@@ -225,9 +227,18 @@ r.post('/join', async ({ ctx, body }) => {
 });
 
 // the typed fields the portal asks: the request form of a subscription, the application fields
-r.get('/metadata-fields', async ({ ctx }) => {
-  const fields = await listFields(ctx.workspace.id);
-  return fields.filter((f) => f.portal && ['subscription', 'application'].includes(f.scope)).map(({ workspace_id, ...f }) => f);
+// the typed fields the portal asks: the request form of a subscription, the application fields. Given
+// an api and a plan, the request form is the plan's: the fields of the workspace, of the api and of
+// the plan, but those written in hard — what lands on the keys stays the producers' concern
+r.get('/metadata-fields', async ({ ctx, query }) => {
+  const fields = (await listFields(ctx.workspace.id)).filter((f) => f.portal && ['subscription', 'application'].includes(f.scope) && !isFixed(f));
+  const apiId = query.get('api');
+  const planId = query.get('plan');
+  const owned = apiId && planId ? (await db`select 1 from apis where id = ${apiId} and workspace_id = ${ctx.workspace.id}`).length : 0;
+  const forPlan = owned
+    ? (await subscriptionFields(ctx.workspace.id, apiId, planId)).filter((f) => f.portal && !isFixed(f)).map((f) => ({ ...f, scope: 'subscription' }))
+    : fields.filter((f) => f.scope === 'subscription');
+  return [...forPlan, ...fields.filter((f) => f.scope === 'application')].map(({ workspace_id, key_name, value, origin, overrides, ...f }) => f);
 });
 
 // ---------------------------------------------------------------- catalogue

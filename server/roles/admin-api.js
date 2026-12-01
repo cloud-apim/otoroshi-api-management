@@ -11,6 +11,8 @@ import * as apis from '../domain/apis.js';
 import * as deployments from '../domain/deployments.js';
 import * as applications from '../domain/applications.js';
 import * as subscriptions from '../domain/subscriptions.js';
+import * as subscriptionFields from '../domain/subscription-fields.js';
+import { keyDefinitions } from '../domain/field-rules.js';
 import * as analytics from '../domain/analytics.js';
 import { invalidatePolicy as invalidateIngestPolicy, normalize as normalizeIngest, policy as ingestPolicy, publicPolicy } from '../domain/ingest-policy.js';
 import { sealSettings } from '../domain/secrets-store.js';
@@ -1405,6 +1407,9 @@ r.get('/workspaces/:ws/subscriptions/:sub', async ({ ctx, params }) => {
     drift,
     // another term: the window its plan opens to the consumer, its count, the end it would get now
     renewal: await subscriptions.renewalState(sub),
+    // the fields of its metadata — the workspace's, the api's, the plan's —, and what lands on its keys
+    metadata_fields: await subscriptionFields.subscriptionFields(sub.workspace_id, sub.api_id, sub.plan_id),
+    key_metadata: await subscriptionFields.keyMetadataFor(sub),
   };
 });
 
@@ -1415,12 +1420,12 @@ r.get('/workspaces/:ws/subscriptions/:sub/usage', async ({ ctx, params, query })
   return usageOf(sub.id, pageParams(query, { defaultLimit: 200 }));
 });
 
-const subAction = (fn) => async ({ ctx, params, body }) => {
+const subAction = (fn) => async ({ ctx, params, body, query }) => {
   const c = await ws(ctx, params);
   const sub = await subscriptions.getSubscription(c.workspace.id, params.sub);
   const api = await apis.getApi(c.workspace.id, sub.api_id);
   await apis.requireManageApi(c, api);
-  return fn(c, sub, body);
+  return fn(c, sub, body, query);
 };
 
 r.post('/workspaces/:ws/subscriptions/:sub/accept', subAction((c, s, b) => subscriptions.acceptSubscription(c, s, b)));
@@ -1436,7 +1441,14 @@ r.post('/workspaces/:ws/subscriptions/:sub/transfer/decision', subAction((c, s, 
 r.post('/workspaces/:ws/subscriptions/:sub/renew', subAction((c, s) => subscriptions.renewSubscription(c, s)));
 r.post('/workspaces/:ws/subscriptions/:sub/renewal/decision', subAction((c, s, b) => subscriptions.answerRenewal(c, s, { accept: !!b.accept, message: b.message || '' })));
 r.post('/workspaces/:ws/subscriptions/:sub/resync', subAction((c, s) => subscriptions.resync(c, s)));
-r.put('/workspaces/:ws/subscriptions/:sub/metadata', subAction((c, s, b) => subscriptions.setSubscriptionMetadata(c, s, b)));
+// what deploying the draft of an api would do to the keys of its subscriptions
+r.get('/workspaces/:ws/apis/:api/keys-impact', async ({ ctx, params }) => {
+  const c = await ws(ctx, params);
+  return subscriptionFields.draftKeysImpact(await apiOf(c, params));
+});
+
+// ?dry_run=true: whether its keys would be synchronised again
+r.put('/workspaces/:ws/subscriptions/:sub/metadata', subAction((c, s, b, q) => subscriptions.setSubscriptionMetadata(c, s, b, { dryRun: q?.get('dry_run') === 'true' })));
 r.post('/workspaces/:ws/subscriptions/:sub/credentials/:cred/rotate', async ({ ctx, params }) => {
   const c = await ws(ctx, params);
   const sub = await subscriptions.getSubscription(c.workspace.id, params.sub);
@@ -1772,9 +1784,22 @@ r.get('/workspaces/:ws/metadata-fields', async ({ ctx, params, query }) => {
   const c = await ws(ctx, params);
   return metadata.listFields(c.workspace.id, query.get('scope'));
 });
-r.put('/workspaces/:ws/metadata-fields', async ({ ctx, params, body }) => {
+// the fields of the subscriptions given a name on the key, or what they write in hard, changed: the
+// subscriptions with keys are synchronised again. ?dry_run=true says how many would be
+r.put('/workspaces/:ws/metadata-fields', async ({ ctx, params, body, query }) => {
   const c = await ws(ctx, params, ['admin']);
-  return metadata.saveFields(c, c.workspace.id, body.fields || body);
+  const fields = body.fields || body;
+  const before = keyDefinitions(await subscriptionFields.workspaceFields(c.workspace.id));
+  const after = keyDefinitions((Array.isArray(fields) ? fields : []).filter((f) => f.scope === 'subscription'));
+  const keysChange = JSON.stringify(before) !== JSON.stringify(after);
+  const keyed = keysChange ? await subscriptionFields.keyedSubscriptions(c.workspace.id) : [];
+  if (query.get('dry_run') === 'true') return { dry_run: true, keys_change: keysChange, subscriptions: keyed.length };
+  const saved = await metadata.saveFields(c, c.workspace.id, fields);
+  if (keyed.length) {
+    await subscriptionFields.resyncKeys(keyed);
+    await audit(c, { action: 'subscription.keys.resync', entityKind: 'workspace', entityId: c.workspace.id, summary: `the keys of ${keyed.length} subscription(s) synchronised again: the metadata fields on the keys changed` });
+  }
+  return saved;
 });
 
 // ---------------------------------------------------------------- shared policy groups

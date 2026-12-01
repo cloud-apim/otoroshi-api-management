@@ -37,7 +37,8 @@ ingester when the product runs inside the compose stack (`http://apim:9000/inges
 - **Edit the draft, publish a snapshot, deploy the snapshot**. Snapshots are immutable and
   append-only; the deployment references a snapshot. Never write a draft to the gateway.
 - **Selective sync**: documentation, plan visibility, terms, usage statements, pricing and
-  metadata never reach Otoroshi. `test/model.test.js` checks it.
+  metadata never reach Otoroshi — but the subscription fields given a `key_name`, written on the
+  ApiSubscription (so on its keys). `test/model.test.js` checks it.
 - **Projection**: `Api` written as code, `metadata.created_by=external=otoroshi-api-management`, the snapshot id as `metadata.deployment_ref`;
   ApiSubscription → apikey with `apiRef`; application → `id_ref` metadata on the key.
 - **Every UI action is an admin api call**: `server/roles/admin-api.js` is served on

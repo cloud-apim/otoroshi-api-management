@@ -1,0 +1,179 @@
+// The rules of a typed metadata field, without the database: a value coerced to its type, the values of
+// an object checked against its fields, and — for the metadata of a subscription — the fields of the
+// workspace, of the API and of the plan merged, their values written in hard, and the ones a field
+// puts on the key of the gateway.
+//
+// The values of the metadata stay in the product, but one thing: a field of a subscription given a
+// name on the key (`key_name`) puts its value — given on the subscription, or written in hard on the
+// field (`value`) — in the metadata of the ApiSubscription, which Otoroshi copies on the keys it mints
+// for it. The application reads it there with the identity of its caller.
+
+export const TYPES = ['string', 'text', 'number', 'boolean', 'date', 'url', 'email', 'enum'];
+export const FIELD_KEY = /^[a-z][a-z0-9_.-]*$/;
+// a name of the metadata of a key: what Otoroshi and the product put there themselves is not one
+export const KEY_NAME = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/;
+const RESERVED = new Set(['created_by', 'id_ref', 'api_id', 'plan_id', 'access_mode', 'plan_consumer', 'created_at', 'updated_at', 'user_profile']);
+export const reservedKeyName = (n) => RESERVED.has(n) || /^(apim_|otoroshi)/i.test(n);
+
+export function coerce(f, v) {
+  if (v === undefined || v === null || v === '') return null;
+  switch (f.type) {
+    case 'number': {
+      const n = Number(v);
+      if (Number.isNaN(n)) throw new Error('must be a number');
+      return n;
+    }
+    case 'boolean':
+      return v === true || v === 'true';
+    case 'date':
+      if (Number.isNaN(new Date(v).getTime())) throw new Error('must be a date');
+      return String(v).slice(0, 10);
+    case 'url':
+      try {
+        new URL(v);
+      } catch (e) {
+        throw new Error('must be a url');
+      }
+      return String(v);
+    case 'email':
+      if (!/^[^@\s]+@[^@\s]+$/.test(v)) throw new Error('must be an email');
+      return String(v);
+    case 'enum':
+      if (!(f.options || []).includes(v)) throw new Error(`must be one of ${(f.options || []).join(', ')}`);
+      return v;
+    default:
+      return String(v);
+  }
+}
+
+// a value written in hard on the field: every object of its scope has it, nobody gives it
+export const isFixed = (f) => f?.value !== undefined && f?.value !== null && f?.value !== '';
+
+// validates the declared keys and keeps the undeclared ones untouched (an escape hatch must not
+// destroy what it does not know). `only` restricts to a subset (e.g. the fields a requester fills). A
+// field written in hard is not kept with the values: it is the field's
+export function validateValues(fields, values = {}, { only = null, requireAll = true } = {}) {
+  const out = { ...(values || {}) };
+  const errors = [];
+  for (const f of fields) {
+    if (isFixed(f)) {
+      delete out[f.key];
+      continue;
+    }
+    if (only && !only(f)) continue;
+    try {
+      const v = coerce(f, values?.[f.key]);
+      if (v === null) {
+        delete out[f.key];
+        if (f.required && requireAll) errors.push({ key: f.key, message: `${f.label || f.key} is required` });
+      } else out[f.key] = v;
+    } catch (e) {
+      errors.push({ key: f.key, message: `${f.label || f.key} ${e.message}` });
+    }
+  }
+  return { values: out, errors };
+}
+
+// the values of an object as they hold: the ones given, and the ones written in hard on its fields
+export function effectiveValues(fields, values = {}) {
+  const out = { ...(values || {}) };
+  for (const f of fields) if (isFixed(f)) out[f.key] = f.value;
+  return out;
+}
+
+// ---------------------------------------------------------------- the definitions of the fields
+
+const asArray = (x) => (Array.isArray(x) ? x : []);
+
+// a field as an API or a plan declares it in its draft: the same model as the workspace's
+export function normalizeFieldDef(f = {}) {
+  const type = TYPES.includes(f.type) ? f.type : 'string';
+  const options = type === 'enum' ? asArray(f.options).map(String) : [];
+  const def = {
+    key: String(f.key || '').trim(),
+    label: String(f.label || f.key || '').trim(),
+    type,
+    options,
+    required: !!f.required,
+    portal: !!f.portal,
+    help: String(f.help || ''),
+  };
+  let value = f.value ?? null;
+  try {
+    value = coerce({ type, options }, value);
+  } catch (e) {
+    // kept as given: the validation says what is wrong with it
+  }
+  if (value !== null) def.value = value;
+  const keyName = String(f.key_name || '').trim();
+  if (keyName) def.key_name = keyName;
+  return def;
+}
+
+export const normalizeFieldDefs = (list) => asArray(list).map(normalizeFieldDef);
+
+// what is wrong with a list of fields — of the subscriptions of a workspace, an API or a plan
+export function fieldProblems(fields, where = 'subscription metadata') {
+  const out = [];
+  const keys = new Set();
+  const names = new Set();
+  for (const f of asArray(fields)) {
+    const at = `${where}: field ${f.key || '(no key)'}`;
+    if (!FIELD_KEY.test(f.key || '')) out.push(`${at}: its key is lowercase letters, digits, _ . -`);
+    if (keys.has(f.key)) out.push(`${at}: declared twice`);
+    keys.add(f.key);
+    if (!TYPES.includes(f.type || 'string')) out.push(`${at}: unknown type ${f.type}`);
+    if (f.type === 'enum' && !asArray(f.options).length) out.push(`${at}: an enum needs options`);
+    if (isFixed(f)) {
+      try {
+        coerce(f, f.value);
+      } catch (e) {
+        out.push(`${at}: its value written in hard ${e.message}`);
+      }
+    }
+    if (f.key_name) {
+      if (!KEY_NAME.test(f.key_name)) out.push(`${at}: its name on the key is letters, digits, _ . - (64 at most)`);
+      else if (reservedKeyName(f.key_name)) out.push(`${at}: ${f.key_name} is a name the gateway or the product puts on a key itself`);
+      if (names.has(f.key_name)) out.push(`${at}: the name ${f.key_name} is given to another field on the key`);
+      names.add(f.key_name);
+    }
+  }
+  return out;
+}
+
+// the fields of the subscriptions of a plan: the workspace's, the API's, the plan's — a field of the
+// same key declared further down takes the place of the one above, where it stood. Each says where it
+// comes from, and what it takes the place of
+export function mergeFields(levels) {
+  const out = [];
+  for (const { origin, fields } of levels) {
+    for (const f of asArray(fields)) {
+      const i = out.findIndex((x) => x.key === f.key);
+      const field = { ...f, origin };
+      if (i >= 0) out[i] = { ...field, overrides: out[i].origin };
+      else out.push(field);
+    }
+  }
+  return out;
+}
+
+// what a subscription puts on its keys: the fields given a name there, with a value
+export function keyMetadata(fields, values = {}) {
+  const all = effectiveValues(fields, values);
+  const out = {};
+  for (const f of fields) {
+    if (!f.key_name) continue;
+    const v = all[f.key];
+    if (v === undefined || v === null || v === '') continue;
+    out[f.key_name] = typeof v === 'string' ? v : String(v);
+  }
+  return out;
+}
+
+// what decides the metadata of the keys, whatever the values: the fields given a name on the key, and
+// what they write in hard — two lists that differ change the keys
+export const keyDefinitions = (fields) =>
+  asArray(fields)
+    .filter((f) => f.key_name)
+    .map((f) => ({ key: f.key, key_name: f.key_name, type: f.type || 'string', value: isFixed(f) ? f.value : null }))
+    .sort((a, b) => a.key_name.localeCompare(b.key_name));

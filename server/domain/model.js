@@ -5,6 +5,7 @@
 
 import { newId } from '../db/index.js';
 import { readCertificate } from './pki.js';
+import { fieldProblems, normalizeFieldDefs } from './field-rules.js';
 import YAML from 'yaml';
 
 export const AUTH_KINDS = ['keyless', 'apikey', 'jwt', 'mtls', 'oauth2-local', 'oauth2-remote'];
@@ -264,6 +265,9 @@ export function defaultPlan(overrides = {}) {
     // a fixed term for its subscriptions (empty: until they are closed); a paid one is paid once for it
     term: defaultTerm(),
     metadata: {},
+    // the metadata fields of its subscriptions, beside the workspace's and the API's: what they are
+    // asked, values written in hard, and the names they take on the keys of the gateway
+    subscriptionFields: [],
     ...overrides,
     auth: overrides.auth
       ? { kind, config: { ...defaultAuthConfig(kind), ...(overrides.auth.config || {}) } }
@@ -288,6 +292,8 @@ export function defaultDraft({ domain, contextPath } = {}) {
     // correlationId: the request id of the gateway sent to the backends (Otoroshi-Request-Id), the one
     // the caller gets back and the request log keeps
     settings: { capture: false, debugFlow: false, exportReporting: false, correlationId: true },
+    // the metadata fields of the subscriptions of every plan of the api, beside the workspace's
+    subscriptionFields: [],
   };
 }
 
@@ -387,9 +393,11 @@ export function normalizeDraft(input = {}) {
     plan.acl = asArray(p.acl);
     plan.selection = asArray(p.selection).map((c) => ({ path: String(c?.path || ''), value: c?.value ?? '' }));
     delete plan.selectionRule;
+    plan.subscriptionFields = normalizeFieldDefs(p.subscriptionFields);
     plan.order = p.order ?? i;
     return plan;
   });
+  d.subscriptionFields = normalizeFieldDefs(input.subscriptionFields);
   d.openapi = { ...base.openapi, ...(input.openapi || {}) };
   d.asyncapi = { ...base.asyncapi, ...(input.asyncapi || {}) };
   d.documentation = { ...base.documentation, ...(input.documentation || {}) };
@@ -405,6 +413,11 @@ export function validateDraft(draft) {
   const warnings = [];
   const d = normalizeDraft(draft);
   if (!d.entrypoint.domain) errors.push({ path: 'entrypoint.domain', message: 'a domain is required' });
+  // the metadata fields of its subscriptions, the API's and each plan's
+  for (const m of fieldProblems(d.subscriptionFields, 'the subscriptions of the api')) errors.push({ path: 'subscriptionFields', message: m });
+  d.plans.forEach((p, i) => {
+    for (const m of fieldProblems(p.subscriptionFields, `the subscriptions of plan "${p.name}"`)) errors.push({ path: `plans[${i}].subscriptionFields`, message: m });
+  });
   if (!d.backends.length) errors.push({ path: 'backends', message: 'at least one backend is required' });
   d.backends.forEach((b, i) => {
     if (!b.targets.length) errors.push({ path: `backends[${i}].targets`, message: `backend "${b.name}" has no target` });

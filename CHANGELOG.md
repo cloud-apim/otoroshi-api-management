@@ -5,6 +5,19 @@ The notes of each release: the section of a version is the body of its GitHub re
 
 ## Unreleased
 
+- **The metadata of the subscriptions, by API and by plan, and on their keys**: an API declares fields
+  for the subscriptions of all its plans, a plan for its own — beside the workspace's, a field of the
+  same key taking the place of the one above —, in the draft: published, deployed and exported with
+  the API (**API › Design › Plans › Metadata of the subscriptions**, the tab **Subscription metadata**
+  of a plan). A field, the workspace's too, may write its value in hard — every subscription has it,
+  nobody gives it — and give it a name on the key: its value lands in the metadata of the
+  ApiSubscription, which Otoroshi copies on the keys it mints, where the application reads it with
+  the identity of its caller. The request form of the portal is the plan's. When what lands on the
+  keys changes — a subscription's metadata, the fields of the workspace, a deployment —, the
+  subscriptions with keys are synchronised again, their secrets unchanged, and the console says so
+  before, with how many (`?dry_run=true`, `GET …/apis/<api>/keys-impact`, `keys` in the dry run of a
+  deployment); a hand on the gateway is a drift. A migration of the database.
+- **The tab bars no longer scroll up and down.**
 - **The export of a workspace is the whole workspace**: it carried its teams, APIs, applications and
   subscriptions only — its policy groups, shared resources and dictionaries were left out, and an API
   that pinned one could not be published again where it was imported. It now carries everything the

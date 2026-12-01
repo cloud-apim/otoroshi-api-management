@@ -11,6 +11,7 @@ import { open, seal } from '../domain/secrets.js';
 import { recordSharedCredential } from '../domain/subscriptions.js';
 import { API_OWNED, PLAN_OWNED, apiBase, backendBase, planBase, presetBase, routeBase, slotBase, targetBase } from './projection.js';
 import { CORRELATION_PLUGIN, THREAT_PRESET, threatFromPreset, IDENTITY_KINDS, buildOtoroshiApi, buildOtoroshiSubscription, comparableApi, comparableDerived, derivedEntities } from './projection.js';
+import { keyMetadataFor } from '../domain/subscription-fields.js';
 import { keep } from './kept.js';
 
 async function saveReport(r) {
@@ -60,6 +61,10 @@ export async function checkSubscription(sub) {
     if (actual.plan_ref !== sub.plan_id) changes.push({ op: 'change', path: 'plan_ref', before: sub.plan_id, after: actual.plan_ref });
     if (actual.api_ref !== sub.api_id) changes.push({ op: 'change', path: 'api_ref', before: sub.api_id, after: actual.api_ref });
     const app = (await db`select id, name, client_id from applications where id = ${sub.application_id}`)[0];
+    // what its fields put on its keys, as the gateway copies it from the subscription
+    for (const [k, v] of Object.entries(await keyMetadataFor(sub))) {
+      if ((actual.metadata || {})[k] !== v) changes.push({ op: 'change', path: `metadata.${k}`, before: v, after: actual.metadata?.[k] ?? null });
+    }
     const wantedClientId = buildOtoroshiSubscription(sub, { application: app }).client_id ?? null;
     const actualClientId = actual.client_id ?? null;
     if (actualClientId !== wantedClientId) changes.push({ op: 'change', path: 'client_id', before: wantedClientId, after: actualClientId });

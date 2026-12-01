@@ -1,7 +1,7 @@
 ---
 sidebar_position: 5
 title: Metadata
-description: One typed key/value mechanism, the scope as a parameter, never projected.
+description: One typed key/value mechanism, the scope as a parameter; the metadata of a subscription given a name on the key land on its keys.
 ---
 
 # Metadata
@@ -23,6 +23,8 @@ An administrator declares the fields of the workspace in **Workspace settings �
 | portal | subscription scope: asked in the request form · application scope: filled by the consumer · member scope: asked to the people who join the portal |
 | help | shown under the field |
 | translations | the label and the help in other languages — `{"fr": {"label": …, "help": …}}`: the console and the portal show the ones of the reader's language, the label and the help otherwise |
+| value | subscription scope: a value **written in hard** — every subscription has it, nobody is asked for it nor changes it on a subscription |
+| key_name | subscription scope: the name its value takes **on the keys of the gateway** (below) |
 
 The type drives both the rendering and the validation. Values live on each object; keys that are
 not declared are kept untouched.
@@ -39,11 +41,59 @@ curl -X PUT http://localhost:9000/api/workspaces/default/metadata-fields \
 
 The `PUT` replaces the whole set: the field list is a document the administrator edits.
 
+## The fields of the subscriptions of an API, of a plan
+
+Beside the workspace's, an API declares fields for the subscriptions of all its plans, and a plan for
+its own — **API → Design → Plans → Metadata of the subscriptions**, and the tab **Subscription
+metadata** of a plan; `subscriptionFields` in the draft, at the top and in a plan, the same attributes
+as a field of the workspace (without its scope). They are part of the draft: published in the
+snapshot, deployed with it, carried by the declarative document of the API.
+
+The fields of a subscription are the workspace's, then the API's, then its plan's: a field of the same
+key takes the place of the one above — a plan writes in hard a value the workspace asks, for instance.
+The console shows, at each level, the fields from above and what replaces them; the page of a
+subscription shows its fields, and what it puts on its keys.
+
+```yaml
+draft:
+  subscriptionFields:            # every plan: asked, and put on the key
+    - { key: shop, label: Name of your shop, type: string, portal: true, key_name: shop }
+  plans:
+    - name: Business
+      subscriptionFields:        # this plan: written in hard on its keys
+        - { key: tier, label: Tier, type: string, value: business, key_name: tier }
+```
+
+## On the keys of the gateway
+
+The values stay in the product — but those of a subscription's field given a **name on the key**
+(`key_name`): asked, filled by a producer, or written in hard, they are written in the metadata of
+the `ApiSubscription`, which Otoroshi copies on the keys it mints for it. The application reads them
+there with the identity of its caller — a tier, a shop, a contract — without asking the product. The
+names the gateway and the product put on a key themselves (`created_by`, `id_ref`, `api_id`,
+`plan_id`, `apim_…`, `otoroshi…`) are refused.
+
+**The keys follow, and say so first.** What a subscription puts on its keys changes when:
+
+- its metadata change — the page of the subscription says, before saving, that its keys will be
+  synchronised again (`PUT …/subscriptions/<sub>/metadata?dry_run=true`);
+- the fields of the workspace change a name on the key or a value written in hard — the console
+  says how many subscriptions with keys will be synchronised again, and asks
+  (`PUT …/metadata-fields?dry_run=true`: `{"keys_change", "subscriptions"}`);
+- a deployment brings fields of an API or a plan that put something else on the keys — the plans
+  tab, the publication and the deployment say which plans and how many subscriptions
+  (`GET …/apis/<api>/keys-impact`, `keys` in the dry run of a deployment).
+
+Synchronised again, a subscription is written again on the gateway: Otoroshi rebuilds its keys with
+their new metadata, **their client ids and secrets unchanged**. A metadata of a key changed by hand on
+the gateway is a [drift](../gateway/drift-and-adopt.mdx).
+
 ## Where they are checked
 
-- **The request form of every plan**: the subscription fields marked *portal* are asked in the
-  portal's subscribe dialog, validated, stored on the subscription and shown to the reviewer. The
-  other subscription fields are filled by producers from the subscription review.
+- **The request form of every plan**: the subscription fields marked *portal* — the workspace's, the
+  API's and the plan's, but those written in hard — are asked in the portal's subscribe dialog,
+  validated, stored on the subscription and shown to the reviewer. The other subscription fields are
+  filled by producers from the subscription review.
 - **Plans**: a required plan field missing on a plan is a draft error — it blocks the publication.
 - **Joining the portal**: the member fields marked *portal* are asked to the people who
   [join it](../developer-portal.mdx#joining-the-portal) — at sign-up, or on its page **Join** —, kept
@@ -53,7 +103,7 @@ The `PUT` replaces the whole set: the field list is a document the administrator
   /api/workspaces/<ws>/members/<user>/metadata`).
 - **APIs, applications, the workspace**: checked when they are saved.
 
-## Never projected
+## In the product
 
 Metadata serves display, notifications and the review of requests. It is never written to the
-gateway, whatever its scope.
+gateway, whatever its scope — but the fields of the subscriptions given a name on the key, above.

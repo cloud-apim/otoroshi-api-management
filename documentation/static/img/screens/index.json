@@ -84,8 +84,16 @@
     "title": "A generated form — nested groups, switches, lists, as the gateway describes the plugin"
   },
   {
+    "file": "console-api-subscription-fields.png",
+    "title": "API — plans: the metadata fields of the subscriptions of every plan, asked in the request form and put on their keys"
+  },
+  {
     "file": "console-plan-flow.png",
     "title": "Plan editor — the flow a plan adds on top of the route, for its consumers only"
+  },
+  {
+    "file": "console-plan-subscription-fields.png",
+    "title": "Plan editor — the metadata of its subscriptions: the workspace’s and the API’s above, its own below — a value written in hard on its keys"
   },
   {
     "file": "console-api-plans.png",
