@@ -7,6 +7,7 @@ import { api, usePortal } from './context.jsx';
 import { I18nProvider, useI18n, usePortalText, UI_LANGUAGES } from './i18n.jsx';
 import { SmallPager, SmallSearch } from './common.jsx';
 import { assetUrl, DesignLink, PreviewBanner } from './design.jsx';
+import { PRODUCT_NAME, PRODUCT_URL } from '../shared/links.js';
 import { Home } from './pages/Home.jsx';
 import { Catalogue } from './pages/Catalogue.jsx';
 import { ApiPage } from './pages/ApiPage.jsx';
@@ -371,7 +372,12 @@ function Shell() {
             </DesignLink>
           ))}
           <span className="spacer" />
-          <span className="faint small">{t('footer.powered')}</span>
+          <span className="faint small">
+            {t('footer.powered')}{' '}
+            <a className="link" href={PRODUCT_URL} target="_blank" rel="noopener noreferrer">
+              {PRODUCT_NAME}
+            </a>
+          </span>
         </div>
       </footer>
     </div>

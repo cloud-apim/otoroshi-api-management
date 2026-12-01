@@ -6,6 +6,7 @@ import { ThemeSwitch } from '../shared/theme-switch.jsx';
 import { fmtRelative } from '../shared/lib.js';
 import { api, useSession, wsApi } from './context.jsx';
 import { chooseLanguage, language, LANGUAGES, tr, Tr } from '../shared/i18n.jsx';
+import { DOCS_URL, PRODUCT_NAME, PRODUCT_URL } from '../shared/links.js';
 
 function NavLink({ to, icon, children, exact = false, count, countTitle, also = [] }) {
   const { path } = useRouter();
@@ -169,7 +170,7 @@ function LanguageSwitch() {
   );
 }
 
-// the person signed in: notifications, theme, language, tokens, sign out — one menu at the bottom left
+// the person signed in: notifications, theme, language, tokens, the documentation, sign out — one menu at the bottom left
 function UserMenu({ user, ws, logout }) {
   const { navigate } = useRouter();
   const notes = useNotifications(ws);
@@ -269,9 +270,17 @@ function UserMenu({ user, ws, logout }) {
       <MenuItem icon="key" onClick={() => navigate('/settings/tokens')}>
         {tr('API tokens')}
       </MenuItem>
+      <a className="btn ghost sm menu-link" href={DOCS_URL} target="_blank" rel="noopener noreferrer">
+        <Icon name="doc" />
+        <span className="grow">{tr('Documentation')}</span>
+        <Icon name="external" size={12} />
+      </a>
       <MenuItem icon="logout" onClick={logout}>
         {tr('Sign out')}
       </MenuItem>
+      <a className="menu-product tiny faint" href={PRODUCT_URL} target="_blank" rel="noopener noreferrer">
+        {PRODUCT_NAME}
+      </a>
     </Dropdown>
   );
 }

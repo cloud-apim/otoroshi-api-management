@@ -519,7 +519,7 @@ const dict = {
     'common.cancel': 'Cancel',
     'common.delete': 'Delete',
     'common.since': 'since {date}',
-    'footer.powered': 'Powered by Otoroshi API Management',
+    'footer.powered': 'Powered by',
   },
   fr: {
     'nav.apis': 'API',
@@ -1035,7 +1035,7 @@ const dict = {
     'common.cancel': 'Annuler',
     'common.delete': 'Supprimer',
     'common.since': 'depuis le {date}',
-    'footer.powered': 'Propulsé par Otoroshi API Management',
+    'footer.powered': 'Propulsé par',
   },
 };
 

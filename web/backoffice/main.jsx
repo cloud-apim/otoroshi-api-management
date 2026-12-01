@@ -9,6 +9,7 @@ import { RouterProvider, Switch, useRouter } from '../shared/router.jsx';
 import { ConfirmProvider, Loading, ToastProvider, errorMessage, Field, Input } from '../shared/ui.jsx';
 import { ThemeSwitch } from '../shared/theme-switch.jsx';
 import { api, SessionCtx } from './context.jsx';
+import { DOCS_URL, PRODUCT_NAME, PRODUCT_URL } from '../shared/links.js';
 import { Layout } from './layout.jsx';
 import { Home } from './pages/Home.jsx';
 import { ApisPage } from './pages/Apis.jsx';
@@ -146,6 +147,15 @@ function Login({ onLogged }) {
           )}
           {error && <div className="callout negative">{error}</div>}
           <p className="faint small">{tr('Bootstrap administrators are declared by environment variable (APIM_BOOTSTRAP_ADMINS) and keep a local entry that depends on nothing.')}</p>
+          <div className="row small login-links">
+            <a className="link" href={PRODUCT_URL} target="_blank" rel="noopener noreferrer">
+              {PRODUCT_NAME}
+            </a>
+            <span className="spacer" />
+            <a className="link" href={DOCS_URL} target="_blank" rel="noopener noreferrer">
+              {tr('Documentation')}
+            </a>
+          </div>
         </div>
       </form>
     </div>
