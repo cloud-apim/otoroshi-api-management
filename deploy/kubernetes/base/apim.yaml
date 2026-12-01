@@ -41,6 +41,9 @@ spec:
             - { name: APIM_SECRETS_KEY, valueFrom: { secretKeyRef: { name: otoroshi-api-management, key: secrets-key } } }
             - { name: APIM_SECRETS_PREVIOUS_KEYS, valueFrom: { secretKeyRef: { name: otoroshi-api-management, key: secrets-previous-keys, optional: true } } }
             - { name: APIM_METRICS_TOKEN, valueFrom: { secretKeyRef: { name: otoroshi-api-management, key: metrics-token, optional: true } } }
+            # the Otoroshi admin key of the setup at start, for its part key — used for the run only; optional
+            - { name: APIM_SETUP_ADMIN_CLIENT_ID, valueFrom: { secretKeyRef: { name: otoroshi-api-management, key: setup-admin-client-id, optional: true } } }
+            - { name: APIM_SETUP_ADMIN_CLIENT_SECRET, valueFrom: { secretKeyRef: { name: otoroshi-api-management, key: setup-admin-client-secret, optional: true } } }
             - { name: APIM_SETTINGS_FILE, value: /etc/otoroshi-apim/settings.yaml }
           envFrom:
             - configMapRef: { name: otoroshi-api-management }

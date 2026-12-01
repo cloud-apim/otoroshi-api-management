@@ -16,6 +16,12 @@ data:
   APIM_TENANCY: multi
   APIM_PORTAL_EXPOSURE: path
   APIM_BOOTSTRAP_ADMINS: admin@example.com
+  # the setup of the gateway, run by the product itself at start: off; once — until a run leaves no
+  # part in error —; always — at every start. Its parts; the admin key of its part key in the Secret
+  APIM_SETUP_ON_START: "off"
+  APIM_SETUP_PARTS: key,exporter
+  # the product as the gateway reaches it: the backend of the routes of the console and the portals
+  APIM_SETUP_PRODUCT_URL: http://otoroshi-api-management.apim.svc.cluster.local:9000
   APIM_COOKIE_SECURE: "true"
   # the connections each pod may open to each database: their sum stays under max_connections
   APIM_DATABASE_POOL: "10"

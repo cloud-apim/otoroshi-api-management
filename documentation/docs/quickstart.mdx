@@ -130,7 +130,9 @@ Checks
 ! no event reached the ingester for 15 minutes: …
 ```
 
-The last line is expected: nothing has called the gateway yet. Then start the product, in a terminal
+The last line is expected: nothing has called the gateway yet. (The product can also run it itself at
+its first start: `APIM_SETUP_ON_START=once` in `apim.env`, with `APIM_SETUP_ADMIN_CLIENT_ID` and
+`APIM_SETUP_ADMIN_CLIENT_SECRET` — [the setup at start](./gateway/setup.mdx#at-start).) Then start the product, in a terminal
 of its own, its [configuration from the file](./install.mdx#a-configuration-file) — it makes the
 tables of its databases at start:
 

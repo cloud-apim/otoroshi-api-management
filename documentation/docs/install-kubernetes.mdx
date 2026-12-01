@@ -165,6 +165,9 @@ kubectl -n apim exec deploy/apim-otoroshi-api-management -- otoroshi-apim setup 
 then the same without `--dry-run`. `--product-url` is the product as the gateway reaches it — here
 its service, when Otoroshi runs in the same cluster.
 
+Or let the product run it at its first start — [the setup at start](#the-setup-at-start):
+`setup.onStart: once`, an admin key of Otoroshi in a Secret for its part `key`.
+
 **The data exporter** posts the events of the gateway to `config.ingestUrl` — by default the
 service of the release, `http://<release>-otoroshi-api-management.<namespace>.svc.cluster.local:9000/ingest`.
 When the gateway runs elsewhere, set `config.ingestUrl` to an address it reaches (the ingress:
@@ -282,6 +285,28 @@ The sign-in to the console and the email can also be set from the console, **Glo
 their secrets sealed in the database —, which takes precedence over the variables; or declared, below.
 
 Never set `DEV`: it fills what is missing with the values of the development stack.
+
+### The setup at start
+
+| Value | Default | Meaning |
+|---|---|---|
+| `setup.onStart` | `"off"` | the product runs the [setup of the gateway](./gateway/setup.mdx#at-start) itself at start: `once`, until a run leaves no part in error; `always`, at every start (`APIM_SETUP_ON_START`) |
+| `setup.parts` | `[key, exporter]` | its parts; `console`, `portals`, `tls` when the gateway exposes the product |
+| `setup.productUrl` | the service of the release | the product as the gateway reaches it: the backend of the routes of the console and the portals |
+| `setup.adminKey.existingSecret` | `""` | a Secret with an Otoroshi admin key, for the part `key` to make the product's own; used for the run only — remove it once the setup ran |
+| `setup.adminKey.clientIdKey` | `client-id` | the key of that Secret holding the client id |
+| `setup.adminKey.clientSecretKey` | `client-secret` | the key of that Secret holding the client secret |
+
+```yaml
+setup:
+  onStart: once
+  adminKey:
+    existingSecret: otoroshi-admin      # kubectl -n apim create secret generic otoroshi-admin --from-literal=client-id=… --from-literal=client-secret=…
+```
+
+With Kustomize, the same variables in the ConfigMap of an overlay — `APIM_SETUP_ON_START`,
+`APIM_SETUP_PARTS`, `APIM_SETUP_PRODUCT_URL` —, the admin key as `setup-admin-client-id` and
+`setup-admin-client-secret` in the Secret of the installation.
 
 ### The global settings
 

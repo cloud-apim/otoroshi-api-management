@@ -425,6 +425,7 @@ async function start() {
   checkProductionConfig();
   checkConfig();
   (await import('./payments/billing.js')).checkPaymentsConfig();
+  (await import('./domain/setup.js')).checkSetupConfig();
   // the global settings the installation declares (APIM_SETTINGS_FILE): read before anything, refused
   // when they are not right
   const declared = await import('./domain/declared.js');
@@ -439,6 +440,9 @@ async function start() {
   const applied = await declared.applyDeclared();
   if (applied.seeded.length) console.log(`[apim] first values written from the installation: ${applied.seeded.join(', ')}`);
   await recordPortalForm();
+  // the setup of the gateway, run by the product itself when the installation asks it
+  const queued = await (await import('./domain/setup.js')).scheduleSetupOnStart();
+  if (queued) console.log(`[apim] the setup of the gateway queued at start (${queued})`);
   if (hasRole('controller')) {
     const { startController } = await import('./kube/controller.js');
     startController();

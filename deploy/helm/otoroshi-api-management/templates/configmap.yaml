@@ -27,6 +27,10 @@ data:
   APIM_DATABASE_POOL: {{ .Values.config.database.pool | quote }}
   APIM_ANALYTICS_DATABASE_POOL: {{ .Values.config.database.analyticsPool | quote }}
   APIM_KUBE_RESYNC_MS: {{ .Values.controller.resyncMs | quote }}
+  {{- /* "off" left unquoted in a values file is false */}}
+  APIM_SETUP_ON_START: {{ ternary "off" (toString .Values.setup.onStart) (or (eq (toString .Values.setup.onStart) "false") (not .Values.setup.onStart)) | quote }}
+  APIM_SETUP_PARTS: {{ join "," .Values.setup.parts | quote }}
+  APIM_SETUP_PRODUCT_URL: {{ default (printf "http://%s.%s.svc.cluster.local:%v" (include "apim.fullname" .) .Release.Namespace .Values.service.port) .Values.setup.productUrl | quote }}
   {{- range $k, $v := .Values.config.extraEnv }}
   {{ $k }}: {{ $v | quote }}
   {{- end }}

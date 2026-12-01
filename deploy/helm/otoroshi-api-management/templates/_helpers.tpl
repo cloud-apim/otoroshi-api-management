@@ -29,6 +29,10 @@ helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version }}
 - { name: APIM_SECRETS_PREVIOUS_KEYS, valueFrom: { secretKeyRef: { name: {{ include "apim.secretName" . }}, key: secrets-previous-keys, optional: true } } }
 - { name: APIM_METRICS_TOKEN, valueFrom: { secretKeyRef: { name: {{ include "apim.secretName" . }}, key: metrics-token, optional: true } } }
 - { name: APIM_SETTINGS_FILE, value: /etc/otoroshi-apim/settings.yaml }
+{{- with .Values.setup.adminKey.existingSecret }}
+- { name: APIM_SETUP_ADMIN_CLIENT_ID, valueFrom: { secretKeyRef: { name: {{ . }}, key: {{ $.Values.setup.adminKey.clientIdKey }} } } }
+- { name: APIM_SETUP_ADMIN_CLIENT_SECRET, valueFrom: { secretKeyRef: { name: {{ . }}, key: {{ $.Values.setup.adminKey.clientSecretKey }} } } }
+{{- end }}
 {{- end -}}
 
 {{/* the global settings the installation declares (globalSettings), a file of both deployments — the same

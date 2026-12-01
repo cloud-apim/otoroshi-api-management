@@ -23,6 +23,49 @@ API — `otoroshi-apim gateway setup`, with the same flags. The binary runs it i
 checked the same way unless `DEV=true`): it needs the databases of the product and the gateway, not a
 running product.
 
+## At start
+
+The product runs the setup itself at start when the installation asks it — nothing to run by hand
+after an installation:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `APIM_SETUP_ON_START` | `off` | `once`: until a run leaves no part in error — a run from the console or the command line counts; `always`: at every start, the setup converging (it repairs an exporter deleted, never touches what it did not make) |
+| `APIM_SETUP_PARTS` | `key,exporter` | the parts it runs; `console`, `portals` and `tls` when the gateway exposes the product |
+| `APIM_SETUP_PRODUCT_URL` | — | the product as the gateway reaches it, the backend of the routes of the console and the portals; none, the one a run remembered, or `APIM_PUBLIC_URL`. The exporter keeps `APIM_INGEST_URL` |
+| `APIM_SETUP_ADMIN_CLIENT_ID` / `APIM_SETUP_ADMIN_CLIENT_SECRET` | — | an Otoroshi admin key, for the part `key` to make the product's own; used for the run only. Without it, the parts run with the key the product is given (`OTOROSHI_CLIENT_ID`), and `key` only checks it |
+
+It never stands in the way of the start: the product starts, the setup is queued and run by the
+workers — by one instance —, run again while the gateway does not answer, like a projection. Its run
+is the last one in **Gateway › Setup**, in the audit trail (`gateway.setup`, by `start`), and in the
+banner below when something is still missing. A mode or a part the setup does not know refuses the
+start, saying why.
+
+```bash
+APIM_SETUP_ON_START=once
+APIM_SETUP_ADMIN_CLIENT_ID=otoroshi-admin          # from a secret; remove it once the setup ran
+APIM_SETUP_ADMIN_CLIENT_SECRET=…
+```
+
+The [Helm chart](../install-kubernetes.mdx#the-setup-at-start) has `setup.onStart`, `setup.parts`,
+`setup.productUrl` — the service of the release by default — and `setup.adminKey.existingSecret`; the
+Kustomize base the same variables in its ConfigMap, the admin key as two optional keys of its Secret.
+
+## Until it is finished
+
+While the product lacks what it needs of the gateway, the installation administrators see it, in a
+banner at the top of the home of a workspace and of the pages of the gateway — **Finish connecting the
+gateway** —, with what is missing and where to finish it:
+
+- **blocking**: the gateway does not answer; no data exporter sends its events to the ingester, or the
+  exporter of the product is disabled; the gateway pushes its events with another token than the
+  ingester's — then no dashboard, no consumption of the plans, no usage billed;
+- **advised**, said with the rest, never alone: the product calls the gateway with a key it did not
+  make.
+
+The banner goes away by itself once nothing blocks — the setup run, the exporter installed. It is
+read at most once a minute, and again after a run of the setup (`GET /api/gateway/readiness`).
+
 ## The parts
 
 | Part | What it makes | Without the admin key |

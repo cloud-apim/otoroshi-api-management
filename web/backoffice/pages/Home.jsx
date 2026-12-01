@@ -5,6 +5,7 @@ import { Empty, Icon, Loader, StatusBadge, useLoad } from '../../shared/ui.jsx';
 import { StatTile, TimeSeries } from '../../shared/charts.jsx';
 import { useWs } from '../context.jsx';
 import { PageHead } from '../layout.jsx';
+import { GatewayReadiness } from '../readiness.jsx';
 import { ListToolbar, Pager, useLocalPaging } from '../../shared/lists.jsx';
 import { tr, Tr } from '../../shared/i18n.jsx';
 
@@ -17,6 +18,7 @@ export function Home() {
   return (
     <div className="page">
       <PageHead title={tr('Welcome, {0}', [session.user.name])} sub={tr('{0} — what needs your attention, and how the catalogue is doing.', [ws.name])} />
+      <GatewayReadiness />
       <Loader state={state}>
         {(h) => (
           <div className="col gap-24">

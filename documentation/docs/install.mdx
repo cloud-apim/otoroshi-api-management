@@ -379,6 +379,7 @@ One installation drives one Otoroshi cluster, with an administration key.
 | `OTOROSHI_CLIENT_ID` / `OTOROSHI_CLIENT_SECRET` | required (`apim-admin-client` / `apim-admin-secret`) | an Otoroshi admin apikey |
 | `OTOROSHI_PUBLIC_SCHEME` / `OTOROSHI_PUBLIC_PORT` | required (`http` / `8080`) | how consumers reach the APIs: `<scheme>://<api domain>:<port>` |
 | `OTOROSHI_BACKOFFICE_URL` | — (`http://otoroshi.oto.tools:8080`) | used to link a projected entity in the Otoroshi backoffice; none, no link |
+| `APIM_SETUP_ON_START`, `APIM_SETUP_PARTS`, `APIM_SETUP_PRODUCT_URL`, `APIM_SETUP_ADMIN_CLIENT_ID` / `…_SECRET` | `off`, `key,exporter`, —, — | the [setup of the gateway at start](./gateway/setup.mdx#at-start): `once`, or `always` |
 
 The extensions of the gateway are the gateway's: the product needs none, and uses the ones it finds —
 the **Threat Protection Suite** for the threat protection of the plans, the **LLM extension** for the

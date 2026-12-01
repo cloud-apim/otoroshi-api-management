@@ -17,7 +17,7 @@ import { keyDefinitions } from '../domain/field-rules.js';
 import * as analytics from '../domain/analytics.js';
 import { invalidatePolicy as invalidateIngestPolicy, normalize as normalizeIngest, policy as ingestPolicy, publicPolicy } from '../domain/ingest-policy.js';
 import { sealSettings } from '../domain/secrets-store.js';
-import { EXPORTER_ID, runSetup, setupState } from '../domain/setup.js';
+import { EXPORTER_ID, forgetReadiness, readiness, runSetup, setupState } from '../domain/setup.js';
 import { runRetention } from '../domain/retention.js';
 import { listAudit, searchAudit, audit } from '../domain/audit.js';
 import { likePattern, pageParams } from '../http/paging.js';
@@ -430,12 +430,19 @@ r.get('/gateway/setup', async ({ ctx }) => {
   return setupState();
 });
 
+// what the gateway still lacks, for the banner of the installation administrators
+r.get('/gateway/readiness', async ({ ctx }) => {
+  identity.requireAdmin(ctx);
+  return readiness();
+});
+
 // a run, all of it or some parts, a dry run first if asked. `otoroshi` is an Otoroshi admin key
 // for this run only: never stored, never audited
 r.post('/gateway/setup', async ({ ctx, body }) => {
   identity.requireAdmin(ctx);
   const only = Array.isArray(body.only) ? body.only : body.only ? String(body.only).split(',').map((x) => x.trim()).filter(Boolean) : null;
   const report = await runSetup({ only, dryRun: !!body.dryRun, creds: body.otoroshi || null, options: body.options || {}, actor: ctx.user?.email || 'api' });
+  if (!body.dryRun) forgetReadiness();
   if (!body.dryRun)
     await audit(ctx, {
       action: 'gateway.setup',

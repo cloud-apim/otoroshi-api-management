@@ -66,6 +66,23 @@ secrets:
   # any other variable that is secret, in a Secret of the chart: { APIM_STRIPE_SECRET_KEY: sk_live_… }
   extraEnv: {}
 
+# the setup of the gateway, run by the product itself at start: "off"; "once" — until a run leaves no
+# part in error —; "always" — at every start, the setup converging (it never touches what it did not
+# make). Its parts (key, exporter, console, portals, tls); the options come from config (publicUrl,
+# ingestUrl, the portal). The Otoroshi admin key of the part key, from a Secret, is used for the run only:
+# without it, the parts run with the key of secrets.otoroshiClientId, and key only checks it
+setup:
+  onStart: "off"
+  parts: [key, exporter]
+  # the product as the gateway reaches it, the backend of the routes of the console and the portals;
+  # empty: the service of this release
+  productUrl: ""
+
+  adminKey:
+    existingSecret: ""
+    clientIdKey: client-id
+    clientSecretKey: client-secret
+
 # more sources of variables for both deployments, as envFrom entries: a Secret or a ConfigMap made
 # elsewhere (an external-secrets operator, a vault), each key a variable
 #   - secretRef: { name: apim-payments }

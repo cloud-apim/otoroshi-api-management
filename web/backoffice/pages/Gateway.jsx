@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useQuery, useRouter } from '../../shared/router.jsx';
+import { GatewayReadiness } from '../readiness.jsx';
 import { fmtDate, fmtNumber, fmtRelative } from '../../shared/lib.js';
 import { Badge, Callout, DiffView, Empty, Icon, Input, Loader, NumberInput, Seg, Select, Setting, StatusBadge, Switch, errorMessage, useConfirm, useLoad, useToast } from '../../shared/ui.jsx';
 import { ListToolbar, Pager, useLocalPaging, usePaging } from '../../shared/lists.jsx';
@@ -825,6 +826,7 @@ export function GatewayPage({ tab }) {
             </button>
           ))}
       </div>
+      {['status', 'setup', 'connection', 'ingestion'].includes(tab) && <GatewayReadiness on={`/gateway/${tab}`} />}
       {tab === 'status' && <Status />}
       {tab === 'drift' && <Drift />}
       {settings && !user.is_admin && <Callout kind="info">{tr('Installation administrators only.')}</Callout>}

@@ -17,6 +17,18 @@ The notes of each release: the section of a version is the body of its GitHub re
   subscriptions with keys are synchronised again, their secrets unchanged, and the console says so
   before, with how many (`?dry_run=true`, `GET …/apis/<api>/keys-impact`, `keys` in the dry run of a
   deployment); a hand on the gateway is a drift. A migration of the database.
+- **The setup of the gateway at start**: `APIM_SETUP_ON_START=once` — until a run leaves no part in
+  error — or `always` — at every start, the setup converging —, its parts (`APIM_SETUP_PARTS`, by
+  default `key,exporter`), the product as the gateway reaches it (`APIM_SETUP_PRODUCT_URL`) and an
+  Otoroshi admin key for its part `key` (`APIM_SETUP_ADMIN_CLIENT_ID` / `…_SECRET`). Queued, run by
+  the workers, run again while the gateway does not answer: never in the way of the start. The Helm
+  chart (`setup.onStart`, `setup.parts`, `setup.productUrl` — the service of the release —,
+  `setup.adminKey.existingSecret`) and the Kustomize base carry it, off by default.
+- **Finish connecting the gateway**: until the product has what it needs of the gateway — it answers,
+  a data exporter sends its events to the ingester, the ingester takes them —, the installation
+  administrators see a banner at the top of the home and of the pages of the gateway, with what is
+  missing and a link to finish it (**Gateway › Setup**); it goes away by itself. A key the product did
+  not make is advised against there, never alone.
 - **The last push of events of the gateway**, in **Gateway › Status** and, outcome by outcome —
   stored, refused for its token, unreadable, failed to store, with the error —, in **Gateway ›
   Ingestion**: whether the gateway sends its events, and what goes wrong when it does not.

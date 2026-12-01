@@ -122,6 +122,18 @@ export const config = {
     resyncMs: parseInt(env.APIM_KUBE_RESYNC_MS || '10000', 10),
   },
 
+  // the setup of the gateway, run by the product itself at start: off; once — until a run leaves no
+  // part in error —; always — at every start, the setup converging. Its parts, and the Otoroshi admin
+  // key of its key part, used for the run only
+  setup: {
+    onStart: String(env.APIM_SETUP_ON_START || 'off').trim().toLowerCase(),
+    parts: String(env.APIM_SETUP_PARTS || 'key,exporter').split(',').map((x) => x.trim()).filter(Boolean),
+    // the product as the gateway reaches it: the backend of the routes of the console and the portals
+    productUrl: env.APIM_SETUP_PRODUCT_URL || null,
+    adminClientId: env.APIM_SETUP_ADMIN_CLIENT_ID || null,
+    adminClientSecret: env.APIM_SETUP_ADMIN_CLIENT_SECRET || null,
+  },
+
   workers: {
     projectionIntervalMs: parseInt(env.APIM_PROJECTION_INTERVAL_MS || '2000', 10),
     driftIntervalMs: parseInt(env.APIM_DRIFT_INTERVAL_MS || '60000', 10),

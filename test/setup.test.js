@@ -251,4 +251,34 @@ describe('the setup of the gateway', () => {
     const res = await fetch(`${ROOT}/api/gateway/exporter`, { method: 'POST', headers: { authorization: 'Bearer setup-test-token', 'content-type': 'application/json' }, body: '{}' });
     expect(await res.json()).toMatchObject({ id: EXPORTER_ID, url: 'http://apim:9000/ingest', op: 'unchanged' });
   });
+
+  test('at start, when the installation asks it: queued, run by the workers — once, until a run leaves no part in error; always, at every start', async () => {
+    const { scheduleSetupOnStart } = await import('../server/domain/setup.js');
+    const { workOnce } = await import('../server/domain/tasks.js');
+    const before = { ...config.setup };
+    const lastTask = async () => (await db`select status, payload from tasks where kind = 'setup_on_start' order by created_at desc limit 1`)[0];
+    try {
+      Object.assign(config.setup, { onStart: 'off', parts: ['exporter'] });
+      expect(await scheduleSetupOnStart()).toBeNull();
+      // a run that leaves a part in error — the portals route, not the product's (above): once runs it again
+      expect(part(await setup({ only: ['portals'] }), 'portals').status).toBe('error');
+      config.setup.onStart = 'once';
+      expect(await scheduleSetupOnStart()).toBe('once: exporter');
+      for (let i = 0; i < 3; i++) await workOnce();
+      const done = await lastTask();
+      expect(done).toMatchObject({ status: 'done', payload: { result: { parts: ['exporter ok'] } } });
+      expect((await db`select value from settings where key = 'setup'`)[0].value.lastRun).toMatchObject({ by: 'start', parts: [{ part: 'exporter', status: 'ok' }] });
+      // a run with no part in error: once, nothing more
+      expect(await scheduleSetupOnStart()).toBeNull();
+      config.setup.onStart = 'always';
+      expect(await scheduleSetupOnStart()).toBe('always: exporter');
+      for (let i = 0; i < 3; i++) await workOnce();
+      expect((await lastTask()).status).toBe('done');
+      const event = (await db`select summary, actor from audit_events where action = 'gateway.setup' order by id desc limit 1`)[0];
+      expect(event.summary).toBe('gateway setup at start (always): exporter ok');
+      expect(event.actor).toMatchObject({ id: 'system', via: 'start' });
+    } finally {
+      Object.assign(config.setup, before);
+    }
+  });
 });

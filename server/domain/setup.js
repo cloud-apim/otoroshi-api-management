@@ -22,6 +22,9 @@ import { consoleAuth, invalidateAuthSettings } from '../auth/settings.js';
 import { currentForm, portalBase } from '../portal-exposure.js';
 import { diff } from './diff.js';
 import { seal, secretsStatus } from './secrets.js';
+import { lastPushes } from './ingest-pushes.js';
+import { audit } from './audit.js';
+import { enqueue, registerTaskHandler } from './tasks.js';
 
 export const PARTS = ['key', 'exporter', 'console', 'portals', 'tls'];
 export const SETUP_MARKER = 'otoroshi-apim-setup';
@@ -423,6 +426,110 @@ export async function runSetup({ only = null, dryRun = false, creds = null, opti
       on conflict (key) do update set value = excluded.value, updated_at = now()`;
   }
   return report;
+}
+
+// ---------------------------------------------------------------- at start
+
+// The setup run by the product itself when the installation asks it (APIM_SETUP_ON_START): once — until
+// a run leaves no part in error, a run of the console or of the command line counting —, or always — at
+// every start, the setup converging. Never in the way of the start: queued, run by the workers, run
+// again while the gateway does not answer.
+export const ON_START = ['off', 'once', 'always'];
+
+export function runsOnStart(mode, lastRun) {
+  if (mode === 'always') return true;
+  if (mode === 'once') return !lastRun || (lastRun.parts || []).some((p) => p.status === 'error');
+  return false;
+}
+
+// a setup at start the installation cannot run: refused at start, saying why
+export function setupConfigProblems(s = config.setup) {
+  const out = [];
+  if (!ON_START.includes(s.onStart)) out.push(`APIM_SETUP_ON_START is ${ON_START.join(', ')}, not ${s.onStart}`);
+  const unknown = (s.parts || []).filter((p) => !PARTS.includes(p));
+  if (unknown.length) out.push(`APIM_SETUP_PARTS: not a part of the setup: ${unknown.join(', ')} — the parts are ${PARTS.join(', ')}`);
+  if (s.onStart !== 'off' && !(s.parts || []).length) out.push('APIM_SETUP_PARTS names no part');
+  if (!!s.adminClientId !== !!s.adminClientSecret) out.push('APIM_SETUP_ADMIN_CLIENT_ID and APIM_SETUP_ADMIN_CLIENT_SECRET go together');
+  if (s.productUrl && !/^https?:\/\/[^/]+/.test(s.productUrl)) out.push(`APIM_SETUP_PRODUCT_URL is an http or https url, not ${s.productUrl}`);
+  return out;
+}
+
+export function checkSetupConfig() {
+  const problems = setupConfigProblems();
+  if (problems.length) throw Object.assign(new Error(`the setup at start cannot run:\n${problems.map((p) => `  - ${p}`).join('\n')}`), { config: true });
+}
+
+// queued at start when it should run; what it runs, or nothing
+export async function scheduleSetupOnStart() {
+  const s = config.setup;
+  if (!runsOnStart(s.onStart, (await stored()).lastRun)) return null;
+  await enqueue('setup_on_start', {}, { dedupeKey: 'setup_on_start', runNow: false });
+  return `${s.onStart}: ${s.parts.join(', ')}${s.adminClientId ? ', with an admin key' : ''}`;
+}
+
+registerTaskHandler('setup_on_start', async () => {
+  const s = config.setup;
+  // another instance ran it meanwhile
+  if (!runsOnStart(s.onStart, (await stored()).lastRun)) return { skipped: 'the setup already ran' };
+  const creds = s.adminClientId ? { clientId: s.adminClientId, clientSecret: s.adminClientSecret } : null;
+  // the product as the gateway reaches it, when the installation says it — the exporter keeping the
+  // ingestion url of the installation
+  const options = s.productUrl ? { productUrl: s.productUrl, ...(config.ingest.url ? { exporterUrl: config.ingest.url } : {}) } : {};
+  const report = await runSetup({ only: s.parts, creds, options, actor: 'start' });
+  forgetReadiness();
+  await audit(
+    { via: 'start' },
+    {
+      action: 'gateway.setup',
+      entityKind: 'gateway',
+      entityId: 'setup',
+      summary: `gateway setup at start (${s.onStart}): ${report.parts.map((p) => `${p.part} ${p.status}`).join(', ')}`,
+      data: { onStart: s.onStart, withAdminKey: !!creds, parts: report.parts.map((p) => ({ part: p.part, status: p.status, notes: p.notes })) },
+    }
+  );
+  // the gateway does not answer yet: run again when it does — the queue waits and retries
+  const down = report.checks.find((c) => c.code === 'gateway_unreachable');
+  if (down) throw new Error(`${down.message}: the setup runs again when it answers`);
+  return { parts: report.parts.map((p) => `${p.part} ${p.status}`) };
+});
+
+// ---------------------------------------------------------------- what is left to finish
+
+// What the gateway still lacks for the product to work, from what is known of it — for the banner the
+// installation administrators see until it is finished. Blocking: the gateway does not answer, no data
+// exporter sends its events to the ingester, or the ingester refuses them. Advised, said with them: the
+// product calling the gateway with a key it did not make
+export function missingFrom({ reachable, error = null, clientId, exporter, pushes = {} }) {
+  if (!reachable) return [{ code: 'gateway_unreachable', level: 'blocking', where: 'connection', error, message: `the gateway does not answer${error ? ` (${error})` : ''}: nothing is projected, nothing is checked` }];
+  const out = [];
+  if (!exporter) out.push({ code: 'exporter', level: 'blocking', where: 'setup', part: 'exporter', message: 'no data exporter sends the events of the gateway to the ingester: no dashboard, no consumption of the plans, no usage billed' });
+  else if (exporter.enabled === false) out.push({ code: 'exporter_disabled', level: 'blocking', where: 'setup', part: 'exporter', message: 'the data exporter of the product is disabled on the gateway: its events are not sent' });
+  const refused = pushes.rejected && (!pushes.stored || new Date(pushes.rejected.at) > new Date(pushes.stored.at));
+  if (exporter && refused) out.push({ code: 'events_refused', level: 'blocking', where: 'ingestion', part: 'exporter', message: 'the gateway pushes its events with another token than the one of the ingester: they are lost' });
+  if (clientId !== KEY_ID) out.push({ code: 'product_key', level: 'advised', where: 'setup', part: 'key', client_id: clientId || null, message: `the product calls the gateway with ${clientId || 'no key'}, a key it did not make: the setup makes its own, with only the rights it needs` });
+  return out;
+}
+
+// read at most once a minute; a run of the setup reads it again
+let readinessCache = { at: 0, value: null };
+export const forgetReadiness = () => (readinessCache = { at: 0, value: null });
+
+export async function readiness() {
+  if (readinessCache.value && Date.now() - readinessCache.at < 60000) return readinessCache.value;
+  const value = await stored();
+  let reachable = true;
+  let error = null;
+  let exporter = null;
+  try {
+    exporter = await otoroshi('GET', `/api/data-exporter-configs/${EXPORTER_ID}`, undefined, { timeoutMs: 3000 });
+  } catch (e) {
+    reachable = false;
+    error = e.message;
+  }
+  const missing = missingFrom({ reachable, error, clientId: (await gatewaySettings()).clientId, exporter, pushes: await lastPushes().catch(() => ({})) });
+  const out = { ready: !missing.some((m) => m.level === 'blocking'), missing, setup_ran_at: value.lastRun?.at || null };
+  readinessCache = { at: Date.now(), value: out };
+  return out;
 }
 
 export async function setupState() {

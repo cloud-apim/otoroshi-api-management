@@ -163,6 +163,13 @@ describe('the manifests', () => {
       expect(d.spec.template.spec.containers[0].envFrom).toEqual([{ configMapRef: { name: 'apim-otoroshi-api-management' } }, { secretRef: { name: 'apim-otoroshi-api-management-env' } }, { secretRef: { name: 'apim-payments' } }]);
       expect(Object.keys(d.spec.template.metadata.annotations).sort()).toEqual(['checksum/config', 'checksum/secret']);
     }
+    // the setup at start: its mode and its parts in the ConfigMap — "off" read as false still off —, the
+    // admin key of its part key from a Secret
+    const setup = YAML.parseAllDocuments(helm('template', 'apim', 'otoroshi-api-management', '-n', 'apim', '--set', 'secrets.existingSecret=apim-secrets', '--set', 'setup.onStart=once,setup.adminKey.existingSecret=otoroshi-admin')).map((d) => d.toJSON()).filter(Boolean);
+    expect(setup.find((d) => d.kind === 'ConfigMap').data).toMatchObject({ APIM_SETUP_ON_START: 'once', APIM_SETUP_PARTS: 'key,exporter' });
+    expect(setup.find((d) => d.kind === 'Deployment').spec.template.spec.containers[0].env).toContainEqual({ name: 'APIM_SETUP_ADMIN_CLIENT_ID', valueFrom: { secretKeyRef: { name: 'otoroshi-admin', key: 'client-id' } } });
+    const off = YAML.parseAllDocuments(helm('template', 'apim', 'otoroshi-api-management', '-n', 'apim', '--set', 'secrets.existingSecret=apim-secrets', '--set', 'setup.onStart=false')).map((d) => d.toJSON()).filter(Boolean);
+    expect(off.find((d) => d.kind === 'ConfigMap').data.APIM_SETUP_ON_START).toBe('off');
     const annotated = helm('template', 'apim', 'otoroshi-api-management', '-n', 'apim', '--set', 'secrets.existingSecret=apim-secrets', '--set-string', 'podAnnotations.prometheus\\.io/scrape=true,podAnnotations.example\\.com/note=hello');
     const deployments = YAML.parseAllDocuments(annotated).map((d) => d.toJSON()).filter((d) => d?.kind === 'Deployment');
     expect(deployments).toHaveLength(2);
