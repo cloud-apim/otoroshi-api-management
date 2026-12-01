@@ -3,52 +3,25 @@
 The notes of each release: the section of a version is the body of its GitHub release
 (`.github/workflows/release.yaml`).
 
-## Unreleased
+## 0.4.0 — beta
 
-- **The metadata of the subscriptions, by API and by plan, and on their keys**: an API declares fields
-  for the subscriptions of all its plans, a plan for its own — beside the workspace's, a field of the
-  same key taking the place of the one above —, in the draft: published, deployed and exported with
-  the API (**API › Design › Plans › Subscription metadata**, the tab **Subscription metadata** of a
-  plan). A field, the workspace's too, may write its value in hard — every subscription has it,
-  nobody gives it — and give it a name on the key: its value lands in the metadata of the
-  ApiSubscription, which Otoroshi copies on the keys it mints, where the application reads it with
-  the identity of its caller. The request form of the portal is the plan's. When what lands on the
-  keys changes — a subscription's metadata, the fields of the workspace, a deployment —, the
-  subscriptions with keys are synchronised again, their secrets unchanged, and the console says so
-  before, with how many (`?dry_run=true`, `GET …/apis/<api>/keys-impact`, `keys` in the dry run of a
-  deployment); a hand on the gateway is a drift. A migration of the database.
-- **The setup of the gateway at start**: `APIM_SETUP_ON_START=once` — until a run leaves no part in
-  error — or `always` — at every start, the setup converging —, its parts (`APIM_SETUP_PARTS`, by
-  default `key,exporter`), the product as the gateway reaches it (`APIM_SETUP_PRODUCT_URL`) and an
-  Otoroshi admin key for its part `key` (`APIM_SETUP_ADMIN_CLIENT_ID` / `…_SECRET`). Queued, run by
-  the workers, run again while the gateway does not answer: never in the way of the start. The Helm
-  chart (`setup.onStart`, `setup.parts`, `setup.productUrl` — the service of the release —,
-  `setup.adminKey.existingSecret`) and the Kustomize base carry it, off by default.
-- **Finish connecting the gateway**: until the product has what it needs of the gateway — it answers,
-  a data exporter sends its events to the ingester, the ingester takes them —, the installation
-  administrators see a banner at the top of the home and of the pages of the gateway, with what is
-  missing and a link to finish it (**Gateway › Setup**); it goes away by itself. A key the product did
-  not make is advised against there, never alone.
-- **The last push of events of the gateway**, in **Gateway › Status** and, outcome by outcome —
-  stored, refused for its token, unreadable, failed to store, with the error —, in **Gateway ›
-  Ingestion**: whether the gateway sends its events, and what goes wrong when it does not.
-- **Where the product comes from**: the footer of a portal links *Powered by Otoroshi API Management* to
-  the page of the product; the user menu of the console links to the documentation, the sign-in page
-  to both.
-- **The tab bars no longer scroll up and down**, and **a window holds within the screen**: its content
-  scrolls — a long diff in the publication of a snapshot —, its title and its buttons stay.
-- **The export of a workspace is the whole workspace**: it carried its teams, APIs, applications and
-  subscriptions only — its policy groups, shared resources and dictionaries were left out, and an API
-  that pinned one could not be published again where it was imported. It now carries everything the
-  workspace is made of: its settings and portal, its people by their email and their roles, teams and
-  their members, metadata fields, policy groups, shared resources and dictionaries with their versions,
-  announcements, reviews, credentials, conversations, requests to join, webhooks, catalogs, audit
-  exporters. What the installation recorded about what happened stays in it, and so do the passwords.
-  The secrets are left out (`{"$secret": "omitted"}`), or carried sealed with a passphrase
-  (`POST …/export`, `otoroshi-apim export --passphrase`, `APIM_EXPORT_PASSPHRASE`). The import makes the
-  accounts it lacks, without a password, deploys nothing — the shared entities and the dictionaries are
-  written to the gateway, the catalogs enabled, by an explicit act after it (a dictionary has **Write it
-  to the gateway** now) —, and never takes over the objects of another workspace.
+The entities of the gateway a workspace references from its flows and its plans, and the ones it
+makes of its own; the metadata of the subscriptions by API and by plan, on their keys; the export of
+a workspace, the whole workspace; the gateway finished to connect, said in the console, and set up at
+start.
+
+### What it needs
+
+- **[Otoroshi 18.1](https://github.com/MAIF/otoroshi/releases/tag/v18.1.0)** or later and an admin
+  key with every right, as for 0.3.0.
+- **PostgreSQL 14** or later, two databases.
+- Its extensions, optional: the **Threat Protection Suite 1.1.0** and the **LLM extension 0.0.91**
+  or later.
+- Optional: an email transport, a Prometheus; to link the entities of the gateway, the address of its
+  backoffice (`OTOROSHI_BACKOFFICE_URL`).
+
+### What changes
+
 - **The entities of the gateway a workspace may reference from its flows** (#7): many plugins work
   with another entity of the gateway — the `Authentication` plugin an auth module, others a
   certificate, a workflow, an AI provider, a threat policy. A workspace administrator makes them
@@ -84,6 +57,81 @@ The notes of each release: the section of a version is the body of its GitHub re
   usable in the workspace, its shared entities —, a reference to another one an error of the draft;
   an `mtls` plan also trusts CAs the gateway has already, referenced (`trustedCaRefs`). An API adopted
   from the gateway makes usable in its workspace the entities it references there.
+- **The metadata of the subscriptions, by API and by plan, and on their keys**: an API declares fields
+  for the subscriptions of all its plans, a plan for its own — beside the workspace's, a field of the
+  same key taking the place of the one above —, in the draft: published, deployed and exported with
+  the API (**API › Design › Plans › Subscription metadata**, the tab **Subscription metadata** of a
+  plan). A field, the workspace's too, may write its value in hard — every subscription has it,
+  nobody gives it — and give it a name on the key: its value lands in the metadata of the
+  ApiSubscription, which Otoroshi copies on the keys it mints, where the application reads it with
+  the identity of its caller. The request form of the portal is the plan's. When what lands on the
+  keys changes — a subscription's metadata, the fields of the workspace, a deployment —, the
+  subscriptions with keys are synchronised again, their secrets unchanged, and the console says so
+  before, with how many (`?dry_run=true`, `GET …/apis/<api>/keys-impact`, `keys` in the dry run of a
+  deployment); a hand on the gateway is a drift. A migration of the database.
+- **The export of a workspace is the whole workspace**: it carried its teams, APIs, applications and
+  subscriptions only — its policy groups, shared resources and dictionaries were left out, and an API
+  that pinned one could not be published again where it was imported. It now carries everything the
+  workspace is made of: its settings and portal, its people by their email and their roles, teams and
+  their members, metadata fields, policy groups, shared resources and dictionaries with their versions,
+  announcements, reviews, credentials, conversations, requests to join, webhooks, catalogs, audit
+  exporters. What the installation recorded about what happened stays in it, and so do the passwords.
+  The secrets are left out (`{"$secret": "omitted"}`), or carried sealed with a passphrase
+  (`POST …/export`, `otoroshi-apim export --passphrase`, `APIM_EXPORT_PASSPHRASE`). The import makes the
+  accounts it lacks, without a password, deploys nothing — the shared entities and the dictionaries are
+  written to the gateway, the catalogs enabled, by an explicit act after it (a dictionary has **Write it
+  to the gateway** now) —, and never takes over the objects of another workspace.
+- **Finish connecting the gateway**: until the product has what it needs of the gateway — it answers,
+  a data exporter sends its events to the ingester, the ingester takes them —, the installation
+  administrators see a banner at the top of the home and of the pages of the gateway, with what is
+  missing and a link to finish it (**Gateway › Setup**); it goes away by itself. A key the product did
+  not make is advised against there, never alone.
+- **The setup of the gateway at start**: `APIM_SETUP_ON_START=once` — until a run leaves no part in
+  error — or `always` — at every start, the setup converging —, its parts (`APIM_SETUP_PARTS`, by
+  default `key,exporter`), the product as the gateway reaches it (`APIM_SETUP_PRODUCT_URL`) and an
+  Otoroshi admin key for its part `key` (`APIM_SETUP_ADMIN_CLIENT_ID` / `…_SECRET`). Queued, run by
+  the workers, run again while the gateway does not answer: never in the way of the start. The Helm
+  chart (`setup.onStart`, `setup.parts`, `setup.productUrl` — the service of the release —,
+  `setup.adminKey.existingSecret`) and the Kustomize base carry it, off by default.
+- **The last push of events of the gateway**, in **Gateway › Status** and, outcome by outcome —
+  stored, refused for its token, unreadable, failed to store, with the error —, in **Gateway ›
+  Ingestion**: whether the gateway sends its events, and what goes wrong when it does not.
+- **Where the product comes from**: the footer of a portal links *Powered by Otoroshi API Management* to
+  the page of the product; the user menu of the console links to the documentation, the sign-in page
+  to both.
+
+### Fixed
+
+- The tab bars of an API scrolled up and down, a scroll bar under their tabs: they no longer do.
+- A long diff in the publication or the deployment of a snapshot made the page scroll, its buttons
+  out of sight: a window holds within the screen, and there only the changes scroll.
+
+### Known limitations
+
+- **REST APIs only.** The other types — event-driven, MCP, AI, then GraphQL and gRPC — come next.
+- **The Threat Protection Suite** has four gaps open
+  ([waf#60 to #63](https://github.com/cloud-apim/otoroshi-waf-extension/issues)): the known
+  limitations of the documentation say what the product does meanwhile.
+- The accessibility of the console and the portal has not been audited.
+
+### Upgrades
+
+From 0.3.0: the new executable or image — its migrations run at start, in place: the entities of the
+gateway a workspace may use, the shared entities and the settings that rule them, the values written
+in hard and the names on the key of the metadata fields.
+
+- **The references of the flows and of the plans are checked**: a plugin or a plan that references an
+  entity of the gateway its workspace may not use is an error of the draft, and is not published. The
+  entities the drafts of a workspace — its APIs and their plans, its policy groups — already reference
+  are made usable there at the first start, once the gateway answers (a task of the queue): they go on
+  being published. Look at **Workspace settings › Gateway entities** once upgraded.
+- **Shared resources are allowed in every workspace**: switch them off in **Workspace settings ›
+  General › Shared resources** where they should not be created.
+- **The exports of a workspace made with 0.3.0 still import.** An export of 0.4.0 is read by 0.4.0
+  and later.
+- **The setup of the gateway at start is off**: nothing runs unless `APIM_SETUP_ON_START` — or
+  `setup.onStart` in the Helm chart — asks it. On Kubernetes, upgrade the chart with the image: its new
+  values change nothing unless set.
 
 ## 0.3.0 — beta
 
