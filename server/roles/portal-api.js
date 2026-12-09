@@ -13,6 +13,7 @@ import * as subscriptions from '../domain/subscriptions.js';
 import * as analytics from '../domain/analytics.js';
 import { audit } from '../domain/audit.js';
 import { normalizeDraft, parseSpec } from '../domain/model.js';
+import { GATEWAY_SCHEMES, withGatewaySecurity } from '../domain/gateway-security.js';
 import { gatewaySettings, oto } from '../otoroshi/client.js';
 import YAML from 'yaml';
 import { listFields } from '../domain/metadata.js';
@@ -117,6 +118,11 @@ function placementOf(row, sig) {
   };
 }
 
+// the plans of an api its reader sees: published or deprecated, its visibility allowing them
+function visiblePlans(entry, draft) {
+  return draft.plans.filter((p) => ['published', 'deprecated'].includes(p.status) && identity.aclAllows(p.visibility, p.acl, entry.tags, entry.privileged));
+}
+
 async function apiView(entry, { full = false, sig = null } = {}) {
   const { row, tags, privileged } = entry;
   const c = row.content;
@@ -141,9 +147,7 @@ async function apiView(entry, { full = false, sig = null } = {}) {
     ...base,
     base_url: await gatewayBaseUrl(draft),
     resources: draft.resources.filter((r) => r.enabled).map((r) => ({ name: r.name, description: r.description, path: r.path, methods: r.methods })),
-    plans: draft.plans
-      .filter((p) => ['published', 'deprecated'].includes(p.status) && identity.aclAllows(p.visibility, p.acl, tags, privileged))
-      .map((p) => publicPlan(p, draft)),
+    plans: visiblePlans(entry, draft).map((p) => publicPlan(p, draft)),
     languages: draft.documentation.languages,
     default_language: draft.documentation.defaultLanguage,
     pages: (c.docs?.pages || []).map((p) => ({ id: p.id, slug: p.slug, parent_id: p.parent_id, position: p.position, title: p.title })),
@@ -332,7 +336,8 @@ r.get('/apis/:api/openapi', async ({ ctx, params }) => {
     throw badRequest('the openapi specification of this api cannot be parsed');
   }
   spec.servers = [{ url: await gatewayBaseUrl(draft), description: 'Otoroshi gateway' }];
-  return spec;
+  // as its consumers reach it: authenticated by the gateway, as the plans the reader sees say
+  return withGatewaySecurity(spec, visiblePlans(entry, draft).map((p) => p.auth.kind));
 });
 
 // the AsyncAPI specification of an event-driven api, its servers the gateway: the brokers stay
@@ -450,7 +455,25 @@ r.get('/apis/:api/my-subscriptions', async ({ ctx, params }) => {
     from subscriptions s where s.api_id = ${entry.row.id} and s.status = 'active'`;
   return subs
     .filter((s) => ids.has(s.application_id) && ['apikey', 'oauth2-local'].includes(s.auth_kind))
-    .map((s) => ({ id: s.id, plan_name: s.plan_name || s.plan_id, application_name: apps.find((a) => a.id === s.application_id)?.name }));
+    .map((s) => ({ id: s.id, plan_name: s.plan_name || s.plan_id, auth_kind: s.auth_kind, application_name: apps.find((a) => a.id === s.application_id)?.name }));
+});
+
+// what the reference tester of the portal sends for one of the consumer's subscriptions to an api: in
+// the scheme of the gateway its plan calls with, the API key of an apikey plan, the client id and secret
+// of an oauth2-local one. Read from the portal, in the audit trail like any read of credentials
+r.get('/apis/:api/my-subscriptions/:sub/credential', async ({ ctx, params }) => {
+  requireUser(ctx);
+  const entry = await findEntry(ctx, params.api);
+  const sub = await mySub(ctx, params.sub);
+  if (sub.api_id !== entry.row.id) throw badRequest('this subscription is not to this api');
+  if (sub.status !== 'active') throw badRequest('this subscription is not active');
+  const cred = (await subscriptions.credentialsOf(sub.id)).find((c) => c.status === 'active');
+  const scheme = GATEWAY_SCHEMES[sub.auth_kind]?.name;
+  if (!cred || !scheme) throw badRequest('this subscription has no credentials to call with');
+  await audit(ctx, { action: 'credential.read', entityKind: 'subscription', entityId: sub.id, summary: `credentials of ${sub.id} read from the portal, to try ${entry.row.slug || entry.row.id}`, via: 'portal' });
+  return cred.bearer
+    ? { scheme, kind: sub.auth_kind, bearer: cred.bearer }
+    : { scheme, kind: sub.auth_kind, client_id: cred.client_id, client_secret: cred.client_secret };
 });
 
 // the composer of the portal, for the apis without an OpenAPI specification (one composer for

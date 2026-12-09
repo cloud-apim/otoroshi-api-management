@@ -75,7 +75,7 @@ portal in **Developer portal › Settings › Discovery**.
   producer wrote them in.
 - **Reference**: when the API has an OpenAPI specification, rendered with
   [Scalar](https://github.com/scalar/scalar), bundled in the portal. Its servers point at the
-  gateway.
+  gateway, and it declares how the gateway authenticates the plans the visitor sees (see below).
 - **Plans**: auth mechanism, rate limit and quotas *as they apply* — per credential, nothing pooled — the resources a plan gives access to, terms, approval mode, price, and its [term](./concepts/plans.mdx#term) when it has one (*15 days, then it expires*; *120 EUR for 1 year*).
 - **Reviews**: the ratings and comments of the consumers, and the visitor's own when they subscribed.
 - **Announcements**: the posts of its producers, written in Markdown, the most recent first, for all
@@ -94,6 +94,22 @@ Scalar sends its requests through the portal's proxy, `/<workspace>/front/api/te
 The proxy only talks to the hosts of the workspace's deployed APIs, never forwards the portal's
 cookies, and reaches the gateway at its own address with the API's `Host` header — so the browser
 needs no CORS on the API. The consumer tests the API with its own credentials.
+
+**Try it with** one of its subscriptions, above the reference: the consumer picks one of its active
+subscriptions to the API — an application and a plan —, and the credential of that subscription
+fills the authentication of every request of the reference: the API key of an `apikey` plan, sent
+as a bearer, the client id and secret of an `oauth2-local` plan, as HTTP basic authentication. The
+requests go through the gateway, the plan and its quotas, like those of the application; the code
+the reference shows carries the same credential. The choice stays in the url (`?with=<subscription>`);
+reading the credential this way is in the audit trail (`credential.read`), from the portal.
+
+For that, the document the portal serves declares the schemes of the gateway — `gateway-api-key`
+(an HTTP bearer), `gateway-client-credentials` (HTTP basic), `gateway-token` for the `jwt` and
+`oauth2-remote` plans, which call with a token of their identity provider — for the plans the visitor
+sees, and offers them wherever the document requires something, beside the requirements it declares
+(often the same access, described by hand); an operation that requires nothing is still called
+through the gateway. Nothing else of the document changes: the producer's specification stays as
+written in the draft.
 
 An API without an OpenAPI specification has a **Try it** tab instead: the request composer the
 console uses too — a method, a path among the resources of the API, a query, headers, a body. The

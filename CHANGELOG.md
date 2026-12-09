@@ -12,6 +12,12 @@ The notes of each release: the section of a version is the body of its GitHub re
   `Subscription` carries it (`bearer`). The key of an application shared by its subscriptions has
   one, the same on every API. A new secret makes a new key. The `oauth2-local` plans keep the client
   id and secret.
+- **The reference of the portal tried with a subscription** (#10): above the reference of an API,
+  **Try it with** one of the consumer's subscriptions to it — the API key of an `apikey` plan, the
+  client id and secret of an `oauth2-local` plan fill the authentication of every request of the
+  reference, which goes through the gateway, its plan and its quotas. The document the portal serves
+  declares the schemes of the gateway for the plans its reader sees, beside the requirements written
+  in it; the specification of the draft is unchanged.
 
 ## 0.4.0 — beta
 

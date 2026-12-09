@@ -17,11 +17,20 @@ function useDark() {
   return dark;
 }
 
-export default function ApiReference({ spec }) {
+// the credential of a subscription of the reader, in the scheme of the gateway its plan calls with
+// (the document the portal serves declares it): the bearer of an API key, or a client id and secret
+function authenticationOf(credential) {
+  if (!credential?.scheme) return undefined;
+  const value = credential.bearer ? { token: credential.bearer } : { username: credential.client_id, password: credential.client_secret };
+  return { preferredSecurityScheme: credential.scheme, securitySchemes: { [credential.scheme]: value } };
+}
+
+export default function ApiReference({ spec, credential }) {
   const dark = useDark();
   const configuration = useMemo(
     () => ({
       content: spec,
+      authentication: authenticationOf(credential),
       proxyUrl: testProxyUrl,
       hideClientButton: true,
       hideDarkModeToggle: true,
@@ -38,7 +47,7 @@ export default function ApiReference({ spec }) {
       defaultOpenAllTags: true,
       customCss: `.scalar-app { --scalar-font: var(--font); --scalar-font-code: var(--mono); }`,
     }),
-    [spec, dark]
+    [spec, dark, credential]
   );
   return (
     <div className="pt-scalar card">

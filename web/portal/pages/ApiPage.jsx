@@ -434,23 +434,76 @@ function Try({ a }) {
 
 // ---------------------------------------------------------------- reference (Scalar)
 
+// the reference, and its tester with one of the reader's subscriptions: the credential of the one
+// chosen (in the url, ?with=) fills the authentication of the requests the reference sends
 function Reference({ a }) {
   const { t } = useI18n();
+  const { user } = usePortal();
+  const [params, setParams] = useQuery();
+  const chosen = params.get('with') || '';
   const state = useLoad(() => api.get(`/apis/${a.id}/openapi`), [a.id]);
+  const subs = useLoad(() => (user ? api.get(`/apis/${a.id}/my-subscriptions`) : Promise.resolve([])), [a.id, user?.id]);
+  const cred = useLoad(() => (chosen && user ? api.get(`/apis/${a.id}/my-subscriptions/${chosen}/credential`) : Promise.resolve(null)), [a.id, chosen, user?.id]);
   if (state.error?.status === 404)
     return (
       <div className="card">
         <Empty title={t('api.noSpec')} icon="doc" />
       </div>
     );
+  const list = subs.data || [];
   return (
-    <Loader state={state}>
-      {(spec) => (
-        <Suspense fallback={<Loading />}>
-          <ApiReference spec={spec} />
-        </Suspense>
-      )}
-    </Loader>
+    <div className="col gap-16">
+      <div className="card pt-try-with">
+        <div className="card-body row gap-12 wrap">
+          <Icon name="key" />
+          {!user ? (
+            <span className="muted small grow">
+              {t('ref.with.signIn')}{' '}
+              <Link to={`/signin?next=${encodeURIComponent(`/apis/${a.id}/reference`)}`} className="link">
+                {t('nav.signin')}
+              </Link>
+            </span>
+          ) : subs.loading ? (
+            <span className="spinner" />
+          ) : !list.length ? (
+            <span className="muted small grow">
+              {t('ref.with.none')}{' '}
+              <Link to={`/apis/${a.id}/plans`} className="link">
+                {t('api.tab.plans')}
+              </Link>
+            </span>
+          ) : (
+            <>
+              <label className="label" htmlFor="ref-with">
+                {t('ref.with')}
+              </label>
+              <Select
+                id="ref-with"
+                value={chosen}
+                onChange={(v) => setParams({ with: v })}
+                options={[{ value: '', label: t('ref.with.nobody') }, ...list.map((s) => ({ value: s.id, label: `${s.application_name} — ${s.plan_name}` }))]}
+                style={{ width: 'auto', minWidth: 260 }}
+              />
+              <span className="muted small grow">
+                {cred.loading ? <span className="spinner" /> : cred.data ? t(cred.data.bearer ? 'ref.with.key' : 'ref.with.idSecret') : t('ref.with.help')}
+              </span>
+            </>
+          )}
+        </div>
+        {cred.error && (
+          <div className="card-body" style={{ paddingTop: 0 }}>
+            <Callout kind="negative">{cred.error.message}</Callout>
+          </div>
+        )}
+      </div>
+      <Loader state={state}>
+        {(spec) => (
+          <Suspense fallback={<Loading />}>
+            <ApiReference key={`${chosen}-${cred.data ? 'with' : 'without'}`} spec={spec} credential={cred.data} />
+          </Suspense>
+        )}
+      </Loader>
+    </div>
   );
 }
 
