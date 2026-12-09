@@ -86,6 +86,8 @@ ${SETUP_HELP}
   announcements show <ws> <api> <id>   one of them, its text in Markdown
   announcements delete <ws> <api> <id>
   apis snapshots <ws> <api>
+  apis from-openapi <ws> <api> --spec <url> | -f <file> [--domain d] [--context-path p] [--backend url] [--whole] [--add] [--dry-run]
+                                                   the draft designed from an OpenAPI specification
   apis export-snapshot <ws> <api> [--snapshot n]   a snapshot as a promotion document (default: the deployed one)
   promote <ws> -f <file> [--dry-run] [--deploy] [--replace-draft]
                                        take a promoted snapshot on this installation
@@ -501,6 +503,27 @@ async function main() {
           if (OUTPUT !== 'table') return print(r);
           console.log(r.rating ? `${r.rating.average}/5 from ${r.rating.count} review(s)` : 'no review shown');
           return print(r.reviews, [['rating', 'rating'], ['author', 'author'], ['hidden', (x) => (x.hidden ? 'hidden' : '')], ['comment', 'comment'], ['id', 'id']]);
+        }
+        case 'from-openapi': {
+          // the draft designed from a specification: its url, or a local file
+          const body = {
+            ...(flags.file ? { content: readFileSync(flags.file, 'utf8') } : { url: need(flags.spec, '--spec <url> or -f <file>') }),
+            ...(typeof flags.domain === 'string' ? { domain: flags.domain } : {}),
+            ...(typeof flags['context-path'] === 'string' ? { contextPath: flags['context-path'] } : {}),
+            ...(typeof flags.backend === 'string' ? { backend: flags.backend } : {}),
+            mode: flags.whole ? 'whole' : 'paths',
+            resources: flags.add ? 'add' : 'replace',
+          };
+          const r = await call('POST', `${ws(w)}/apis/${need(api, '<api>')}/design/openapi${flags['dry-run'] ? '?dry_run=true' : ''}`, body);
+          if (OUTPUT !== 'table') return print(r);
+          if (r.error) throw new Error(r.error);
+          const rep = r.report;
+          console.log(`${flags['dry-run'] ? 'dry run: ' : ''}${r.summary.title} ${r.summary.version} (${r.summary.format}), exposed on ${rep.entrypoint.domain}${rep.entrypoint.contextPath === '/' ? '' : rep.entrypoint.contextPath}`);
+          console.log(`backend ${rep.backend.name}${rep.backend.created ? ' (new)' : ''}: ${rep.backend.target.hostname}:${rep.backend.target.port}, root ${rep.backend.root}`);
+          console.log(`${rep.resources} resource(s)${rep.resources_mode === 'replace' ? `, in place of ${rep.replaced}` : ' added'}`);
+          if (rep.example) console.log(`${rep.example.method} ${rep.example.gateway} -> ${rep.example.backend}`);
+          rep.warnings.forEach((x) => console.log(`warning: ${x.message}`));
+          return;
         }
         case 'export-snapshot':
           return console.log(JSON.stringify(await call('GET', `${ws(w)}/apis/${need(api, '<api>')}/snapshots/${flags.snapshot || 'deployed'}/promotion`), null, 2));

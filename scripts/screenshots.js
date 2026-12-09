@@ -187,6 +187,13 @@ async function consoleTour(page) {
   await shot(page, 'console-api-resources', 'API — entrypoint and resources (projected as routes)');
   await click(page, 'edit');
   await shot(page, 'console-api-resource-edit', 'API — editing a resource', { full: false });
+  await page.keyboard.press('Escape');
+  // designed from its OpenAPI specification: the draft's, read again — nothing applied
+  await click(page, 'From an OpenAPI…');
+  await click(page, 'Read it');
+  await settle(page, 1500);
+  await shot(page, 'console-api-from-openapi', 'API — designed from its OpenAPI specification: its exposure, its backend, a resource per path, and what the backend receives', { full: false });
+  await click(page, 'Cancel');
   await go(page, `${A}/backends`);
   await shot(page, 'console-api-backends', 'API — backends (infrastructure, never the offer)');
   await click(page, 'edit');

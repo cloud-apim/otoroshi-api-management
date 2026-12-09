@@ -18,6 +18,15 @@ The notes of each release: the section of a version is the body of its GitHub re
   reference, which goes through the gateway, its plan and its quotas. The document the portal serves
   declares the schemes of the gateway for the plans its reader sees, beside the requirements written
   in it; the specification of the draft is unchanged.
+- **An API designed from its OpenAPI specification** (#11): **API › Design › Resources › From an
+  OpenAPI…** — the specification at an url the product fetches, a local file or the draft's; the
+  domain and the context path; the backend, the first server of the specification by default. A
+  resource per path — its methods, matched exactly, its parameters named segments, any other path
+  refused by the gateway —, the paths chosen, or one resource for the whole API; in place of the
+  resources of the draft or added to them. Before anything is written: the backend, the resources,
+  what goes, and a call with the request the backend receives for it — the context path forwarded
+  to it said. The specification becomes the OpenAPI of the API. The admin API
+  (`POST …/apis/<api>/design/openapi`, `?dry_run=true`), `otoroshi-apim apis from-openapi`.
 
 ## 0.4.0 — beta
 

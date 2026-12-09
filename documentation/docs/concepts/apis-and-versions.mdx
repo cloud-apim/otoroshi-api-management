@@ -26,6 +26,39 @@ An API is the published, documented, subscribable unit. It carries:
 - catalogue attributes: tags (classification, never a governance axis), visibility, owning team,
   [metadata](./metadata.mdx).
 
+## From an OpenAPI specification
+
+**API › Design › Resources › From an OpenAPI…** designs the draft from its specification:
+
+1. **The specification**: an url the product fetches (http or https, within 15 seconds and 5 MB), a
+   local file, or the specification the draft has already. Its title, its version, its paths and its
+   first server are shown.
+2. **Exposure and backend**: the domain and the context path on the gateway, and the address of the
+   backend — the first server of the specification by default, a relative one read against the url
+   it came from.
+3. **Resources**: **a resource per path** — its methods, matched exactly, `{id}` the named segment
+   `:id`; any other path or method is refused by the gateway (`404`), and a plan may give access to
+   some of them only —, the paths chosen in the list; or **one resource for the whole API**, every
+   path under the context path. In place of the resources of the draft, or added to them (a path the
+   draft has already is kept as it is).
+4. **What the draft becomes**: the backend (a new one, or the one of the draft with the same target
+   and root), the resources, the backends no resource calls any more, removed, the plans whose filter
+   named a replaced resource — and a call on the gateway with the request the backend receives for it.
+
+The specification becomes the OpenAPI of the API. Nothing is written until **Apply to the draft**:
+the draft of the console changes, to review and save like any change.
+
+As with the import of Otoroshi, a resource of a path leaves its path on the request: the backend
+receives its root, the context path, then the path. The root is chosen for the backend to receive
+the path of its servers — the context path being the end of its base path (`/v3` for
+`https://petstore.example.com/api/v3`: the root `/api`), or `/`. Another context path is forwarded
+to the backend too, and said before anything is written: choose the context path its base path ends
+with, or one resource for the whole API, whose context path the gateway takes off.
+
+The admin API (`POST …/apis/<api>/design/openapi`, `?dry_run=true` to see without writing) and the
+CLI (`otoroshi-apim apis from-openapi`) do the same; written, it is in the audit trail
+(`api.draft.design`).
+
 ## Draft, snapshot, deployment
 
 Three objects with three lifetimes:

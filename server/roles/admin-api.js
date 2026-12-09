@@ -22,6 +22,7 @@ import { runRetention } from '../domain/retention.js';
 import { listAudit, searchAudit, audit } from '../domain/audit.js';
 import { likePattern, pageParams } from '../http/paging.js';
 import { validateDraft, resolutionOrder, normalizeDraft, AUTH_KINDS } from '../domain/model.js';
+import { MAX_SPEC_BYTES, designFromOpenapi, parseOpenapi, summaryOf } from '../domain/openapi-design.js';
 import { searchTasks, queueStats, enqueue, dismissTask } from '../domain/tasks.js';
 import { oto, gatewaySettings, gatewayPlugins, invalidateGatewaySettings, META } from '../otoroshi/client.js';
 import { threatProtectionCatalog } from '../otoroshi/threats.js';
@@ -958,6 +959,68 @@ r.put('/workspaces/:ws/apis/:api/draft', async ({ ctx, params, body }) => {
   const api = await apiOf(c, params, { manage: true });
   const updated = await apis.updateApi(c, api, { draft: body.draft || body, force: body.force });
   return { draft: normalizeDraft(updated.draft), validation: await apis.validateWithMetadata(c.workspace.id, updated.draft, { apiId: api.id }), resolution_order: resolutionOrder(updated.draft) };
+});
+
+// a specification at an url, fetched by the product for a producer who designs an api: http or https,
+// within 15 seconds and 5 MB
+async function fetchSpecification(url) {
+  let u;
+  try {
+    u = new URL(String(url));
+  } catch {
+    throw badRequest(`not an url: ${url}`);
+  }
+  if (!['http:', 'https:'].includes(u.protocol)) throw badRequest('the specification is fetched over http or https');
+  let res;
+  try {
+    res = await fetch(u, { headers: { accept: 'application/json, application/yaml, text/yaml, */*' }, signal: AbortSignal.timeout(15000) });
+  } catch (e) {
+    throw badRequest(`cannot fetch ${u.href}: ${e.message}`);
+  }
+  if (!res.ok) throw badRequest(`cannot fetch ${u.href}: ${res.status}`);
+  if (Number(res.headers.get('content-length') || 0) > MAX_SPEC_BYTES) throw badRequest('the specification is larger than 5 MB');
+  const buf = await res.arrayBuffer();
+  if (buf.byteLength > MAX_SPEC_BYTES) throw badRequest('the specification is larger than 5 MB');
+  return new TextDecoder().decode(buf);
+}
+
+// the draft designed from an OpenAPI specification — given, or at an url: its exposure, its backend,
+// its resources, the specification as its documentation. A dry run says what it would be, and what the
+// backend would receive, without writing it — from the draft given (the console's, not saved yet), or
+// the api's; what the specification says of itself even when the design misses something (`error`)
+r.post('/workspaces/:ws/apis/:api/design/openapi', async ({ ctx, params, body, query }) => {
+  const c = await ws(ctx, params);
+  const api = await apiOf(c, params, { manage: true });
+  const dryRun = query.get('dry_run') === 'true';
+  const url = body.url ? String(body.url).trim() : null;
+  const content = body.content ?? (url ? await fetchSpecification(url) : null);
+  if (!content) throw badRequest('give the specification: its url, or its content');
+  let spec;
+  try {
+    spec = parseOpenapi(content);
+  } catch (e) {
+    throw badRequest(e.message);
+  }
+  const summary = summaryOf(spec, url || undefined);
+  let designed;
+  try {
+    designed = designFromOpenapi(dryRun && body.draft ? body.draft : api.draft, spec, { ...body, from: url || undefined, content });
+  } catch (e) {
+    if (e.status) throw e;
+    if (dryRun) return { dry_run: true, summary, content, error: e.message };
+    throw badRequest(e.message);
+  }
+  const validation = await apis.validateWithMetadata(c.workspace.id, designed.draft, { apiId: api.id });
+  if (dryRun) return { dry_run: true, summary, content, draft: designed.draft, report: designed.report, validation };
+  const updated = await apis.updateApi(c, api, { draft: designed.draft, force: body.force });
+  await audit(c, {
+    action: 'api.draft.design',
+    workspaceId: api.workspace_id,
+    entityKind: 'api',
+    entityId: api.id,
+    summary: `draft of ${api.name} ${api.version} designed from its OpenAPI${url ? ` (${url})` : ''}: ${designed.report.resources} resource(s), the backend ${designed.report.backend.name}`,
+  });
+  return { draft: normalizeDraft(updated.draft), summary, report: designed.report, validation: await apis.validateWithMetadata(c.workspace.id, updated.draft, { apiId: api.id }) };
 });
 
 r.post('/workspaces/:ws/apis/:api/validate', async ({ ctx, params, body }) => {

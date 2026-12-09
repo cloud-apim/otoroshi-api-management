@@ -13,6 +13,7 @@ import { ListToolbar, Pager, useLocalPaging } from '../../../shared/lists.jsx';
 import { tr, Tr } from '../../../shared/i18n.jsx';
 import { KeptFromGateway } from './Kept.jsx';
 import { domainAllowed } from '../../../shared/domains.js';
+import { OpenapiWizard } from './OpenapiWizard.jsx';
 import { OtoroshiLink } from '../../otoroshi.jsx';
 
 const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'];
@@ -238,10 +239,12 @@ function ResourceModal({ value, draft, onSave, onClose }) {
   );
 }
 
-export function ResourcesTab({ draft, setDraft, readOnly }) {
+export function ResourcesTab({ api, draft, setDraft, readOnly }) {
   const { ws } = useWs();
+  const toast = useToast();
   const domains = ws.api_domains || [];
   const [editing, setEditing] = useState(null);
+  const [designing, setDesigning] = useState(false);
   const page = useLocalPaging(draft.resources, { prefix: 'res', size: 25, text: (r) => resourceText(r, draft) });
   const save = (r) => {
     setDraft((d) => ({ ...d, resources: d.resources.some((x) => x.id === r.id) ? d.resources.map((x) => (x.id === r.id ? r : x)) : [...d.resources, r] }));
@@ -270,9 +273,14 @@ export function ResourcesTab({ draft, setDraft, readOnly }) {
         <div className="card-head">
           <h3 className="grow">{tr('Resources')}</h3>
           {!readOnly && (
-            <button className="btn sm" onClick={() => setEditing({ id: rid('res'), name: '', description: '', path: '/', methods: [], exact: false, stripPath: true, backendId: draft.backends[0]?.id, flowId: draft.flows[0]?.id || null, enabled: true })}>
-              <Icon name="plus" /> {tr('Add resource')}
-            </button>
+            <div className="row gap-8">
+              <button className="btn sm" onClick={() => setDesigning(true)}>
+                <Icon name="doc" /> {tr('From an OpenAPI…')}
+              </button>
+              <button className="btn sm" onClick={() => setEditing({ id: rid('res'), name: '', description: '', path: '/', methods: [], exact: false, stripPath: true, backendId: draft.backends[0]?.id, flowId: draft.flows[0]?.id || null, enabled: true })}>
+                <Icon name="plus" /> {tr('Add resource')}
+              </button>
+            </div>
           )}
         </div>
         <div className="card-body" style={{ paddingBottom: 0 }}>
@@ -328,6 +336,18 @@ export function ResourcesTab({ draft, setDraft, readOnly }) {
         )}
       </div>
       {editing && <ResourceModal value={editing} draft={draft} onSave={save} onClose={() => setEditing(null)} />}
+      {designing && (
+        <OpenapiWizard
+          api={api}
+          draft={draft}
+          onClose={() => setDesigning(false)}
+          onApply={(next, report) => {
+            setDraft(next);
+            setDesigning(false);
+            toast(tr('Designed from the specification: {0} resource(s). Review the draft, then save it.', [report.resources]));
+          }}
+        />
+      )}
     </div>
   );
 }
