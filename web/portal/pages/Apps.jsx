@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useRouter } from '../../shared/router.jsx';
-import { Callout, Code, Empty, Field, Icon, Input, Loader, Modal, Secret, Select, Switch, TextArea, errorMessage, useConfirm, useLoad, useToast, Badge } from '../../shared/ui.jsx';
+import { Callout, Code, Empty, Field, Icon, Input, Loader, Modal, Select, Switch, TextArea, errorMessage, useConfirm, useLoad, useToast, Badge } from '../../shared/ui.jsx';
 import { fmtDate, fmtNumber } from '../../shared/lib.js';
 import { ListToolbar, Pager, useLocalPaging, usePaging } from '../../shared/lists.jsx';
 import { api } from '../context.jsx';
 import { useI18n } from '../i18n.jsx';
-import { PageHeader, RequireUser, SmallPager, SmallSearch, SubStatus, authLabel, snippets, termLabel } from '../common.jsx';
+import { CredentialView, PageHeader, RequireUser, SmallPager, SmallSearch, SubStatus, authLabel, snippets, termLabel } from '../common.jsx';
 import { CertificateList } from '../../shared/certificates.jsx';
 
 const TOKEN_KINDS = ['jwt', 'mtls', 'oauth2-remote'];
@@ -440,7 +440,7 @@ function Quotas({ sub }) {
 function ExampleCall({ sub, cred }) {
   const state = useLoad(() => api.get(`/apis/${sub.api_id}`).catch(() => null), [sub.api_id]);
   const url = state.data?.base_url ? `${state.data.base_url}/` : '<base url>';
-  return <Code>{snippets({ kind: sub.auth_kind, url, clientId: cred.client_id, clientSecret: cred.client_secret }).curl}</Code>;
+  return <Code>{snippets({ kind: sub.auth_kind, url, clientId: cred.client_id, clientSecret: cred.client_secret, bearer: cred.bearer }).curl}</Code>;
 }
 
 // from the consumer's side: ask to move to an equivalent plan
@@ -639,10 +639,11 @@ function SubscriptionCard({ sub, app, onChange }) {
   const [pay, setPay] = useState(false);
   const [changing, setChanging] = useState(false);
   const rotate = async (c) => {
-    if (!(await confirm({ title: t('subs.rotate'), message: t(c.shared ? 'subs.rotate.confirmShared' : 'subs.rotate.confirm', { id: c.client_id }), confirmLabel: t('subs.rotate') }))) return;
+    const message = c.bearer ? (c.shared ? 'subs.rotate.confirmKeyShared' : 'subs.rotate.confirmKey') : c.shared ? 'subs.rotate.confirmShared' : 'subs.rotate.confirm';
+    if (!(await confirm({ title: t('subs.rotate'), message: t(message, { id: c.client_id }), confirmLabel: t('subs.rotate') }))) return;
     try {
       await api.post(`/subscriptions/${sub.id}/credentials/${c.id}/rotate`);
-      toast(t('subs.rotated'));
+      toast(t(c.bearer ? 'subs.rotated.key' : 'subs.rotated'));
       onChange();
     } catch (e) {
       toast(errorMessage(e), 'error');
@@ -729,20 +730,15 @@ function SubscriptionCard({ sub, app, onChange }) {
         {credsPage.items.map((c) => (
           <div key={c.id} className="col gap-16">
             {c.shared && <div className="muted small">{t('subs.sharedKey')}</div>}
-            <dl className="kv">
-              <dt>{t('subs.clientId')}</dt>
-              <dd>
-                <Secret value={c.client_id} reveal />
-              </dd>
-              <dt>{t('subs.clientSecret')}</dt>
-              <dd className="row gap-6 wrap">
-                <Secret value={c.client_secret} />
+            <CredentialView
+              c={c}
+              actions={
                 <button className="btn ghost xs" onClick={() => rotate(c)}>
                   <Icon name="refresh" size={14} />
                   {t('subs.rotate')}
                 </button>
-              </dd>
-            </dl>
+              }
+            />
             <details className="pt-details">
               <summary>{t('subs.example')}</summary>
               <div className="mt-8">

@@ -1412,7 +1412,7 @@ r.get('/workspaces/:ws/subscriptions/:sub', async ({ ctx, params }) => {
   const api = await apis.getApi(c.workspace.id, sub.api_id).catch(() => null);
   return {
     ...sub,
-    credentials: creds.map((cr) => ({ ...cr, client_secret: canSee ? cr.client_secret : mask(cr.client_secret) })),
+    credentials: creds.map((cr) => ({ ...cr, client_secret: canSee ? cr.client_secret : mask(cr.client_secret), bearer: canSee ? cr.bearer : mask(cr.bearer) })),
     // what the reader may do: decide (who manages the api), see and rotate the secret (its application's team)
     can_manage: api ? await apis.canManageApi(c, api) : false,
     can_see_credentials: canSee,

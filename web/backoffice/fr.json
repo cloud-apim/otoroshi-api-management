@@ -1905,7 +1905,6 @@
   "One key for every API: the subscriptions to apikey plans share one client id and one secret, the gateway counting the calls of each one on its own plan. The choice holds for the subscriptions made from then on; the others keep the key they were made with.": "Une seule clé pour toutes les API : les souscriptions aux plans apikey partagent un client id et un secret, la passerelle comptant les appels de chacune sur son propre plan. Le choix vaut pour les souscriptions faites ensuite ; les autres gardent la clé avec laquelle elles ont été faites.",
   "The key of the application: {0}, shared by {1} subscriptions — its secret is shown with each of them.": "La clé de l’application : {0}, partagée par {1} souscriptions — son secret est affiché avec chacune d’elles.",
   "key of the application": "clé de l’application",
-  "The key of the application: the current secret stops working immediately on every API it calls ({0} subscriptions).": "La clé de l’application : le secret actuel cesse immédiatement de fonctionner sur toutes les API qu’elle appelle ({0} souscriptions).",
   "The application calls every API with this key, {0} subscriptions in all: the gateway counts the calls of each one on its own plan.": "L’application appelle toutes ses API avec cette clé, {0} souscriptions en tout : la passerelle compte les appels de chacune sur son propre plan.",
   "{0} waiting for review": "{0} à valider",
   "A subscription request is waiting for review": "Une demande de souscription attend d’être validée",
@@ -2571,5 +2570,9 @@
   "Finish connecting the gateway": "Finir de connecter la gateway",
   "What the product needs of the gateway is not all there yet:": "Tout ce dont le produit a besoin sur la gateway n’est pas encore en place :",
   "The setup of the gateway has not run yet, and what the product needs of it is not all there:": "Le setup de la gateway n’a pas encore tourné, et tout ce dont le produit a besoin n’est pas en place :",
-  "advised:": "conseillé :"
+  "advised:": "conseillé :",
+  "The key of the application: the current secret, and the API key made of it, stop working immediately on every API it calls ({0} subscriptions).": "La clé de l’application : le secret actuel, et la clé d’API qui en découle, cessent immédiatement de fonctionner sur toutes les API qu’elle appelle ({0} souscriptions).",
+  "The current secret, and the API key made of it, stop working immediately on the gateway.": "Le secret actuel, et la clé d’API qui en découle, cessent immédiatement de fonctionner sur la gateway.",
+  "The consumer calls with the API key alone, in the Authorization header: Bearer <API key>. It is made of the client id and the secret: a new secret makes a new key.": "Le consommateur appelle avec la clé d’API seule, dans l’en-tête Authorization : Bearer <clé d’API>. Elle découle du client id et du secret : un nouveau secret donne une nouvelle clé.",
+  "API key": "Clé d’API"
 }

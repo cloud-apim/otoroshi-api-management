@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from '../../shared/router.jsx';
-import { Callout, Field, Input, Modal, Secret, Select, TextArea, errorMessage, useLoad, Loading } from '../../shared/ui.jsx';
+import { Callout, Field, Input, Modal, Select, TextArea, errorMessage, useLoad, Loading } from '../../shared/ui.jsx';
 import { api } from '../context.jsx';
 import { useI18n } from '../i18n.jsx';
-import { authLabel, priceLabel, termLabel } from '../common.jsx';
+import { CredentialView, authLabel, priceLabel, termLabel } from '../common.jsx';
 import { MetadataForm } from '../../shared/metadata.jsx';
 
 const TOKEN_KINDS = ['jwt', 'mtls', 'oauth2-remote'];
@@ -119,16 +119,7 @@ export function SubscribeModal({ api: a, plan, onClose }) {
         {s === 'active' && result.creds.length > 0 && (
           <div className="col gap-6">
             {result.creds.map((c) => (
-              <dl key={c.id} className="kv">
-                <dt>{t('subs.clientId')}</dt>
-                <dd>
-                  <Secret value={c.client_id} reveal />
-                </dd>
-                <dt>{t('subs.clientSecret')}</dt>
-                <dd>
-                  <Secret value={c.client_secret} />
-                </dd>
-              </dl>
+              <CredentialView key={c.id} c={c} />
             ))}
           </div>
         )}

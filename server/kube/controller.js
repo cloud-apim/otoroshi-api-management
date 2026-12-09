@@ -210,6 +210,8 @@ export function createController(kube) {
     const data = {
       clientId: c.client_id,
       clientSecret: c.client_secret,
+      // the key of an apikey plan, called with its bearer alone
+      ...(c.bearer ? { bearer: c.bearer } : {}),
       kind: c.kind,
       url: snap ? await gatewayBaseUrl(normalizeDraft(snap.content.draft)) : '',
     };

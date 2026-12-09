@@ -216,11 +216,10 @@ Otoroshi-Error-Msg: You're not authorized here !
 ## 7. Subscribe, call, see the traffic
 
 On the portal, http://localhost:9000/default/: **Create account**, the API **Hello**, **Plans →
-Subscribe**, a new application. The plan approves at once: the client id and the client secret are
-shown. Then:
+Subscribe**, a new application. The plan approves at once: the API key is shown. Then:
 
 ```bash
-curl -i http://hello.oto.tools:8080/hello -u '<client id>:<client secret>'
+curl -i http://hello.oto.tools:8080/hello -H 'Authorization: Bearer <API key>'
 ```
 
 `200`, and the request `request.otoroshi.io` received. A few seconds later, the call is in **Usage**

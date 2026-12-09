@@ -187,7 +187,7 @@ function Overview({ a }) {
         const sub = (app.subscriptions || []).find((s) => s.api_id === a.id && s.status === 'active' && (s.credentials || []).some((c) => c.status === 'active'));
         const c = sub?.credentials?.find((x) => x.status === 'active');
         if (c) {
-          setCreds({ clientId: c.client_id, clientSecret: c.client_secret });
+          setCreds({ clientId: c.client_id, clientSecret: c.client_secret, bearer: c.bearer });
           setCredsMissing(false);
           if (['apikey', 'oauth2-local'].includes(sub.auth_kind)) setKind(sub.auth_kind);
         } else {

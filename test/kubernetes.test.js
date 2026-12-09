@@ -254,6 +254,10 @@ describe('the controller', () => {
       return r.status === 200 ? r : null;
     });
     expect(res.status).toBe(200);
+    // the bearer of the key, beside its client id and secret: it calls alone
+    const bearer = read('bearer');
+    expect(bearer.startsWith(`otoapk_${state.creds.id}_`)).toBe(true);
+    expect((await fetch('http://localhost:8080/forecasts', { headers: { Host: DOMAIN, Authorization: `Bearer ${bearer}` } })).status).toBe(200);
     // what a resource owns, the console does not change
     expect((await call('PUT', `/workspaces/${WS}/applications/${state.appId}`, { name: 'renamed' })).status).toBe(409);
     expect((await call('POST', `/workspaces/${WS}/subscriptions/${state.subId}/close`, {})).status).toBe(409);

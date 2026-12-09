@@ -326,7 +326,10 @@ describe.skipIf(!ready)('the portal', () => {
     expect(subs.length).toBe(1);
     expect(subs[0].status).toBe('active');
     const detail = await call('GET', ws(`/subscriptions/${subs[0].id}`));
-    expect(await text(page)).toContain(detail.credentials[0].client_id);
+    // the key of an apikey plan shown first, its client id and secret folded below it
+    expect(detail.credentials[0].bearer.startsWith(`otoapk_${detail.credentials[0].client_id}_`)).toBe(true);
+    expect(await text(page)).toContain('API key');
+    expect(await page.evaluate(() => document.querySelector('.modal details')?.textContent || '')).toContain(detail.credentials[0].client_id);
     expect(detail.metadata).toEqual({ project: 'a reading list' });
     // the api has no specification: the composer of the portal tries it, with these credentials
     await go(page, `/${WS}/apis/${state.apiId}/try`);

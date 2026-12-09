@@ -128,6 +128,8 @@ export const oto = {
   updateApikey: (key) => otoroshi('PUT', `/api/apikeys/${key.clientId}`, key),
   deleteApikey: (clientId) => otoroshi('DELETE', `/api/apikeys/${clientId}`),
   apikeyQuotas: (clientId) => otoroshi('GET', `/api/apikeys/${clientId}/quotas`),
+  // the bearer of a key, as the gateway makes it: the product makes the same one from the secret (bearer.js)
+  apikeyBearer: (clientId) => otoroshi('GET', `/api/apikeys/${clientId}/bearer`),
   listJwtVerifiers: () => otoroshi('GET', '/api/verifiers'),
   // the upsert of the generic api: a POST on the id creates or replaces
   upsertEntity: (path, entity) => otoroshi('POST', `${path}/${entity.id}`, entity),

@@ -417,8 +417,10 @@ export function SubscriptionDrawer({ id, onClose, onChanged }) {
                           className="btn xs"
                           onClick={async () => {
                             const message = c.shared
-                              ? tr('The key of the application: the current secret stops working immediately on every API it calls ({0} subscriptions).', [c.shared_with])
-                              : tr('The current secret stops working immediately on the gateway.');
+                              ? tr('The key of the application: the current secret, and the API key made of it, stop working immediately on every API it calls ({0} subscriptions).', [c.shared_with])
+                              : c.bearer
+                                ? tr('The current secret, and the API key made of it, stop working immediately on the gateway.')
+                                : tr('The current secret stops working immediately on the gateway.');
                             if (!(await confirm({ title: tr('Rotate the secret?'), message, confirmLabel: tr('Rotate') }))) return;
                             try {
                               await wapi.post(`/subscriptions/${id}/credentials/${c.id}/rotate`);
@@ -442,7 +444,16 @@ export function SubscriptionDrawer({ id, onClose, onChanged }) {
                       <dd>
                         <Secret value={c.client_secret} />
                       </dd>
+                      {c.bearer && (
+                        <>
+                          <dt>{tr('API key')}</dt>
+                          <dd>
+                            <Secret value={c.bearer} />
+                          </dd>
+                        </>
+                      )}
                     </dl>
+                    {c.bearer && <p className="faint small">{tr('The consumer calls with the API key alone, in the Authorization header: Bearer <API key>. It is made of the client id and the secret: a new secret makes a new key.')}</p>}
                     {c.shared && (
                       <p className="faint small">
                         {tr('The application calls every API with this key, {0} subscriptions in all: the gateway counts the calls of each one on its own plan.', [c.shared_with])}

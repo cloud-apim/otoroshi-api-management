@@ -48,6 +48,7 @@ async function makeApi(name, planNames = ['Default']) {
   return { id: api.id, domain, plans: draft.plans.map((p) => p.id) };
 }
 
+const bearerCall = async (api, bearer) => (await fetch(`${GATEWAY}/anything`, { headers: { host: api.domain, authorization: `Bearer ${bearer}` } })).status;
 const gw = async (api, id, secret) => (await fetch(`${GATEWAY}/anything`, { headers: { host: api.domain, authorization: 'Basic ' + btoa(`${id}:${secret}`) } })).status;
 // the gateway serves a key a few seconds after it is written (its proxy state)
 async function until(fn, ms = 30000) {
@@ -115,6 +116,15 @@ describe('one key for every api of an application', () => {
     // never the alias with its own id, nor a wrong secret
     expect(await gw(apis.a, alias.clientId, alias.clientSecret)).toBe(401);
     expect(await gw(apis.a, ids.credential, 'not-the-secret')).toBe(401);
+    // the bearer of the credential calls both apis alone, the same on both subscriptions
+    ids.bearer = va.credentials[0].bearer;
+    expect(ids.bearer.startsWith(`otoapk_${ids.credential}_`)).toBe(true);
+    expect(vb.credentials[0].bearer).toBe(ids.bearer);
+    // the one the gateway makes
+    expect((await oto.apikeyBearer(ids.credential)).bearer).toBe(ids.bearer);
+    expect(await bearerCall(apis.a, ids.bearer)).toBe(200);
+    expect(await bearerCall(apis.b, ids.bearer)).toBe(200);
+    expect(await bearerCall(apis.a, `${ids.bearer.slice(0, -4)}0000`)).toBe(401);
   });
 
   test('the calls of each api are counted apart, on the alias of its subscription', async () => {
@@ -153,6 +163,10 @@ describe('one key for every api of an application', () => {
     expect((await view(ids.a)).credentials[0].client_secret).toBe(rotated.client_secret);
     expect(await until(async () => (await gw(apis.a, ids.credential, rotated.client_secret)) === 200 && (await gw(apis.b, ids.credential, rotated.client_secret)) === 200)).toBe(true);
     expect(await gw(apis.a, ids.credential, ids.secret)).toBe(401);
+    // a new secret, a new bearer: the previous one no longer calls
+    expect(rotated.bearer).not.toBe(ids.bearer);
+    expect(await bearerCall(apis.a, rotated.bearer)).toBe(200);
+    expect(await bearerCall(apis.a, ids.bearer)).toBe(401);
     ids.secret = rotated.client_secret;
     const trail = await db`select entity_kind, entity_id, summary from audit_events where action = 'credential.rotate' and entity_id = ${ids.app}`;
     expect(trail[0].summary).toContain('every api it calls');

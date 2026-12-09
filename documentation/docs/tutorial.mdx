@@ -102,8 +102,8 @@ info:
   description: |
     Follow the parcels you send: list your shipments, create one, read where it stands.
 
-    Every call carries the credentials of one of your applications — its client id and its secret,
-    as HTTP basic authentication.
+    Every call carries the API key of one of your applications, as a bearer:
+    `Authorization: Bearer <API key>`.
 paths:
   /shipments:
     get:
@@ -304,33 +304,32 @@ pick one, or create it now, and say what it is for.
 
 ![The Subscribe to Free dialog: a new application, Parcel tracker, and its intended usage](/img/tutorial/18-portal-subscribe.jpg)
 
-**Subscribe**. The approval is automatic: the subscription is active, its credentials are ready — a
-client id and a client secret.
+**Subscribe**. The approval is automatic: the subscription is active, its credentials are ready — an
+API key, and the client id and secret it is made of.
 
-![You are subscribed! The client id and the client secret](/img/tutorial/19-portal-subscribed.jpg)
+![You are subscribed! The API key](/img/tutorial/19-portal-subscribed.jpg)
 
 ### 10. Find the credentials again
 
 **My apps** keeps them: the subscriptions of each application and their credentials, an example call,
 the live quotas; the secret can be rotated, the plan changed, the subscription closed.
 
-![My apps › Parcel tracker: the active subscription to Shipments, its client id and secret](/img/tutorial/20-portal-app.jpg)
+![My apps › Parcel tracker: the active subscription to Shipments, its API key](/img/tutorial/20-portal-app.jpg)
 
 ### 11. Call the API
 
-Through the gateway, with the credentials as HTTP basic authentication. Copy the client id and the
-client secret of the portal (their copy buttons) into two variables:
+Through the gateway, with the API key as a bearer. Copy it from the portal (its copy button) into a
+variable:
 
 ```bash
-export CLIENT_ID='<the client id>'
-export CLIENT_SECRET='<the client secret>'
+export API_KEY='<the API key>'
 ```
 
 Then list the shipments in transit:
 
 ```bash
 curl -i 'http://shipments.oto.tools:8080/v1/shipments?status=in_transit' \
-  -u "$CLIENT_ID:$CLIENT_SECRET"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 ```http
@@ -361,7 +360,7 @@ Creating a shipment works the same:
 
 ```bash
 curl -i -X POST 'http://shipments.oto.tools:8080/v1/shipments' \
-  -u "$CLIENT_ID:$CLIENT_SECRET" \
+  -H "Authorization: Bearer $API_KEY" \
   -H 'content-type: application/json' \
   -d '{"recipient": "Ada", "address": "1 rue de la Paix"}'
 ```

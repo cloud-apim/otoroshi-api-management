@@ -3,6 +3,16 @@
 The notes of each release: the section of a version is the body of its GitHub release
 (`.github/workflows/release.yaml`).
 
+## Unreleased
+
+- **The API key of an apikey plan, one value to call with** (#9): the bearer of the key as Otoroshi
+  makes it, sent as `Authorization: Bearer <API key>`. The portal shows it first — when subscribing,
+  in **My apps** —, its example calls use it, the client id and secret folded below; the console
+  shows it beside them, the admin API returns it (`bearer`), and the `Secret` of a Kubernetes
+  `Subscription` carries it (`bearer`). The key of an application shared by its subscriptions has
+  one, the same on every API. A new secret makes a new key. The `oauth2-local` plans keep the client
+  id and secret.
+
 ## 0.4.0 — beta
 
 The entities of the gateway a workspace references from its flows and its plans, and the ones it

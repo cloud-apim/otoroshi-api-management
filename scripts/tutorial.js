@@ -272,14 +272,14 @@ async function consumer(page, { apiId }) {
   const listed = await call('GET', `/workspaces/${WS}/subscriptions?api=${apiId}`);
   const subs = listed.items || listed;
   const sub = await call('GET', `/workspaces/${WS}/subscriptions/${subs[0].id}`);
-  const { client_id, client_secret } = sub.credentials[0];
-  return { client_id, client_secret, subscriptionId: sub.id };
+  const { client_id, client_secret, bearer } = sub.credentials[0];
+  return { client_id, client_secret, bearer, subscriptionId: sub.id };
 }
 
 // the calls of the consumer's application, through the gateway, under the rate limit of its plan (10
 // a second); a new key is routable within seconds
-async function calls({ client_id, client_secret }) {
-  const auth = `Basic ${Buffer.from(`${client_id}:${client_secret}`).toString('base64')}`;
+async function calls({ bearer }) {
+  const auth = `Bearer ${bearer}`;
   const get = (path) => fetch(`${GATEWAY}${API.contextPath}${path}`, { headers: { authorization: auth } });
   await sleep(5000);
   let first;

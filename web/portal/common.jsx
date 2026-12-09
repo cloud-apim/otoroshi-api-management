@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { useRouter, Link } from '../shared/router.jsx';
-import { Badge, Icon, Loading } from '../shared/ui.jsx';
+import { Badge, Icon, Loading, Secret } from '../shared/ui.jsx';
 import { AUTH_LABELS, fmtNumber } from '../shared/lib.js';
 import { MiniPager, SearchInput } from '../shared/lists.jsx';
 import { usePortal } from './context.jsx';
@@ -82,13 +82,21 @@ export function quotaLabel(v, t) {
   return v ? fmtNumber(v) : t('plan.unlimited');
 }
 
-// "how to call it" snippets, with the consumer's own credentials when available
-export function snippets({ kind, url, clientId, clientSecret, method = 'GET' }) {
+// "how to call it" snippets, with the consumer's own credentials when available: the key of an apikey
+// plan is sent as its bearer, the client id and secret of an oauth2-local plan as they are
+export function snippets({ kind, url, clientId, clientSecret, bearer, method = 'GET' }) {
   const id = clientId || 'YOUR_CLIENT_ID';
   const secret = clientSecret || 'YOUR_CLIENT_SECRET';
   const m = method.toUpperCase();
   switch (kind) {
-    case 'apikey':
+    case 'apikey': {
+      const key = bearer || 'YOUR_API_KEY';
+      return {
+        curl: `curl -X ${m} '${url}' \\\n  -H 'Authorization: Bearer ${key}'`,
+        js: `const res = await fetch('${url}', {\n  method: '${m}',\n  headers: { Authorization: 'Bearer ${key}' },\n});\nconsole.log(await res.json());`,
+        python: `import requests\n\nres = requests.${m.toLowerCase()}(\n    '${url}',\n    headers={'Authorization': 'Bearer ${key}'},\n)\nprint(res.json())`,
+      };
+    }
     case 'oauth2-local':
       return {
         curl: `curl -X ${m} '${url}' \\\n  -u '${id}:${secret}'`,
@@ -115,6 +123,42 @@ export function snippets({ kind, url, clientId, clientSecret, method = 'GET' }) 
         python: `import requests\n\nres = requests.${m.toLowerCase()}('${url}')\nprint(res.json())`,
       };
   }
+}
+
+// a credential of a subscription: the key of an apikey plan as the one value it is called with — its
+// bearer —, its client id and secret folded below; the client id and secret of the others
+export function CredentialView({ c, actions }) {
+  const { t } = useI18n();
+  const idAndSecret = (withActions) => (
+    <dl className="kv">
+      <dt>{t('subs.clientId')}</dt>
+      <dd>
+        <Secret value={c.client_id} reveal />
+      </dd>
+      <dt>{t('subs.clientSecret')}</dt>
+      <dd className="row gap-6 wrap">
+        <Secret value={c.client_secret} />
+        {withActions && actions}
+      </dd>
+    </dl>
+  );
+  if (!c.bearer) return idAndSecret(true);
+  return (
+    <div className="col gap-8">
+      <dl className="kv">
+        <dt>{t('subs.apiKey')}</dt>
+        <dd className="row gap-6 wrap">
+          <Secret value={c.bearer} />
+          {actions}
+        </dd>
+      </dl>
+      <div className="faint tiny">{t('subs.apiKey.how')}</div>
+      <details className="pt-details">
+        <summary>{t('subs.idSecret')}</summary>
+        <div className="mt-8">{idAndSecret(false)}</div>
+      </details>
+    </div>
+  );
 }
 
 export function Section({ title, children, aside }) {

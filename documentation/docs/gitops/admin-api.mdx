@@ -97,7 +97,7 @@ curl -s -H "$H" -H "$J" -X POST $B/apis/books/publish -d '{"comment": "first", "
 curl -s -H "$H" -H "$J" -X POST $B/applications -d '{"name": "My app", "team_id": "<team id>", "shared_credential": true}'
 curl -s -H "$H" -H "$J" -X POST $B/subscriptions \
   -d '{"api_id": "<api id>", "plan_id": "<plan id>", "application_id": "<app id>"}'
-curl -s -H "$H" $B/subscriptions/<sub id>          # the credentials
+curl -s -H "$H" $B/subscriptions/<sub id>          # the credentials: client_id, client_secret, and the bearer of an apikey plan
 ```
 
 ## Audit trail

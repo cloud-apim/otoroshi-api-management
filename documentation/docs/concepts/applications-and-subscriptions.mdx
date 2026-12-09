@@ -100,10 +100,17 @@ for a producer or a payment is not on the gateway at all.
 
 - On `apikey` and `oauth2-local` plans the gateway mints a client id and secret; the product reads
   them back and shows them in the portal and in the console.
+- On an `apikey` plan, the consumer calls with one value, the **API key**: the bearer of the key as
+  Otoroshi makes it — `otoapk_<client id>_<signature>`, the signature an HMAC-SHA256 of
+  `otoapk_<client id>` keyed by the secret —, sent as `Authorization: Bearer <API key>`. The portal
+  shows it first, its snippets use it, the client id and secret stay below — the gateway takes them
+  too, as HTTP basic authentication. The key of an application shared by its subscriptions has one,
+  the same on every API. A new secret makes a new key. An `oauth2-local` plan keeps the client id and
+  secret: they obtain its tokens.
 - On the other kinds the consumer calls with its own token or certificate; nothing is minted
   (the client certificates of the application are derived while the subscription is active, see
   above).
-- **Rotate secret** replaces the secret on the gateway at once.
+- **Rotate secret** replaces the secret on the gateway at once — and the API key with it.
 - **Suspend** disables the key; **resume** enables it again.
 - **Close** deletes the subscription from the gateway, and Otoroshi revokes its key with it.
 

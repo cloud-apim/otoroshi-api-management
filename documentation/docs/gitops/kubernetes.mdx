@@ -80,8 +80,8 @@ catalog: `draft` (the draft only), `publish` (a snapshot, deployed from the cons
 **A Subscription** follows the plan's approval: on a plan reviewed by hand it stays `Pending`
 until a producer accepts it in the console. Once active, its credentials are written to the
 `Secret` `<name>-credentials` of the namespace (or `spec.credentialsSecret`) — `clientId`,
-`clientSecret`, `kind` and the `url` of the api — owned by the resource. A workload mounts it; the
-secret follows a rotation. Changing `spec.plan` transfers the subscription to that plan (same
+`clientSecret`, `kind`, the `url` of the api and, on an `apikey` plan, the `bearer` of the key —
+owned by the resource. A workload mounts it; the secret follows a rotation. Changing `spec.plan` transfers the subscription to that plan (same
 mechanism, the same key). Writing the credentials to the cluster is in the audit trail
 (`credential.export`).
 

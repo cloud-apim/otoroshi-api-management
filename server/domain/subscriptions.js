@@ -19,6 +19,7 @@ import { notify, notifyApiTeam } from './notifications.js';
 import { requireUnmanaged } from './applications.js';
 import { config } from '../config.js';
 import { open, seal } from './secrets.js';
+import { apikeyBearer } from '../otoroshi/bearer.js';
 
 // expired: its end date passed — its keys disabled on the gateway, kept, until it is renewed or closed
 export const OPEN_STATUSES = ['pending', 'pending_payment', 'active', 'suspended', 'expired'];
@@ -50,8 +51,14 @@ export async function getSubscription(workspaceId, id) {
   return rows[0];
 }
 
-// the secret of a credential is sealed at rest
-const openCredential = (c) => c && { ...c, client_secret: open(c.client_secret) };
+// the secret of a credential is sealed at rest. The key of an apikey plan — its own, or the credential
+// of its application it shares — is also called with its bearer, made of the client id and the secret:
+// not the client credentials of an oauth2-local plan, nor an alias, which has no secret
+const openCredential = (c) => {
+  if (!c) return c;
+  const secret = open(c.client_secret);
+  return { ...c, client_secret: secret, bearer: c.kind === 'apikey' ? apikeyBearer(c.client_id, secret) : null };
+};
 
 // the plans whose subscriptions can share the credential of their application: one client id and one
 // secret for every API, each subscription calling through an alias key of its own on the gateway
