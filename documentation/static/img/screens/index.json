@@ -56,6 +56,10 @@
     "title": "API — editing a resource"
   },
   {
+    "file": "console-api-from-openapi.png",
+    "title": "API — designed from its OpenAPI specification: its exposure, its backend, a resource per path, and what the backend receives"
+  },
+  {
     "file": "console-api-backends.png",
     "title": "API — backends (infrastructure, never the offer)"
   },

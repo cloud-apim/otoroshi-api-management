@@ -191,7 +191,12 @@ async function consoleTour(page) {
   // designed from its OpenAPI specification: the draft's, read again — nothing applied
   await click(page, 'From an OpenAPI…');
   await click(page, 'Read it');
+  await settle(page, 800);
+  await page.type('.modal input[placeholder^="https://backend"]', 'http://echo:8080/v1');
   await settle(page, 1500);
+  // the design and what the draft becomes, at the bottom of the window
+  await page.evaluate(() => document.querySelector('.modal-body')?.scrollTo(0, 10000));
+  await settle(page, 300);
   await shot(page, 'console-api-from-openapi', 'API — designed from its OpenAPI specification: its exposure, its backend, a resource per path, and what the backend receives', { full: false });
   await click(page, 'Cancel');
   await go(page, `${A}/backends`);
