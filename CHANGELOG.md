@@ -3,7 +3,23 @@
 The notes of each release: the section of a version is the body of its GitHub release
 (`.github/workflows/release.yaml`).
 
-## Unreleased
+## 0.5.0 — beta
+
+Calling an API and trying it, made simpler: the API key of an apikey plan, one value to call with;
+the reference of the portal tried with one's own subscription; an API designed from its OpenAPI
+specification.
+
+### What it needs
+
+- **[Otoroshi 18.1](https://github.com/MAIF/otoroshi/releases/tag/v18.1.0)** or later and an admin
+  key with every right, as for 0.4.0.
+- **PostgreSQL 14** or later, two databases.
+- Its extensions, optional: the **Threat Protection Suite 1.1.0** and the **LLM extension 0.0.91**
+  or later.
+- Optional: an email transport, a Prometheus; to link the entities of the gateway, the address of its
+  backoffice (`OTOROSHI_BACKOFFICE_URL`).
+
+### What changes
 
 - **The API key of an apikey plan, one value to call with** (#9): the bearer of the key as Otoroshi
   makes it, sent as `Authorization: Bearer <API key>`. The portal shows it first — when subscribing,
@@ -27,6 +43,27 @@ The notes of each release: the section of a version is the body of its GitHub re
   what goes, and a call with the request the backend receives for it — the context path forwarded
   to it said. The specification becomes the OpenAPI of the API. The admin API
   (`POST …/apis/<api>/design/openapi`, `?dry_run=true`), `otoroshi-apim apis from-openapi`.
+
+### Known limitations
+
+- **REST APIs only.** The other types — event-driven, MCP, AI, then GraphQL and gRPC — come next.
+- **The Threat Protection Suite** has four gaps open
+  ([waf#60 to #63](https://github.com/cloud-apim/otoroshi-waf-extension/issues)): the known
+  limitations of the documentation say what the product does meanwhile.
+- The accessibility of the console and the portal has not been audited.
+
+### Upgrades
+
+From 0.4.0: the new executable or image — no migration of the database.
+
+- **The consumers of an apikey plan keep calling as they do**: the client id and the secret, as HTTP
+  basic authentication, are still accepted by the gateway; the API key is one more way, shown first.
+- **On Kubernetes, the `Secret` of each active `Subscription` on an apikey plan is written once again**
+  by the controller, with its new key `bearer` — in the audit trail (`credential.export`). A workload
+  mounting it is not restarted by it.
+- **The OpenAPI document of the portal declares the schemes of the gateway** (`gateway-api-key`,
+  `gateway-client-credentials`, `gateway-token`) beside its own; the specification of the draft is
+  unchanged.
 
 ## 0.4.0 — beta
 
