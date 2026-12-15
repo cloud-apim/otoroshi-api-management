@@ -25,6 +25,8 @@ const DERIVED_KINDS = [
   { path: DERIVED_PATHS.JwtVerifier, list: () => oto.listJwtVerifiers() },
   { path: DERIVED_PATHS.Certificate, list: () => oto.listCertificates() },
   { path: DERIVED_PATHS.AuthModule, list: () => oto.listAuthModules() },
+  // the AI budgets of the plans, on a gateway with the LLM extension
+  { path: DERIVED_PATHS.AiBudget, list: () => oto.listEntities(DERIVED_PATHS.AiBudget).catch(() => []) },
 ];
 
 // the derived objects are written before the Api (it references them); `between` writes the Api;

@@ -92,6 +92,14 @@ function PlanSummary({ p, draft }) {
         {p.quota.daily ? tr(' · {0} / day', [fmtNumber(p.quota.daily)]) : ''}
         {p.quota.monthly ? tr(' · {0} / month', [fmtNumber(p.quota.monthly)]) : ''}
       </div>
+      {draft.type === 'ai' && p.aiBudget?.mode && p.aiBudget.mode !== 'none' && (
+        <div>
+          <Icon name="spark" size={13} />{' '}
+          {p.aiBudget.mode === 'reference'
+            ? tr('AI budget of the gateway {0}', [p.aiBudget.ref || '—'])
+            : tr('AI budget: {0} per {1}, per subscription', [[p.aiBudget.tokens ? tr('{0} tokens', [fmtNumber(p.aiBudget.tokens)]) : null, p.aiBudget.usd ? `$${p.aiBudget.usd}` : null].filter(Boolean).join(' · ') || '—', tr(p.aiBudget.period)])}
+        </div>
+      )}
       <div>
         <Icon name="api" size={13} /> {p.resourceFilter.mode === 'all' ? tr('all resources') : tr('{0} of {1} resources', [p.resourceFilter.resources.length, draft.resources.length])}
         {p.flowRef ? tr(' · + flow {0}', [draft.flows.find((f) => f.id === p.flowRef)?.name || p.flowRef]) : ''}
@@ -357,6 +365,49 @@ function PlanTerm({ term, paid, onChange }) {
   );
 }
 
+// the AI budget of a plan of an AI inference api: what each subscription may spend, described here — the
+// product derives the budget of the gateway — or a budget of the gateway referenced
+const BUDGET_PERIODS = ['hour', 'day', 'week', 'month', 'year'];
+function AiBudgetSetting({ value, budgets, onChange }) {
+  const b = { mode: 'none', ref: '', period: 'month', tokens: null, usd: null, action: 'block', ...(value || {}) };
+  const set = (patch) => onChange({ ...b, ...patch });
+  return (
+    <Setting label={tr('AI budget')} help={tr('what each subscription may spend, in tokens and in dollars, over a period — each one its own counter. A week is 7 days, a month 30 days.')}>
+      <Seg
+        value={b.mode}
+        onChange={(v) => set({ mode: v })}
+        options={[
+          { value: 'none', label: tr('None') },
+          { value: 'described', label: tr('Described here') },
+          { value: 'reference', label: tr('A budget of the gateway') },
+        ]}
+      />
+      {b.mode === 'described' && (
+        <div className="col gap-8">
+          <div className="row">
+            <Field label={tr('Tokens')}>
+              <NumberInput value={b.tokens} onChange={(v) => set({ tokens: v })} placeholder={tr('unlimited')} />
+            </Field>
+            <Field label={tr('Dollars')}>
+              <NumberInput value={b.usd} onChange={(v) => set({ usd: v })} placeholder={tr('unlimited')} step="0.01" />
+            </Field>
+            <Field label={tr('Per')}>
+              <Select value={b.period} onChange={(v) => set({ period: v })} options={BUDGET_PERIODS.map((x) => ({ value: x, label: tr(x) }))} />
+            </Field>
+          </div>
+          <Switch checked={b.action === 'block'} onChange={(v) => set({ action: v ? 'block' : 'soft' })} label={tr('Refuse the calls of a subscription that spent its budget (else they go on, and an alert is raised)')} />
+        </div>
+      )}
+      {b.mode === 'reference' && (
+        <>
+          <Select value={b.ref} onChange={(v) => set({ ref: v })} options={[{ value: '', label: tr('choose…') }, ...budgets.map((x) => ({ value: x.id, label: x.name }))]} />
+          <div className="hint">{tr('an AI budget of the gateway usable in the workspace: the keys of the subscriptions name it — it reads them if it says so (extract_from_apikey_meta), and counts them apart by its own partition')}</div>
+        </>
+      )}
+    </Setting>
+  );
+}
+
 function PlanEditor({ value, draft, onSave, onClose }) {
   const [p, setP] = useState(value);
   const [section, setSection] = useState('general');
@@ -587,9 +638,7 @@ function PlanEditor({ value, draft, onSave, onClose }) {
       )}
       {section === 'limits' && (
         <div>
-          <Setting label={tr('Unit of measure')} help={tr('calls, tokens or an AI budget. Tokens and budget need an LLM backend, out of this version.')}>
-            <Select value={p.unit} onChange={(v) => set({ unit: v })} options={[{ value: 'calls', label: tr('Calls') }, { value: 'tokens', label: tr('Tokens (LLM)') }, { value: 'budget', label: tr('Budget (LLM)') }]} />
-          </Setting>
+          {draft.type === 'ai' && <AiBudgetSetting value={p.aiBudget} budgets={refs.data?.aiBudgets || []} onChange={(v) => set({ aiBudget: v })} />}
           <Setting label={tr('Rate limit')} help={tr('per credential — a credential has its own quotas, nothing is pooled')}>
             <Switch checked={p.rateLimit.enabled} onChange={(v) => setIn('rateLimit', { enabled: v })} label={tr('Limit the rate')} />
             {p.rateLimit.enabled && (

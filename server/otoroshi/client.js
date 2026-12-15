@@ -89,6 +89,7 @@ export const DERIVED_PATHS = {
   JwtVerifier: '/apis/security.otoroshi.io/v1/jwt-verifiers',
   AuthModule: '/apis/security.otoroshi.io/v1/auth-modules',
   Certificate: '/apis/pki.otoroshi.io/v1/certificates',
+  AiBudget: '/apis/ai-gateway.extensions.cloud-apim.com/v1/ai-budgets',
 };
 
 export const oto = {

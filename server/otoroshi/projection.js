@@ -8,6 +8,7 @@ import { certificateKey, readCertificate } from '../domain/pki.js';
 import { DERIVED_PATHS, META, OWNER_MARKER } from './client.js';
 import { withKept } from './kept.js';
 import { backendPlugin } from '../domain/typed-backends.js';
+import { comparableBudget, derivedBudget, derivedBudgetId, normalizeAiBudget } from '../domain/ai-budgets.js';
 
 const MAX = 10000000; // what Otoroshi uses as "no limit" in a quota
 const DAY = 86400000;
@@ -494,6 +495,9 @@ export function derivedEntities(snapshot) {
   const draft = withResources(normalizeDraft(snapshot.draft), snapshot.sharedResources);
   const out = [];
   for (const p of draft.plans) {
+    // the AI budget a plan of an AI inference api describes
+    if (draft.type === 'ai' && normalizeAiBudget(p.aiBudget).mode === 'described')
+      out.push({ kind: 'AiBudget', path: DERIVED_PATHS.AiBudget, id: derivedBudgetId(api.id, p.id), entity: derivedBudget(api, p, derivedMetadata(api, p)) });
     if (p.auth.kind === 'mtls') out.push(...derivedCertificates(api, p));
     if (p.auth.kind === 'oauth2-remote' && p.auth.config.derive?.enabled) out.push(derivedAuthModule(api, p));
     const d = p.auth.kind === 'jwt' ? p.auth.config.derive : null;
@@ -573,6 +577,7 @@ export function comparableDerived(e) {
   if (!e) return null;
   const owner = e.metadata?.[META.createdBy];
   if ('chain' in e) return { chain: String(e.chain || '').replace(/\s+/g, ''), ca: !!e.ca, revoked: !!e.revoked, owner };
+  if ('action_on_exceed' in e) return { ...comparableBudget(e), owner };
   if ('jwtVerifier' in e)
     return {
       type: e.type,

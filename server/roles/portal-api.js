@@ -15,6 +15,7 @@ import { audit } from '../domain/audit.js';
 import { normalizeDraft, parseSpec } from '../domain/model.js';
 import { GATEWAY_SCHEMES, withGatewaySecurity } from '../domain/gateway-security.js';
 import { aiOpenapi, eventsAsyncapi, typedEndpoints } from '../domain/typed-docs.js';
+import { budgetSummary } from '../domain/ai-budgets.js';
 import { gatewaySettings, oto } from '../otoroshi/client.js';
 import { open as openSecret } from '../domain/secrets.js';
 import YAML from 'yaml';
@@ -68,6 +69,8 @@ function publicPlan(p, draft) {
     validation: p.validation,
     subscribable: p.subscribable && p.status === 'published',
     rate_limit: p.rateLimit.enabled ? { calls: p.rateLimit.calls, window_ms: p.rateLimit.windowMs } : null,
+    // what each subscription of a plan of an AI api may spend
+    ai_budget: draft.type === 'ai' ? budgetSummary(p) : null,
     // what really applies, never a theoretical total
     quota: { daily: p.quota.daily, monthly: p.quota.monthly },
     resources:
@@ -652,6 +655,13 @@ r.post('/subscriptions/:sub/billing', async ({ ctx, params }) => {
 r.post('/subscriptions/:sub/credentials/:cred/rotate', async ({ ctx, params }) =>
   subscriptions.rotateCredential(ctx, await mySub(ctx, params.sub), params.cred)
 );
+
+// what the subscription spent of the AI budget of its plan, as the gateway counts it
+r.get('/subscriptions/:sub/budget', async ({ ctx, params }) => {
+  const sub = await mySub(ctx, params.sub);
+  const { subscriptionBudget } = await import('../otoroshi/ai-budgets.js');
+  return subscriptionBudget(sub);
+});
 
 // live consumption as the gateway counts it, read-only and never on the request path
 r.get('/subscriptions/:sub/quotas', async ({ ctx, params }) => {

@@ -105,3 +105,17 @@ if (served.mcp && !ws.portal?.playground?.url) {
   await call('PUT', `/workspaces/${WS}`, { portal: { playground: { url: FAKE_OPENAI, model: 'fake-gpt', apiKey: 'not-a-real-key' } } });
   console.log('default   the chat of the portal on the fake OpenAI server');
 }
+
+// the plan of the AI API gives each subscription an AI budget: tokens a day
+if (served.ai) {
+  const assistant = (await call('GET', `/workspaces/${WS}/apis?type=ai`)).find((a) => a.name === 'Assistant');
+  if (assistant) {
+    const { draft } = await call('GET', `/workspaces/${WS}/apis/${assistant.id}`);
+    if (draft.plans[0] && draft.plans[0].aiBudget?.mode !== 'described') {
+      draft.plans[0] = { ...draft.plans[0], aiBudget: { mode: 'described', tokens: 5000, period: 'day', action: 'block' } };
+      await call('PUT', `/workspaces/${WS}/apis/${assistant.id}/draft`, draft);
+      await call('POST', `/workspaces/${WS}/apis/${assistant.id}/publish`, { comment: 'an AI budget for each subscription', deploy: true });
+      console.log('default   Assistant: 5000 tokens a day for each subscription');
+    }
+  }
+}

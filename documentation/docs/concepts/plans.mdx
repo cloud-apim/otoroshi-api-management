@@ -186,8 +186,12 @@ one, and the next plan gets the call. Deprecated plans are served, and count.
 
 - **Rate limit**: N calls per second, minute, hour or day.
 - **Quotas**: daily and monthly, empty meaning unlimited.
-- **Unit of measure**: calls. Tokens and AI budgets are in the model, and refused at
-  validation until LLM backends are supported.
+- **AI budget**, for the plans of an [AI inference API](./apis-and-versions.mdx#the-type-of-an-api):
+  what each subscription may spend in tokens and in dollars ([below](#ai-budget)).
+
+The calls are what the gateway counts. An MCP server counts one call for every message of its
+protocol — `initialize`, `tools/list`, `tools/call` alike —, an event broker proxy one for a publication
+of a batch, and one for a stream of events however long it lasts.
 
 Limits are **per subscription**, counted on its key: nothing is pooled between the subscriptions of
 an application or between plans — not even when the application calls every API with
@@ -209,6 +213,26 @@ enabled — the subscription, or its acceptance — whatever the date of the sub
 Projected as the `validity` of the plan's key template: the gateway enforces it on its own, the
 product neither sees nor extends it. To end the subscriptions of a plan, whatever its kind, give it a
 [term](#term).
+
+### AI budget
+
+A plan of an AI inference API gives each of its subscriptions a budget: **Limits › AI budget**.
+
+- **Described here**: tokens and/or dollars over a period — an hour, a day, a week (7 days), a month
+  (30 days), a year, counted from a fixed date —, the calls of a subscription that spent its budget
+  refused (or let through, with an alert). The product derives an `AiBudget` of the LLM extension
+  from it (`apim_budget_<api>_<plan>`), reconciled with the plan, removed with it: each subscription
+  counts apart (`partition_by: ${apikey.metadata.apim_subscription_id}`).
+- **A budget of the gateway**: an `AiBudget` a platform team made, usable in the workspace (Workspace
+  settings › Gateway entities). It applies to the subscriptions of the plan if it reads the keys
+  that name it (`extract_from_apikey_meta`), and counts them by its own partition.
+
+Either way the keys of the subscriptions of the plan name the budget (`ai_budget_ref` in their
+metadata), the way the extension binds a budget to the keys; a plan whose budget changes has its
+keys written again when it is deployed. A subscription that spent its budget is refused with a
+`400`, `budget exceeded`. The console shows what a subscription spent (its page, its subscription
+in the API), the portal what each one of the consumer spent (My apps › the quotas of a subscription),
+as the gateway counts it — `GET …/subscriptions/<sub>/budget`.
 
 ## Resource filtering
 

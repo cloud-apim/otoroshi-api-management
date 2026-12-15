@@ -392,13 +392,31 @@ function UsageBilled({ sub }) {
   );
 }
 
+// what the subscription spent of the AI budget of its plan, over its period
+const periodText = (t, p) => (!p ? '' : p.unit === 'day' && p.value === 30 ? t('budget.period.month') : p.unit === 'day' && p.value === 7 ? t('budget.period.week') : t(`budget.period.${p.unit}`));
+function BudgetRows({ budget }) {
+  const { t } = useI18n();
+  if (!budget?.budget || budget.budget.missing) return null;
+  const c = budget.consumption;
+  const period = periodText(t, budget.budget.period);
+  if (!c) return <div className="muted small">{t('subs.budget.unknown')}</div>;
+  return (
+    <>
+      {c.tokens.allowed ? <QuotaRow label={t('subs.budget.tokens', { period })} current={c.tokens.used} total={c.tokens.allowed} remaining={Math.max(c.tokens.allowed - c.tokens.used, 0)} /> : null}
+      {c.usd.allowed ? <QuotaRow label={t('subs.budget.usd', { period })} current={Math.round(c.usd.used * 100) / 100} total={c.usd.allowed} remaining={Math.max(Math.round((c.usd.allowed - c.usd.used) * 100) / 100, 0)} /> : null}
+    </>
+  );
+}
+
 function Quotas({ sub }) {
   const { t } = useI18n();
   const [state, setState] = useState(null);
   const load = async () => {
     setState({ loading: true });
     try {
-      setState({ data: await api.get(`/subscriptions/${sub.id}/quotas`) });
+      // the calls the gateway counts, and the AI budget of the plan of an AI api
+      const [data, budget] = await Promise.all([api.get(`/subscriptions/${sub.id}/quotas`), api.get(`/subscriptions/${sub.id}/budget`).catch(() => null)]);
+      setState({ data, budget });
     } catch (e) {
       setState({ error: e });
     }
@@ -433,6 +451,7 @@ function Quotas({ sub }) {
           </div>
         )
       )}
+      <BudgetRows budget={state.budget} />
     </div>
   );
 }

@@ -19,6 +19,7 @@ import { badRequest } from '../http/router.js';
 import { audit } from '../domain/audit.js';
 import { normalizeDraft } from '../domain/model.js';
 import { BACKEND_REFERENCES, backendReferences } from '../domain/typed-backends.js';
+import { AI_BUDGETS } from '../domain/ai-budgets.js';
 import { registerTaskHandler } from '../domain/tasks.js';
 import { gatewayPlugins, oto, OWNER_MARKER, META } from './client.js';
 
@@ -114,7 +115,7 @@ export async function referencedTypes() {
   for (const p of await gatewayPlugins()) walk(p.config_schema, p);
   // and the kinds the plans reference: their JWT verifiers, auth modules, key pairs and CAs; the
   // routes the apis adopt
-  for (const [type, what] of [[JWT_VERIFIERS, 'jwt plans'], [AUTH_MODULES, 'oauth2-remote plans'], [CERTIFICATES, 'oauth2-local and mtls plans'], [ROUTES, 'adopted routes']]) {
+  for (const [type, what] of [[JWT_VERIFIERS, 'jwt plans'], [AUTH_MODULES, 'oauth2-remote plans'], [CERTIFICATES, 'oauth2-local and mtls plans'], [ROUTES, 'adopted routes'], [AI_BUDGETS, 'AI budgets of plans']]) {
     if (!known.has(type)) continue;
     const t = out.get(type) || { ...known.get(type), type, plugins: [] };
     t.plugins = [what, ...t.plugins.filter((x) => x !== what)];
@@ -295,6 +296,8 @@ export function planReferences(p) {
   if (kind === 'oauth2-remote' && !described && c.verifier) out.push({ path: 'auth.config.verifier', type: AUTH_MODULES, ids: [c.verifier] });
   if (kind === 'oauth2-local' && c.defaultKeyPair && c.defaultKeyPair !== DEFAULT_KEY_PAIR) out.push({ path: 'auth.config.defaultKeyPair', type: CERTIFICATES, ids: [c.defaultKeyPair] });
   if (kind === 'mtls' && (c.trustedCaRefs || []).filter(Boolean).length) out.push({ path: 'auth.config.trustedCaRefs', type: CERTIFICATES, ids: c.trustedCaRefs.filter(Boolean) });
+  // the AI budget of the gateway a plan of an AI inference api references
+  if (p?.aiBudget?.mode === 'reference' && p.aiBudget.ref) out.push({ path: 'aiBudget.ref', type: AI_BUDGETS, ids: [p.aiBudget.ref] });
   return out;
 }
 

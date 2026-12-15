@@ -32,6 +32,7 @@ import { buildOtoroshiApi, derivedEntities } from '../otoroshi/projection.js';
 import { exportWorkspace, importWorkspace, apiDocument, applyApiDocument, kubernetesResource } from '../domain/exchange.js';
 import { MANAGED_MESSAGE, declaredState, managed as managedSection } from '../domain/declared.js';
 import * as usable from '../otoroshi/usable.js';
+import { AI_BUDGETS, aiBudgetRef, normalizeAiBudget, SUBSCRIPTION_PARTITION } from '../domain/ai-budgets.js';
 import { gatewayBaseUrl } from './portal-api.js';
 import { consoleAuth, invalidateAuthSettings } from '../auth/settings.js';
 import * as email from '../domain/email.js';
@@ -328,8 +329,14 @@ r.get('/workspaces/:ws/backend-references/:kind', async ({ ctx, params }) => {
 // verifiers, auth modules, key pairs and CAs
 r.get('/workspaces/:ws/gateway-references', async ({ ctx, params }) => {
   const c = await ws(ctx, params);
-  const [jwtVerifiers, authModules, certificates] = await Promise.all([usable.usableOf(c.workspace.id, usable.JWT_VERIFIERS), usable.usableOf(c.workspace.id, usable.AUTH_MODULES), usable.usableOf(c.workspace.id, usable.CERTIFICATES)]);
+  const [jwtVerifiers, authModules, certificates, aiBudgets] = await Promise.all([
+    usable.usableOf(c.workspace.id, usable.JWT_VERIFIERS),
+    usable.usableOf(c.workspace.id, usable.AUTH_MODULES),
+    usable.usableOf(c.workspace.id, usable.CERTIFICATES),
+    usable.usableOf(c.workspace.id, AI_BUDGETS).catch(() => []),
+  ]);
   return {
+    aiBudgets,
     jwtVerifiers,
     authModules,
     keyPairs: certificates.filter((x) => x.attributes?.keypair),
@@ -1526,6 +1533,14 @@ r.get('/workspaces/:ws/subscriptions/:sub/usage', async ({ ctx, params, query })
   const c = await ws(ctx, params);
   const sub = await subscriptions.getSubscription(c.workspace.id, params.sub);
   return usageOf(sub.id, pageParams(query, { defaultLimit: 200 }));
+});
+
+// what the subscription spent of the AI budget of its plan, as the gateway counts it
+r.get('/workspaces/:ws/subscriptions/:sub/budget', async ({ ctx, params }) => {
+  const c = await ws(ctx, params);
+  const sub = await subscriptions.getSubscription(c.workspace.id, params.sub);
+  const { subscriptionBudget } = await import('../otoroshi/ai-budgets.js');
+  return subscriptionBudget(sub);
 });
 
 const subAction = (fn) => async ({ ctx, params, body, query }) => {

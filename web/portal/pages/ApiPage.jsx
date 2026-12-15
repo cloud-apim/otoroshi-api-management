@@ -5,7 +5,7 @@ import { ListToolbar, Pager, useLocalPaging } from '../../shared/lists.jsx';
 import { api, usePortal } from '../context.jsx';
 import { pickLang, useI18n, usePortalText } from '../i18n.jsx';
 import { Template } from '../design.jsx';
-import { LifecycleBadge, SmallPager, SmallSearch, authLabel, priceLabel, quotaLabel, rateLabel, snippets, termLabel, typedSnippets } from '../common.jsx';
+import { LifecycleBadge, SmallPager, SmallSearch, aiBudgetLabel, authLabel, priceLabel, quotaLabel, rateLabel, snippets, termLabel, typedSnippets } from '../common.jsx';
 import { SubscribeModal } from './Subscribe.jsx';
 import { Reviews } from './Reviews.jsx';
 import { Announcements } from './Announcements.jsx';
@@ -549,6 +549,12 @@ export function PlanCard({ plan, onSubscribe, user }) {
             <dt>{t('plan.monthly')}</dt>
             <dd>{quotaLabel(plan.quota?.monthly, t)}</dd>
           </div>
+          {plan.ai_budget && (
+            <div>
+              <dt>{t('plan.aiBudget')}</dt>
+              <dd>{aiBudgetLabel(plan.ai_budget, t)}</dd>
+            </div>
+          )}
           {plan.term && (
             <div>
               <dt>{t('plan.termFact')}</dt>

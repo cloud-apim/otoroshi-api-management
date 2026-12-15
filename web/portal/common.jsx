@@ -78,6 +78,13 @@ export function rateLabel(plan, t, lang) {
   return t('plan.per', { n: fmtNumber(plan.rate_limit.calls), w: windowLabel(plan.rate_limit.window_ms, lang) });
 }
 
+// what each subscription of a plan of an AI api may spend, over its period
+export function aiBudgetLabel(b, t) {
+  if (b.mode === 'reference') return t('plan.aiBudget.reference');
+  const amounts = [b.tokens ? t('plan.aiBudget.tokens', { n: fmtNumber(b.tokens) }) : null, b.usd ? t('plan.aiBudget.usd', { n: b.usd }) : null].filter(Boolean).join(t('plan.aiBudget.and'));
+  return t(b.blocking ? 'plan.aiBudget.blocking' : 'plan.aiBudget.soft', { amounts, period: t(`budget.period.${b.period}`) });
+}
+
 export function quotaLabel(v, t) {
   return v ? fmtNumber(v) : t('plan.unlimited');
 }

@@ -13,6 +13,7 @@ import { normalizeDraft } from './model.js';
 import { listFields } from './metadata.js';
 import { enqueue } from './tasks.js';
 import { keyDefinitions, keyMetadata, mergeFields } from './field-rules.js';
+import { aiBudgetKey, aiBudgetRef } from './ai-budgets.js';
 
 // the subscriptions that have keys on the gateway
 export const KEYED_STATUSES = ['active', 'suspended', 'expired'];
@@ -49,9 +50,14 @@ export async function subscriptionFields(workspaceId, apiId, planId) {
   return fieldsOf(await workspaceFields(workspaceId), await runningDraft(apiId), planId);
 }
 
-// what a subscription puts on its keys
+// what a subscription puts on its keys: its fields given a name there, and the AI budget of its plan
+// (`ai_budget_ref`, how the LLM extension binds a budget to the keys)
 export async function keyMetadataFor(sub) {
-  return keyMetadata(await subscriptionFields(sub.workspace_id, sub.api_id, sub.plan_id), sub.metadata || {});
+  const draft = await runningDraft(sub.api_id);
+  const fields = fieldsOf(await workspaceFields(sub.workspace_id), draft, sub.plan_id);
+  const plan = (draft?.plans || []).find((p) => p.id === sub.plan_id);
+  const budget = plan ? aiBudgetRef(sub.api_id, plan, draft.type) : null;
+  return { ...keyMetadata(fields, sub.metadata || {}), ...(budget ? { ai_budget_ref: budget } : {}) };
 }
 
 // the subscriptions with keys on the gateway — of a workspace, of an API, of some of its plans
@@ -81,5 +87,8 @@ export async function draftKeysImpact(api) {
 // the plans of a draft whose keys another draft would change: what their metadata on the key depend on
 export function plansWithOtherKeys(wsBefore, before, wsAfter, after) {
   const ids = new Set([...(before?.plans || []), ...(after?.plans || [])].map((p) => p.id));
-  return [...ids].filter((id) => JSON.stringify(keyDefinitions(fieldsOf(wsBefore, before, id))) !== JSON.stringify(keyDefinitions(fieldsOf(wsAfter, after, id))));
+  const budget = (draft, id) => aiBudgetKey((draft?.plans || []).find((p) => p.id === id), draft?.type);
+  return [...ids].filter(
+    (id) => JSON.stringify(keyDefinitions(fieldsOf(wsBefore, before, id))) !== JSON.stringify(keyDefinitions(fieldsOf(wsAfter, after, id))) || budget(before, id) !== budget(after, id)
+  );
 }

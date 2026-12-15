@@ -127,3 +127,7 @@ span.asset-thumb { display: inline-grid; place-items: center; color: var(--faint
 .type-choice:hover:not(:disabled) { background: var(--hover); }
 .type-choice.on { border-color: var(--accent-border); background: var(--accent-subtle); }
 .type-choice:disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* how much of a budget is spent */
+.meter { height: 8px; border-radius: 4px; background: var(--accent-subtle); overflow: hidden; margin-top: 4px; }
+.meter > div { height: 100%; border-radius: 4px; }

@@ -150,6 +150,41 @@ function EndDate({ s, busy, act }) {
   );
 }
 
+// what a subscription spent of the AI budget of its plan, as the gateway counts it: nothing for a plan
+// without one
+function SubscriptionBudget({ id }) {
+  const { wapi } = useWs();
+  const state = useLoad(() => wapi.get(`/subscriptions/${id}/budget`).catch(() => null), [id]);
+  const b = state.data;
+  if (!b?.budget) return null;
+  const line = (label, used, allowed, money) => {
+    const pct = allowed ? Math.min(100, (100 * used) / allowed) : 0;
+    return (
+      <div key={label}>
+        <div className="row small">
+          <span className="grow">{label}</span>
+          <span className="muted">{tr('{0} of {1}', [money ? `$${Math.round(used * 100) / 100}` : fmtNumber(used), money ? `$${allowed}` : fmtNumber(allowed)])}</span>
+        </div>
+        <div className="meter" role="meter" aria-valuemin={0} aria-valuemax={allowed} aria-valuenow={used} aria-label={label}>
+          <div style={{ width: `${pct}%`, background: pct > 90 ? 'var(--negative)' : pct > 70 ? 'var(--warning)' : 'var(--accent)' }} />
+        </div>
+      </div>
+    );
+  };
+  return (
+    <div className="col gap-6">
+      <div className="row">
+        <div className="label grow">{tr('AI budget')}</div>
+        <span className="faint tiny mono">{b.budget.id}</span>
+      </div>
+      {b.budget.missing && <p className="negative-text small">{tr('The gateway no longer has this budget.')}</p>}
+      {!b.budget.missing && !b.consumption && <p className="faint small">{tr('The gateway does not say what this subscription spent: the budget counts its consumers otherwise.')}</p>}
+      {b.consumption?.tokens.allowed ? line(tr('Tokens'), b.consumption.tokens.used, b.consumption.tokens.allowed, false) : null}
+      {b.consumption?.usd.allowed ? line(tr('Dollars'), b.consumption.usd.used, b.consumption.usd.allowed, true) : null}
+    </div>
+  );
+}
+
 // the usage of a subscription to a plan with a usage price, pushed to the meter of Stripe batch by batch
 function UsageReports({ id }) {
   const { wapi } = useWs();
@@ -399,6 +434,7 @@ export function SubscriptionDrawer({ id, onClose, onChanged }) {
             </fieldset>
 
             {s.payment?.provider_subscription && <UsageReports id={s.id} />}
+            <SubscriptionBudget id={s.id} />
 
             <div className="col gap-6">
               <div className="label">{tr('Credentials')}</div>
