@@ -83,7 +83,8 @@ describe('an api designed from its OpenAPI specification', () => {
     const r = await ok('POST', `/workspaces/${WS}/apis/${ids.api}/design/openapi?dry_run=true`, DESIGN());
     expect(r.summary).toMatchObject({ title: 'Library', version: '2.1.0', server: `http://localhost:${specServer.port}/api/v3` });
     expect(r.summary.operations.map((o) => o.path)).toEqual(['/books', '/books/{bookId}']);
-    expect(r.report).toMatchObject({ resources: 2, replaced: 1, backend: { created: true, root: '/api' }, warnings: [] });
+    // the gateway strips the context path (Otoroshi 18.3): the backend is rooted on the path of its servers
+    expect(r.report).toMatchObject({ resources: 2, replaced: 1, backend: { created: true, root: '/api/v3' }, warnings: [] });
     expect(r.report.example).toEqual({ method: 'GET', gateway: `${DOMAIN}/v3/books`, backend: 'http://echo:8080/api/v3/books' });
     expect(r.content).toBe(SPEC);
     expect((await ok('GET', `/workspaces/${WS}/apis/${ids.api}`)).draft).toEqual(before);
@@ -95,8 +96,8 @@ describe('an api designed from its OpenAPI specification', () => {
 
   test('applied: the exposure, the backend, a resource per path, the specification; in the audit trail', async () => {
     const r = await ok('POST', `/workspaces/${WS}/apis/${ids.api}/design/openapi`, DESIGN());
-    expect(r.draft.entrypoint).toEqual({ domain: DOMAIN, contextPath: '/v3' });
-    expect(r.draft.backends.map((b) => [b.name, b.targets[0].hostname, b.root])).toEqual([['library', 'echo', '/api']]);
+    expect(r.draft.entrypoint).toEqual({ domain: DOMAIN, contextPath: '/v3', stripContextPath: true });
+    expect(r.draft.backends.map((b) => [b.name, b.targets[0].hostname, b.root])).toEqual([['library', 'echo', '/api/v3']]);
     expect(r.draft.resources.map((x) => [x.path, x.methods, x.exact, x.stripPath])).toEqual([
       ['/books', ['GET', 'POST'], true, false],
       ['/books/:bookId', ['GET'], true, false],

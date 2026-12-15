@@ -108,6 +108,7 @@ export const oto = {
       }
     }
   },
+  infos: () => otoroshi('GET', '/api/infos', undefined, { timeoutMs: 3000 }),
   getApi: (id) => otoroshi('GET', `${API_BASE}/${id}`),
   listApis: () => otoroshi('GET', API_BASE),
   // the write of an Api managed as code is a deploy: the api may be created already published, the

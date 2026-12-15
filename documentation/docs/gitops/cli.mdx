@@ -67,6 +67,8 @@ The same commands, three ways:
 | `announcements list\|show\|publish\|delete <ws> <api> [<id>]` | the [announcements](../concepts/apis-and-versions.mdx#announcements) of an api; `publish --title t [-f text.md] [--quiet]`, its subscribers told unless `--quiet` |
 | `apis snapshots <ws> <api>` | the snapshot history |
 | `apis from-openapi <ws> <api> --spec <url> \| -f <file> [--domain d] [--context-path p] [--backend url] [--whole] [--add] [--dry-run]` | the draft [designed from an OpenAPI specification](../concepts/apis-and-versions.mdx#from-an-openapi-specification): its exposure, its backend, a resource per path (`--whole`: one for the whole API), in place of its resources (`--add`: added to them), the specification |
+| `apis routes <ws> <api>` | the routes of the gateway the API may [adopt](../concepts/apis-and-versions.mdx#adopted-routes) — the ones made usable in the workspace (`gateway-entities add <ws> proxy.otoroshi.io/routes <id>`) — and the ones it adopts, with their state |
+| `apis adopt <ws> <api> <route>… [--release] [--own-urls \| --mount]` | routes adopted by the draft (`--release`: no longer); `--own-urls`: they answer on their own domains and paths, `--mount`: under the base URL of the API (the default) |
 | `apply <ws> -f <file> [--publish] [--deploy] [--managed-by <source>] [--comment c]` | upsert declarative documents — the content of their pages given by a file is read beside the file |
 | `subscriptions list <ws> [--status s] [--api id]` | with the end of each, `(term)` when its plan gave it |
 | `subscriptions accept\|reject\|suspend\|resume\|close <ws> <id> [--message m]` | |

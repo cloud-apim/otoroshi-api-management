@@ -592,7 +592,10 @@ export function buildOtoroshiApi(snapshot, { snapshotId, snapshotNumber, lifecyc
 // what of an Api is never kept from the gateway: its id, where it is, whether it serves, the marks of
 // the product, what the gateway keeps by itself
 export const API_OWNED = [
-  ...['id', 'kind', '_loc', 'state', 'enabled', 'domain', 'contextPath', 'deployments', 'routes', 'backends', 'flows', 'plans', 'clients_backend_config'].map((k) => [k]),
+  ...['id', 'kind', '_loc', 'state', 'enabled', 'domain', 'contextPath', 'strip_context_path', 'deployments', 'routes', 'backends', 'flows', 'plans', 'clients_backend_config'].map((k) => [k]),
+  // the routes it adopts by id, and where they answer; a selector it had on the gateway is kept
+  ['external_routes', 'ids'],
+  ['external_routes', 'mount'],
   ...[...[META.createdBy, META.api, META.workspace, META.snapshot, META.snapshotNumber], 'updated_at'].map((k) => ['metadata', k]),
   ['testing', 'headerValue'],
 ];
@@ -607,6 +610,10 @@ export function apiBase(api, draft, { snapshotId, snapshotNumber, lifecycle } = 
     description: api.description || '',
     domain: draft.entrypoint.domain,
     contextPath: contextPath(draft.entrypoint.contextPath),
+    // the backends receive the path without the context path (Otoroshi 18.3)
+    strip_context_path: !!draft.entrypoint.stripContextPath,
+    // the routes of the gateway it serves without owning them, with its plans (Otoroshi 18.3)
+    external_routes: { ids: draft.adoptedRoutes.ids, selector: { tags: [], metadata: {} }, mount: draft.adoptedRoutes.mount },
     metadata: {
       [META.createdBy]: OWNER_MARKER,
       [META.api]: api.id,
@@ -737,6 +744,13 @@ export function comparableApi(entity) {
     description: entity.description || '',
     domain: entity.domain,
     contextPath: entity.contextPath,
+    strip_context_path: !!entity.strip_context_path,
+    external_routes: {
+      ids: entity.external_routes?.ids || [],
+      selector: { tags: entity.external_routes?.selector?.tags || [], metadata: entity.external_routes?.selector?.metadata || {} },
+      // nothing adopted: where they would answer says nothing
+      mount: (entity.external_routes?.ids || []).length || entity.external_routes?.selector?.tags?.length || Object.keys(entity.external_routes?.selector?.metadata || {}).length ? !!entity.external_routes?.mount : null,
+    },
     location: entity._loc || null,
     state: entity.state,
     enabled: entity.enabled,
@@ -769,6 +783,7 @@ export function comparableApi(entity) {
       methods: r.frontend?.methods || [],
       exact: !!r.frontend?.exact,
       strip_path: r.frontend?.strip_path !== false,
+      strip_prefix: r.frontend?.strip_prefix || '',
       headers: r.frontend?.headers || {},
       query: r.frontend?.query || {},
       cookies: r.frontend?.cookies || {},

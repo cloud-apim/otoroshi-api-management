@@ -7,6 +7,7 @@ import { db, newId } from '../db/index.js';
 import { keyedSubscriptions, plansWithOtherKeys, workspaceFields } from './subscription-fields.js';
 import { likePattern } from '../http/paging.js';
 import { threatWarnings } from '../otoroshi/threats.js';
+import { featureWarnings } from '../otoroshi/adopted-routes.js';
 import { badRequest, notFound } from '../http/router.js';
 import { audit } from './audit.js';
 import { diff } from './diff.js';
@@ -46,7 +47,7 @@ async function syncDerived(apiId, snapshotContent, between = async () => null) {
 // what the gateway's own settings make of the snapshot: they are infrastructure the product
 // consumes and does not change, so it says when they defeat a plan
 async function gatewayWarnings(content, derived) {
-  return [...(await tlsWarnings(content, derived)), ...(await threatWarnings(content.draft).catch(() => []))];
+  return [...(await tlsWarnings(content, derived)), ...(await threatWarnings(content.draft).catch(() => [])), ...(await featureWarnings(content.draft).catch(() => []))];
 }
 
 async function tlsWarnings(content, derived) {

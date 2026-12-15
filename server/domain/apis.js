@@ -271,6 +271,11 @@ export async function validateWithMetadata(workspaceId, draft, { apiId = null } 
     errors.forEach((e) => v.errors.push({ path: `plans[${p.name}].metadata.${e.key}`, message: `plan "${p.name}": ${e.message}` }));
   }
   v.warnings.push(...(await threatWarnings(draft).catch(() => [])));
+  // the routes of the gateway it adopts, and what an older gateway ignores
+  const { adoptionProblems, featureWarnings } = await import('../otoroshi/adopted-routes.js');
+  const adoption = await adoptionProblems(workspaceId, draft, { apiId }).catch(() => ({ errors: [], warnings: [] }));
+  v.errors.push(...adoption.errors);
+  v.warnings.push(...adoption.warnings, ...(await featureWarnings(draft).catch(() => [])));
   // a usage price needs a payment provider that meters (loaded late: the payments read the apis)
   const metered = normalizeDraft(draft).plans.filter((p) => p.pricing.kind === 'paid' && p.pricing.usage.enabled);
   if (metered.length && !(await import('../payments/usage.js')).meteringAvailable())

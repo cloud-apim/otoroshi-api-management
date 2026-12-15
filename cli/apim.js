@@ -88,6 +88,11 @@ ${SETUP_HELP}
   apis snapshots <ws> <api>
   apis from-openapi <ws> <api> --spec <url> | -f <file> [--domain d] [--context-path p] [--backend url] [--whole] [--add] [--dry-run]
                                                    the draft designed from an OpenAPI specification
+  apis routes <ws> <api>               the routes of the gateway the api may adopt (made usable in the workspace,
+                                       gateway-entities add <ws> proxy.otoroshi.io/routes <id>), and the ones it adopts
+  apis adopt <ws> <api> <route>… [--release] [--own-urls | --mount]
+                                       routes adopted by the draft (--release: no longer); --own-urls: they answer on their
+                                       own domains and paths, --mount: under the base url of the api (the default)
   apis export-snapshot <ws> <api> [--snapshot n]   a snapshot as a promotion document (default: the deployed one)
   promote <ws> -f <file> [--dry-run] [--deploy] [--replace-draft]
                                        take a promoted snapshot on this installation
@@ -523,6 +528,36 @@ async function main() {
           console.log(`${rep.resources} resource(s)${rep.resources_mode === 'replace' ? `, in place of ${rep.replaced}` : ' added'}`);
           if (rep.example) console.log(`${rep.example.method} ${rep.example.gateway} -> ${rep.example.backend}`);
           rep.warnings.forEach((x) => console.log(`warning: ${x.message}`));
+          return;
+        }
+        case 'routes': {
+          const r = await call('GET', `${ws(w)}/apis/${need(api, '<api>')}/adoptable-routes`);
+          if (OUTPUT !== 'table') return print(r);
+          if (r.supported === false) console.log('the gateway runs an Otoroshi older than 18.3: it does not adopt routes');
+          const { draft } = await call('GET', `${ws(w)}/apis/${api}`);
+          const adopted = draft.adoptedRoutes?.ids || [];
+          return print(r.routes, [
+            ['adopted', (x) => (adopted.includes(x.id) ? 'yes' : '')],
+            ['name', 'name'],
+            ['answers on', (x) => (x.domains || []).join(' ')],
+            ['backend', (x) => (x.targets || []).join(' ')],
+            ['state', (x) => (x.present === false ? 'not on the gateway' : x.adopted_by ? `adopted by ${x.adopted_by.name}` : x.api_only === false ? 'not for the apis only' : !x.usable ? 'not usable' : 'ok')],
+            ['id', 'id'],
+          ]);
+        }
+        case 'adopt': {
+          // the routes named after <api>, adopted by the draft or released from it
+          const routes = args.slice(4);
+          const { draft } = await call('GET', `${ws(w)}/apis/${need(api, '<api>')}`);
+          const before = draft.adoptedRoutes || { ids: [], mount: true };
+          if (!routes.length && !flags['own-urls'] && !flags.mount) throw new Error('<route>…: the ids of the routes, or --own-urls / --mount');
+          const ids = flags.release ? before.ids.filter((x) => !routes.includes(x)) : [...new Set([...before.ids, ...routes])];
+          const mount = flags['own-urls'] ? false : flags.mount ? true : before.mount !== false;
+          const r = await call('PUT', `${ws(w)}/apis/${api}/draft`, { ...draft, adoptedRoutes: { ids, mount } });
+          if (OUTPUT !== 'table') return print(r);
+          console.log(`the draft adopts ${ids.length} route(s), ${mount ? 'under the base url of the api' : 'on their own urls'}`);
+          (r.validation?.errors || []).forEach((x) => console.log(`error: ${x.message}`));
+          (r.validation?.warnings || []).forEach((x) => console.log(`warning: ${x.message}`));
           return;
         }
         case 'export-snapshot':

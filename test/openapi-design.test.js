@@ -72,6 +72,12 @@ describe('the root of the backend: the backend receives the path of its servers'
     // one resource for the whole api strips the context path
     expect(rootFor('/api/v3', '/petstore', 'whole')).toEqual({ root: '/api/v3', forwarded: false });
   });
+
+  test('the context path stripped by the gateway: the base path, whatever the context path', () => {
+    expect(rootFor('/api/v3', '/petstore', 'paths', true)).toEqual({ root: '/api/v3', forwarded: false });
+    expect(rootFor('/api/v3', '/v3', 'paths', true)).toEqual({ root: '/api/v3', forwarded: false });
+    expect(rootFor('/', '/v1', 'paths', true)).toEqual({ root: '/', forwarded: false });
+  });
 });
 
 describe('the draft designed', () => {
@@ -80,8 +86,9 @@ describe('the draft designed', () => {
 
   test('a resource per path, exact, its path left on the request; the backend of its server; the specification its documentation', () => {
     const { draft, report } = designFromOpenapi(base(), spec, { domain: 'Petstore.oto.tools', contextPath: '/v3', from: FROM, content: PETSTORE });
-    expect(draft.entrypoint).toEqual({ domain: 'petstore.oto.tools', contextPath: '/v3' });
-    expect(draft.backends.map((b) => [b.name, b.targets, b.root, b.rewrite])).toEqual([['swagger-petstore', [{ hostname: 'petstore3.swagger.io', port: 443, tls: true, weight: 1 }], '/api', false]]);
+    // the gateway strips the context path: the backend is rooted on the path of its server
+    expect(draft.entrypoint).toEqual({ domain: 'petstore.oto.tools', contextPath: '/v3', stripContextPath: true });
+    expect(draft.backends.map((b) => [b.name, b.targets, b.root, b.rewrite])).toEqual([['swagger-petstore', [{ hostname: 'petstore3.swagger.io', port: 443, tls: true, weight: 1 }], '/api/v3', false]]);
     expect(draft.resources.map((r) => [r.name, r.path, r.methods, r.exact, r.stripPath])).toEqual([
       ['Update an existing pet', '/pet', ['PUT', 'POST'], true, false],
       ['getPetById', '/pet/:petId', ['GET', 'DELETE'], true, false],
@@ -95,11 +102,32 @@ describe('the draft designed', () => {
     expect(report.example).toEqual({ method: 'PUT', gateway: 'petstore.oto.tools/v3/pet', backend: 'https://petstore3.swagger.io/api/v3/pet' });
   });
 
-  test('a context path the backend does not expect: forwarded, and said with the path it receives', () => {
+  test('a context path the backend does not expect: stripped by the gateway', () => {
     const { draft, report } = designFromOpenapi(base(), spec, { domain: 'petstore.oto.tools', contextPath: '/petstore', from: FROM, content: PETSTORE });
+    expect(draft.entrypoint.stripContextPath).toBe(true);
+    expect(draft.backends[0].root).toBe('/api/v3');
+    expect(report.warnings).toEqual([]);
+    expect(report.example).toEqual({ method: 'PUT', gateway: 'petstore.oto.tools/petstore/pet', backend: 'https://petstore3.swagger.io/api/v3/pet' });
+  });
+
+  test('a gateway that does not strip it (before Otoroshi 18.3): forwarded, and said with the path the backend receives', () => {
+    const { draft, report } = designFromOpenapi(base(), spec, { domain: 'petstore.oto.tools', contextPath: '/petstore', from: FROM, content: PETSTORE, stripContextPath: false });
+    expect(draft.entrypoint.stripContextPath).toBe(false);
     expect(draft.backends[0].root).toBe('/api/v3');
     expect(report.warnings.map((w) => w.code)).toEqual(['context_path_forwarded']);
     expect(report.example.backend).toBe('https://petstore3.swagger.io/api/v3/petstore/pet');
+    // the end of its base path: the root what is left of it
+    expect(designFromOpenapi(base(), spec, { domain: 'petstore.oto.tools', contextPath: '/v3', from: FROM, content: PETSTORE, stripContextPath: false }).draft.backends[0].root).toBe('/api');
+  });
+
+  test('added to resources whose backends receive the context path: it goes on, unless told to strip it, said', () => {
+    const forwarding = designFromOpenapi(base(), spec, { domain: 'petstore.oto.tools', contextPath: '/v3', from: FROM, only: ['/pet'], content: PETSTORE, stripContextPath: false }).draft;
+    const kept = designFromOpenapi(forwarding, spec, { domain: 'petstore.oto.tools', contextPath: '/v3', from: FROM, resources: 'add', only: ['/store/inventory'], content: PETSTORE });
+    expect(kept.draft.entrypoint.stripContextPath).toBe(false);
+    expect(kept.report.backend.root).toBe('/api');
+    const stripped = designFromOpenapi(forwarding, spec, { domain: 'petstore.oto.tools', contextPath: '/v3', from: FROM, resources: 'add', only: ['/store/inventory'], content: PETSTORE, stripContextPath: true });
+    expect(stripped.draft.entrypoint.stripContextPath).toBe(true);
+    expect(stripped.report.warnings.map((w) => w.code)).toEqual(['context_path_stripped']);
   });
 
   test('one resource for the whole api: every path, the context path stripped', () => {

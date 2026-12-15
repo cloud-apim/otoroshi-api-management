@@ -984,6 +984,16 @@ async function fetchSpecification(url) {
   return new TextDecoder().decode(buf);
 }
 
+// the routes of the gateway the api may adopt: the ones made usable in the workspace, as the gateway
+// has them now — whether written for the apis only, which api adopts them already —, and the ones its
+// draft names; whether the gateway adopts routes at all (Otoroshi 18.3)
+r.get('/workspaces/:ws/apis/:api/adoptable-routes', async ({ ctx, params }) => {
+  const c = await ws(ctx, params);
+  const api = await apiOf(c, params);
+  const { adoptableRoutes } = await import('../otoroshi/adopted-routes.js');
+  return adoptableRoutes(c.workspace.id, api.id, api.draft);
+});
+
 // the draft designed from an OpenAPI specification — given, or at an url: its exposure, its backend,
 // its resources, the specification as its documentation. A dry run says what it would be, and what the
 // backend would receive, without writing it — from the draft given (the console's, not saved yet), or
@@ -1002,9 +1012,12 @@ r.post('/workspaces/:ws/apis/:api/design/openapi', async ({ ctx, params, body, q
     throw badRequest(e.message);
   }
   const summary = summaryOf(spec, url || undefined);
+  // a gateway older than 18.3 does not strip a context path: the backend is designed to receive it
+  const { adoptionSupported } = await import('../otoroshi/adopted-routes.js');
+  const stripContextPath = typeof body.stripContextPath === 'boolean' ? body.stripContextPath : (await adoptionSupported()) === false ? false : undefined;
   let designed;
   try {
-    designed = designFromOpenapi(dryRun && body.draft ? body.draft : api.draft, spec, { ...body, from: url || undefined, content });
+    designed = designFromOpenapi(dryRun && body.draft ? body.draft : api.draft, spec, { ...body, stripContextPath, from: url || undefined, content });
   } catch (e) {
     if (e.status) throw e;
     if (dryRun) return { dry_run: true, summary, content, error: e.message };
@@ -1384,7 +1397,11 @@ r.post('/workspaces/:ws/adopt', async ({ ctx, params, body }) => {
   });
   // what it references on the gateway already runs: usable in the workspace, so that it is published again
   const madeUsable = await usable
-    .makeUsable(c.workspace.id, { plugins: normalizeDraft(created.draft).flows.flatMap((f) => f.plugins || []), plans: normalizeDraft(created.draft).plans }, { by: ctx.user?.email || 'adoption' })
+    .makeUsable(
+      c.workspace.id,
+      { plugins: normalizeDraft(created.draft).flows.flatMap((f) => f.plugins || []), plans: normalizeDraft(created.draft).plans, routes: normalizeDraft(created.draft).adoptedRoutes.ids },
+      { by: ctx.user?.email || 'adoption' }
+    )
     .catch(() => []);
   // deprecated on the gateway, deprecated in the product: its first deployment does not put it back
   if (entity.state === 'deprecated') created.lifecycle = (await db`update apis set lifecycle = 'deprecated' where id = ${created.id} returning lifecycle`)[0].lifecycle;

@@ -28,6 +28,7 @@ the console links it, *its Api in Otoroshi*.
   "name": "Books 1.0.0",
   "domain": "books.oto.tools",
   "contextPath": "/v1",
+  "strip_context_path": false,   // the context path stripped before the backends
   "state": "published",
   "metadata": {
     "created_by": "external=otoroshi-api-management",
@@ -40,6 +41,11 @@ the console links it, *its Api in Otoroshi*.
   "backends": [ … ],    // with their client settings
   "flows": [ … ],       // shared policy groups expanded in place
   "plans": [ … ],       // auth kind, rate limiting, restrictions, plan plugins
+  "external_routes": {  // the routes of the gateway it adopts
+    "ids": ["route_users_v1"],
+    "selector": { "tags": [], "metadata": {} },
+    "mount": true
+  },
   "documentation": null
 }
 ```
@@ -58,6 +64,10 @@ the console links it, *its Api in Otoroshi*.
   entities on a gateway that also serves other things — for drift detection, adopt mode and cleanup.
 - **No tenancy**. Everything lands in the default location: a workspace is never an
   Otoroshi tenant.
+- **Adopted routes**. The [routes an API adopts](../concepts/apis-and-versions.mdx#adopted-routes)
+  are named in `external_routes`, by their ids: the product never writes the routes themselves. A
+  selector an `Api` had when it was adopted from the gateway is kept as it was. `strip_context_path`
+  and `external_routes` need Otoroshi 18.3; an older gateway ignores them, and the product warns.
 
 ## Derived objects
 

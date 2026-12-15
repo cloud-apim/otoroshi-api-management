@@ -70,7 +70,8 @@ the candidates.
 **The entities a workspace may reference** are its [shared entities](./shared-resources.mdx#shared-entities),
 which it owns, and the entities of the gateway its administrators choose, kind by kind —
 **Workspace settings › Gateway entities**: the kinds the plugins of the gateway reference, the
-entities of a kind on the gateway, each made usable or not. An installation administrator makes some
+entities of a kind on the gateway, each made usable or not. The kind *Route* lists the routes their
+team wrote for the APIs only, the ones the APIs of the workspace may [adopt](./apis-and-versions.mdx#adopted-routes). An installation administrator makes some
 usable by every workspace at once, **Global settings › Gateway entities**. They stay the gateway's:
 the product reads them, never changes them, and its own — projected, derived, made by the setup — are
 not among them.

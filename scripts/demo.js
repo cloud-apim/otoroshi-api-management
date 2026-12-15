@@ -5,6 +5,7 @@
 //  - a gitops workspace with a remote catalog serving examples/catalog/apis.yaml, synchronised
 //  - the texts of the default portal, in English and French
 //  - the Otoroshi data exporter that feeds the ingester
+//  - routes another team wrote for the APIs only, adoptable in the default workspace (Otoroshi 18.3)
 //  - a (fake) Stripe account linked to the default workspace, for its paid plans
 //  - then scripts/demo-activity.js: the gateway caught up, an event-driven api, a dictionary, a shared
 //    resource, the catalogue of the portal, and activity for every dashboard
@@ -122,6 +123,41 @@ if (entities.gateway && !entities.usable.some((u) => u.id === DIRECTORY)) {
   const items = entities.usable.filter((u) => u.scope === 'workspace').map((u) => ({ type: u.type, id: u.id }));
   await call('PUT', '/workspaces/default/gateway-entities', { items: [...items, { type: 'security.otoroshi.io/auth-modules', id: DIRECTORY }] }).catch((e) => console.warn(`default   gateway entities: ${e.message}`));
   console.log('default   the auth module Corporate directory usable in its flows');
+}
+// routes another team wrote for the APIs only, on Otoroshi 18.3 or later: not served on their own, an
+// API of the default workspace may adopt them (Design › Adopted routes)
+const infos = await otoroshi('GET', '/api/infos');
+const sem = infos?.otoroshi_version_sem || {};
+if (entities.gateway && (sem.major > 18 || (sem.major === 18 && sem.minor >= 3))) {
+  const ROUTES = '/apis/proxy.otoroshi.io/v1/routes';
+  const team = [
+    { id: 'demo_team_users', name: 'Users directory', description: 'the users of the platform, written by its team for the APIs only', path: '/users' },
+    { id: 'demo_team_groups', name: 'Groups directory', description: 'the groups of the platform, written by its team for the APIs only', path: '/groups' },
+  ];
+  for (const r of team) {
+    if (await otoroshi('GET', `${ROUTES}/${r.id}`)) continue;
+    await otoroshi('POST', ROUTES, {
+      id: r.id,
+      name: r.name,
+      description: r.description,
+      tags: ['platform-team'],
+      metadata: {},
+      enabled: true,
+      api_only: true,
+      _loc: { tenant: 'default', teams: ['default'] },
+      frontend: { domains: [`directory.oto.tools${r.path}`], strip_path: false, exact: false, headers: {}, query: {}, cookies: {}, methods: [] },
+      backend: { targets: [{ id: 'echo', hostname: 'echo', port: 8080, tls: false, weight: 1 }], root: '/', rewrite: false, load_balancing: { type: 'RoundRobin' } },
+      plugins: [{ plugin: 'cp:otoroshi.next.plugins.OverrideHost', enabled: true, include: [], exclude: [], config: {} }],
+    });
+    console.log(`gateway   route ${r.name}, for the APIs only`);
+  }
+  const now = await call('GET', '/workspaces/default/gateway-entities');
+  const missing = team.filter((r) => !now.usable.some((u) => u.id === r.id));
+  if (missing.length) {
+    const items = now.usable.filter((u) => u.scope === 'workspace').map((u) => ({ type: u.type, id: u.id }));
+    await call('PUT', '/workspaces/default/gateway-entities', { items: [...items, ...missing.map((r) => ({ type: 'proxy.otoroshi.io/routes', id: r.id }))] }).catch((e) => console.warn(`default   gateway entities: ${e.message}`));
+    console.log('default   the routes of the platform team adoptable by its APIs');
+  }
 }
 // and an entity the workspace owns, without going to the gateway: a shared entity, written there when
 // published

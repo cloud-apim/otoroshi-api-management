@@ -6,6 +6,7 @@ import { Badge, Callout, DiffView, Dropdown, Field, Icon, Input, Loader, MenuIte
 import { useWs } from '../../context.jsx';
 import { PageHead } from '../../layout.jsx';
 import { OverviewTab, ResourcesTab, BackendsTab, FlowsTab, SettingsTab } from './tabs.jsx';
+import { AdoptedRoutesTab } from './AdoptedRoutes.jsx';
 import { PlansTab } from './Plans.jsx';
 import { AsyncApiTab, DocsTab, OpenApiTab } from './Docs.jsx';
 import { DeploymentTab } from './Deployment.jsx';
@@ -133,6 +134,7 @@ function ApiEditor({ api, tab, item, reload }) {
   const tabs = [
     { id: 'overview', label: tr('Overview') },
     { id: 'resources', label: tr('Resources'), count: draft.resources.length },
+    { id: 'adopted', label: tr('Adopted routes'), count: draft.adoptedRoutes?.ids?.length || 0 },
     { id: 'backends', label: tr('Backends'), count: draft.backends.length },
     { id: 'flows', label: tr('Policies & flows'), count: draft.flows.length },
     { id: 'plans', label: tr('Plans'), count: draft.plans.length },
@@ -153,7 +155,7 @@ function ApiEditor({ api, tab, item, reload }) {
   // opened again
   const groups = [
     { id: 'overview', label: tr('Overview'), tabs: ['overview'] },
-    { id: 'design', label: tr('Design'), tabs: ['resources', 'backends', 'flows', 'plans'] },
+    { id: 'design', label: tr('Design'), tabs: ['resources', 'adopted', 'backends', 'flows', 'plans'] },
     { id: 'docs', label: tr('Documentation'), tabs: ['documentation', 'openapi', 'asyncapi'] },
     { id: 'portal', label: tr('Portal'), tabs: ['catalogue', 'announcements'] },
     { id: 'subscriptions', label: tr('Subscriptions'), tabs: ['subscriptions'] },
@@ -252,6 +254,7 @@ function ApiEditor({ api, tab, item, reload }) {
       </div>
       {tab === 'overview' && <OverviewTab {...ctx} />}
       {tab === 'resources' && <ResourcesTab {...ctx} />}
+      {tab === 'adopted' && <AdoptedRoutesTab {...ctx} />}
       {tab === 'backends' && <BackendsTab {...ctx} />}
       {tab === 'flows' && <FlowsTab {...ctx} />}
       {tab === 'plans' && <PlansTab {...ctx} />}

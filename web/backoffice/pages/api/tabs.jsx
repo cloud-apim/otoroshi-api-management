@@ -239,6 +239,31 @@ function ResourceModal({ value, draft, onSave, onClose }) {
   );
 }
 
+// the backends receive the path without the context path, the public prefix they do not know about
+function StripContextPath({ draft, setDraft, readOnly }) {
+  const cp = draft.entrypoint.contextPath === '/' ? '' : draft.entrypoint.contextPath.replace(/\/$/, '');
+  const strip = !!draft.entrypoint.stripContextPath;
+  // a path of the api as an example: the first resource that is not the root, its named segments filled
+  const sample = (draft.resources.find((r) => r.path && r.path !== '/')?.path || '/items').replace(/\/(:\w+|\{\w+\})/g, '/42');
+  return (
+    <div style={{ gridColumn: '1 / -1' }}>
+      <Switch
+        checked={strip}
+        disabled={readOnly || (!cp && !strip)}
+        onChange={(v) => setDraft((d) => ({ ...d, entrypoint: { ...d.entrypoint, stripContextPath: v } }))}
+        label={tr('Strip the context path')}
+      />
+      <div className="hint">
+        {!cp
+          ? tr('no context path: the backends receive the path of the call')
+          : strip
+            ? tr('a call on {0} reaches the backends as {1}: they do not receive the context path (Otoroshi 18.3)', [`${cp}${sample}`, sample])
+            : tr('a call on {0} reaches the backends as {0}: they receive the context path', [`${cp}${sample}`])}
+      </div>
+    </div>
+  );
+}
+
 export function ResourcesTab({ api, draft, setDraft, readOnly }) {
   const { ws } = useWs();
   const toast = useToast();
@@ -267,6 +292,7 @@ export function ResourcesTab({ api, draft, setDraft, readOnly }) {
           <Field label={tr('Context path')} hint={tr('prefix of every resource')}>
             <Input value={draft.entrypoint.contextPath} disabled={readOnly} onChange={(v) => setDraft((d) => ({ ...d, entrypoint: { ...d.entrypoint, contextPath: v } }))} mono />
           </Field>
+          <StripContextPath draft={draft} setDraft={setDraft} readOnly={readOnly} />
         </div>
       </div>
       <div className="card">

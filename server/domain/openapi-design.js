@@ -104,12 +104,13 @@ export function summaryOf(spec, from) {
 const slug = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
 const sameTarget = (a, b) => a.hostname === b.hostname && Number(a.port) === Number(b.port) && !!a.tls === !!b.tls;
 
-// the root of the backend, for it to receive the path of its servers: what is left of its base path
-// once the context path, forwarded by the gateway, is taken from its end
-export function rootFor(basePath, contextPath, mode) {
+// the root of the backend, for it to receive the path of its servers: its base path when the gateway
+// strips the context path — or the resource the whole path it matched —, else what is left of it once
+// the context path, forwarded by the gateway, is taken from its end
+export function rootFor(basePath, contextPath, mode, strip = false) {
   const base = contextPathOf(basePath);
   const cp = contextPathOf(contextPath);
-  if (mode === 'whole' || cp === '/') return { root: base, forwarded: false };
+  if (mode === 'whole' || cp === '/' || strip) return { root: base, forwarded: false };
   if (base === cp) return { root: '/', forwarded: false };
   if (base.endsWith(cp)) return { root: base.slice(0, -cp.length) || '/', forwarded: false };
   return { root: base, forwarded: true };
@@ -126,7 +127,11 @@ export function designFromOpenapi(draft, spec, input) {
   const address = input.backend || serverOf(spec, input.from);
   if (!address) throw new Error('give the address of the backend: the specification has no server');
   const { target, path: basePath } = backendOf(address);
-  const { root, forwarded } = rootFor(basePath, contextPath, mode);
+  // in place of the resources, the gateway strips the context path the backends do not know about
+  // (Otoroshi 18.3, unless told otherwise); added to them, it goes on doing what it did for them
+  const strip =
+    typeof input.stripContextPath === 'boolean' ? input.stripContextPath : resourcesMode === 'replace' && mode === 'paths' ? contextPath !== '/' : before.entrypoint.stripContextPath;
+  const { root, forwarded } = rootFor(basePath, contextPath, mode, strip);
   const warnings = [];
   const summary = summaryOf(spec, input.from);
   const only = Array.isArray(input.only) ? new Set(input.only) : null;
@@ -135,8 +140,10 @@ export function designFromOpenapi(draft, spec, input) {
   if (mode === 'paths' && forwarded)
     warnings.push({
       code: 'context_path_forwarded',
-      message: `the gateway forwards the context path: the backend receives ${root === '/' ? '' : root}${contextPath}${gatewayPath(ops[0]?.path || '/')} — choose the context path ${basePath} (or one its end is), or the mode of one resource for the whole api`,
+      message: `the gateway forwards the context path: the backend receives ${root === '/' ? '' : root}${contextPath}${gatewayPath(ops[0]?.path || '/')} — strip the context path, choose the context path ${basePath} (or one its end is), or the mode of one resource for the whole api`,
     });
+  if (strip && !before.entrypoint.stripContextPath && resourcesMode === 'add' && before.resources.some((r) => !r.stripPath))
+    warnings.push({ code: 'context_path_stripped', message: 'the context path is stripped for the resources the draft has already: their backends no longer receive it' });
 
   // the backend: the one of the draft with this target and root, or a new one
   let backend = before.backends.find((b) => b.targets.length === 1 && sameTarget(b.targets[0], target) && contextPathOf(b.root) === root);
@@ -190,7 +197,7 @@ export function designFromOpenapi(draft, spec, input) {
   const text = String(input.content ?? '');
   const next = normalizeDraft({
     ...before,
-    entrypoint: { ...before.entrypoint, domain, contextPath },
+    entrypoint: { ...before.entrypoint, domain, contextPath, stripContextPath: strip },
     backends,
     resources,
     plans,
@@ -207,18 +214,18 @@ export function designFromOpenapi(draft, spec, input) {
       replaced: resourcesMode === 'replace' ? before.resources.length : 0,
       removed_backends: removedBackends,
       // what the backend receives for the first operation, called on the gateway
-      example: ops[0] ? exampleOf(ops[0], { domain, contextPath, root, target, mode }) : null,
+      example: ops[0] ? exampleOf(ops[0], { domain, contextPath, root, target, mode, strip }) : null,
       warnings,
     },
   };
 }
 
 // a call on the gateway, and the request the backend receives for it
-function exampleOf(op, { domain, contextPath, root, target, mode }) {
+function exampleOf(op, { domain, contextPath, root, target, mode, strip }) {
   const path = op.path.replace(/\{([^}/]+)\}/g, '42');
   const cp = contextPath === '/' ? '' : contextPath;
   const r = root === '/' ? '' : root;
-  const backendPath = mode === 'whole' ? `${r}${path}` : `${r}${cp}${path}`;
+  const backendPath = mode === 'whole' || strip ? `${r}${path}` : `${r}${cp}${path}`;
   const port = (target.tls && target.port === 443) || (!target.tls && target.port === 80) ? '' : `:${target.port}`;
   return { method: op.methods[0], gateway: `${domain}${cp}${path}`, backend: `${target.tls ? 'https' : 'http'}://${target.hostname}${port}${backendPath || '/'}` };
 }

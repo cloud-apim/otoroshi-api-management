@@ -14,10 +14,13 @@ description: The draft you edit, the immutable snapshots you publish, the deploy
 An API is the published, documented, subscribable unit. It carries:
 
 - an **entrypoint**: a domain and a context path (`books.oto.tools` + `/v1`) — a domain of its
-  workspace, when the workspace names them ([the domains of a workspace](./workspaces-teams-users.mdx#the-domains-of-its-apis));
+  workspace, when the workspace names them ([the domains of a workspace](./workspaces-teams-users.mdx#the-domains-of-its-apis)) —,
+  and whether the gateway [strips the context path](#the-context-path-stripped) before the backends;
 - **backends**: targets (host, port, TLS, weight), root path, load balancing, timeouts, retries;
 - **resources**: an endpoint or a group of endpoints (path, methods, exact or prefix match, strip
   path), each pointing at a backend and a policy flow — projected as the routes of the Otoroshi `Api`;
+- **[adopted routes](#adopted-routes)**: routes of the gateway another team wrote for the APIs only,
+  which the API serves with its plans;
 - **[policy flows](./policy-flows.mdx)**: named chains of Otoroshi plugins, possibly including
   [shared policy groups](./shared-policy-groups.mdx);
 - **[plans](./plans.mdx)**, where the policy lives;
@@ -48,16 +51,84 @@ An API is the published, documented, subscribable unit. It carries:
 The specification becomes the OpenAPI of the API. Nothing is written until **Apply to the draft**:
 the draft of the console changes, to review and save like any change.
 
-As with the import of Otoroshi, a resource of a path leaves its path on the request: the backend
-receives its root, the context path, then the path. The root is chosen for the backend to receive
-the path of its servers — the context path being the end of its base path (`/v3` for
-`https://petstore.example.com/api/v3`: the root `/api`), or `/`. Another context path is forwarded
-to the backend too, and said before anything is written: choose the context path its base path ends
-with, or one resource for the whole API, whose context path the gateway takes off.
+As with the import of Otoroshi, a resource of a path leaves its path on the request. In place of the
+resources of the draft, the gateway [strips the context path](#the-context-path-stripped), which the
+backend does not know about, and the root of the backend is the path of its servers: `/v1/pet/42`
+reaches `https://petstore.example.com/api/v3` as `/api/v3/pet/42`, whatever the context path. Added
+to the resources of the draft, the design keeps what the draft does with its context path — strips
+it, or forwards it to the backends.
+
+When the context path is forwarded — the resources added to a draft that forwards it, a gateway older
+than Otoroshi 18.3 —, the backend receives its root, the context path, then the path. The root is
+chosen for the backend to receive the path of its servers — the context path being the end of its
+base path (`/v3` for `https://petstore.example.com/api/v3`: the root `/api`), or `/`. Another context
+path is forwarded to the backend too, and said before anything is written.
 
 The admin API (`POST …/apis/<api>/design/openapi`, `?dry_run=true` to see without writing) and the
 CLI (`otoroshi-apim apis from-openapi`) do the same; written, it is in the audit trail
 (`api.draft.design`).
+
+## The context path, stripped
+
+The context path is the public prefix of the API. By default the gateway forwards it to the
+backends: a call on `books.oto.tools/v1/books/42` reaches a backend rooted on `/` as `/v1/books/42`.
+When the backends do not know about it — typically an API with a resource per path, matched exactly,
+under a version the backend does not have —, **API › Design › Resources › Entrypoint › Strip the
+context path**: the same call reaches them as `/books/42`, the query string kept.
+
+| Context path | Resource | Backend root | Call | Forwarded | Stripped |
+|---|---|---|---|---|---|
+| `/v1` | `/pet/:petId`, exact | `/api/v3` | `/v1/pet/42?x=1` | `/api/v3/v1/pet/42?x=1` | `/api/v3/pet/42?x=1` |
+
+A resource that strips the path it matched (*Strip path*) strips the context path with it anyway. The
+gateway strips it with Otoroshi 18.3 or later: on an older one, the draft and its deployment are
+warned (`gateway_too_old`) — the gateway would forward it.
+
+## Adopted routes
+
+Some routes of the gateway are not the product's to design: another team writes them — their
+frontend, their backend, their plugins —, a gitops source makes them (Kubernetes, Gateway API, a
+remote catalog), a studio of Otoroshi builds them. The API serves them all the same, with **its
+plans**: its consumers, its subscriptions and its quotas apply to every call, on top of the plugins of
+the route. The product owner keeps the documentation, the plans and the consumers; the team of the
+route keeps the route.
+
+A route can be adopted once:
+
+- **its team wrote it for the APIs only** (`api_only: true` on the route, in Otoroshi): that is its
+  consent. A route written for the APIs only is **never served on its own**: it is served once a
+  deployed API adopts it, and no longer once it does not;
+- **the administrators of the workspace made it usable** there — Workspace settings › Gateway
+  entities, the kind *Route* lists the routes written for the APIs only —, as for the entities of the
+  gateway the plugins reference. An API of another workspace does not take it.
+
+**API › Design › Adopted routes** lists the routes the API may adopt, as the gateway has them now:
+where they answer, their backend, their state — available, adopted, adopted by another API, not
+written for the APIs only, no longer on the gateway. Check the ones the API adopts; it serves them once
+its snapshot is deployed. The product never writes them: a new version from their team, or from their
+gitops source, is served as it comes.
+
+They answer **under the base URL of the API** by default: their paths after the domain and the
+context path of the API, their own domains left out — the product owner owns the public contract (the
+domain, the version in the context path), the team of the route its paths, its backend and its
+plugins; [stripping the context path](#the-context-path-stripped) applies to them. Unchecked, they
+answer on **their own domains and paths**, the ones their clients already call — the portal and the
+tests of the console only know the base URL of the API then, and the draft is warned so.
+
+What the validation says:
+
+- a route the workspace may not adopt, a route another API already adopts — a route is adopted by one
+  API —: refused;
+- a route the gateway no longer has, a route not written for the APIs only (served on its own,
+  without the plans of the API), two adopted routes answering on the same path under the base URL of
+  the API: warned;
+- a plan that gives access to [some resources only](./plans.mdx): its keys are refused on the adopted
+  routes, warned;
+- adopting routes needs Otoroshi 18.3 or later: on an older gateway, warned (`gateway_too_old`).
+
+An API may have no resource nor backend of its own: its adopted routes are its endpoints. The admin
+API lists what an API may adopt (`GET …/apis/<api>/adoptable-routes`); its draft names what it adopts
+(`adoptedRoutes: { ids, mount }`). The CLI: `otoroshi-apim apis routes` and `otoroshi-apim apis adopt`.
 
 ## Draft, snapshot, deployment
 

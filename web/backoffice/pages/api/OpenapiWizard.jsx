@@ -224,6 +224,9 @@ export function OpenapiWizard({ api, draft, onApply, onClose }) {
                   <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
                     <li>
                       <Tr text={'Exposed on {0}'} args={[<code key="e">{`${report.entrypoint.domain}${report.entrypoint.contextPath === '/' ? '' : report.entrypoint.contextPath}`}</code>]} />
+                      {report.entrypoint.contextPath !== '/' && report.mode === 'paths' && (
+                        <span className="muted"> — {report.entrypoint.stripContextPath ? tr('the context path stripped before the backend') : tr('the context path forwarded to the backend')}</span>
+                      )}
                     </li>
                     <li>
                       {report.backend.created ? (

@@ -279,10 +279,14 @@ export function defaultDraft({ domain, contextPath } = {}) {
   const backend = defaultBackend();
   const flow = defaultFlow();
   return {
-    entrypoint: { domain: domain || 'api.oto.tools', contextPath: contextPath ?? '/' },
+    // stripContextPath: the backends receive the path without the context path — the public prefix
+    // of the api, which they do not know about
+    entrypoint: { domain: domain || 'api.oto.tools', contextPath: contextPath ?? '/', stripContextPath: false },
     backends: [backend],
     flows: [flow],
     resources: [defaultResource(backend.id, flow.id)],
+    // the routes of the gateway the api serves without owning them (adopted-routes.js)
+    adoptedRoutes: defaultAdoptedRoutes(),
     plans: [],
     openapi: { content: '', format: 'yaml' },
     // the AsyncAPI specification of an event-driven api: its channels and messages, for the portal.
@@ -298,6 +302,20 @@ export function defaultDraft({ domain, contextPath } = {}) {
 }
 
 const asArray = (v) => (Array.isArray(v) ? v : []);
+
+// The routes of the gateway an api adopts: written by another team, a gitops source or a studio for the
+// apis only, they keep their frontend, their backend and their plugins, and the api serves them with
+// its plans. Named by their ids; mount: they answer under the base url of the api (its domain and its
+// context path), else on their own domains and paths. A selector the gateway had when the api was
+// adopted from it is kept as it was (otoroshi/kept.js), never written by the product.
+export function defaultAdoptedRoutes() {
+  return { ids: [], mount: true };
+}
+
+export function normalizeAdoptedRoutes(input) {
+  const ids = [...new Set(asArray(input?.ids).map((x) => String(x ?? '').trim()).filter(Boolean))];
+  return { ids, mount: input?.mount !== false };
+}
 
 // ---------------------------------------------------------------- the domains of a workspace
 
@@ -342,6 +360,8 @@ export function normalizeDraft(input = {}) {
   d.entrypoint = { ...base.entrypoint, ...(input.entrypoint || {}) };
   if (!d.entrypoint.contextPath) d.entrypoint.contextPath = '/';
   if (!d.entrypoint.contextPath.startsWith('/')) d.entrypoint.contextPath = '/' + d.entrypoint.contextPath;
+  d.entrypoint.stripContextPath = d.entrypoint.stripContextPath === true;
+  d.adoptedRoutes = normalizeAdoptedRoutes(input.adoptedRoutes);
   d.backends = asArray(input.backends ?? base.backends).map((b) => ({
     ...defaultBackend(),
     ...b,
@@ -418,11 +438,13 @@ export function validateDraft(draft) {
   d.plans.forEach((p, i) => {
     for (const m of fieldProblems(p.subscriptionFields, `the subscriptions of plan "${p.name}"`)) errors.push({ path: `plans[${i}].subscriptionFields`, message: m });
   });
-  if (!d.backends.length) errors.push({ path: 'backends', message: 'at least one backend is required' });
+  // an api that adopts routes of the gateway may have no resource, nor backend, of its own
+  const adopts = d.adoptedRoutes.ids.length > 0;
+  if (!d.backends.length && !(adopts && !d.resources.length)) errors.push({ path: 'backends', message: 'at least one backend is required' });
   d.backends.forEach((b, i) => {
     if (!b.targets.length) errors.push({ path: `backends[${i}].targets`, message: `backend "${b.name}" has no target` });
   });
-  if (!d.resources.length) errors.push({ path: 'resources', message: 'at least one resource is required' });
+  if (!d.resources.length && !adopts) errors.push({ path: 'resources', message: 'at least one resource is required, or an adopted route' });
   d.resources.forEach((r, i) => {
     if (!d.backends.find((b) => b.id === r.backendId))
       errors.push({ path: `resources[${i}].backendId`, message: `resource "${r.name}" points to an unknown backend` });
@@ -566,6 +588,9 @@ export function validateDraft(draft) {
         code: 'subscription_not_required',
         message: `plan "${p.name}" serves every valid token or certificate, subscribed or not: kept as it was adopted from the gateway — drop that setting (Settings › Kept from the gateway) to serve the subscribers only`,
       });
+    // a filter lists the resources of the api: the keys it restricts are refused on the adopted routes
+    if (p.resourceFilter.mode === 'only' && adopts && SERVED_STATUSES.includes(p.status) && p.auth.kind !== 'oauth2-local')
+      warnings.push({ path: `plans[${i}].resourceFilter`, code: 'adopted_routes_filtered', message: `plan "${p.name}" gives access to some resources only: its keys are refused on the adopted routes` });
     // the keys of an oauth2-local plan carry no restrictions on the gateway
     if (p.resourceFilter.mode === 'only' && p.auth.kind === 'oauth2-local')
       warnings.push({ path: `plans[${i}].resourceFilter`, code: 'filter_not_enforced', message: `plan "${p.name}" (oauth2-local): the gateway gives the keys of an oauth2-local plan no restrictions — this filter is not enforced` });

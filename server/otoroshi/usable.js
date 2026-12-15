@@ -111,8 +111,9 @@ export async function referencedTypes() {
     }
   };
   for (const p of await gatewayPlugins()) walk(p.config_schema, p);
-  // and the kinds the plans reference: their JWT verifiers, auth modules, key pairs and CAs
-  for (const [type, what] of [[JWT_VERIFIERS, 'jwt plans'], [AUTH_MODULES, 'oauth2-remote plans'], [CERTIFICATES, 'oauth2-local and mtls plans']]) {
+  // and the kinds the plans reference: their JWT verifiers, auth modules, key pairs and CAs; the
+  // routes the apis adopt
+  for (const [type, what] of [[JWT_VERIFIERS, 'jwt plans'], [AUTH_MODULES, 'oauth2-remote plans'], [CERTIFICATES, 'oauth2-local and mtls plans'], [ROUTES, 'adopted routes']]) {
     if (!known.has(type)) continue;
     const t = out.get(type) || { ...known.get(type), type, plugins: [] };
     t.plugins = [what, ...t.plugins.filter((x) => x !== what)];
@@ -136,6 +137,9 @@ const summaryOf = (e) => ({
   },
 });
 
+// the routes of the gateway: an api adopts the ones their team wrote for the apis only (api_only)
+export const ROUTES = 'proxy.otoroshi.io/routes';
+
 let lists = new Map();
 // the entities of a type on the gateway, but the product's own; null when the gateway does not answer
 export async function candidates(type, { fresh = false } = {}) {
@@ -145,7 +149,10 @@ export async function candidates(type, { fresh = false } = {}) {
   if (!fresh && cached && Date.now() - cached.at < 10000) return cached.list;
   const raw = await oto.listEntities(`/apis/${t.group}/${t.version}/${t.plural}`).catch(() => null);
   if (!Array.isArray(raw)) return null;
-  const list = raw.filter((e) => e?.metadata?.[META.createdBy] !== OWNER_MARKER).map(summaryOf).filter((e) => e.id);
+  const list = raw
+    .filter((e) => e?.metadata?.[META.createdBy] !== OWNER_MARKER && (type !== ROUTES || e.api_only === true))
+    .map(summaryOf)
+    .filter((e) => e.id);
   lists.set(type, { at: Date.now(), list });
   return list;
 }
@@ -324,9 +331,13 @@ export async function usableOf(workspaceId, type) {
 
 // ---------------------------------------------------------------- what references an entity
 
-// the references of a list of plugins and of plans, by type: [{ type, ids }]
-function referencesOfAll({ plugins = [], plans = [] }, catalog, known) {
-  return [...(known ? [...referencesOf(plugins, catalog, known)].map((r) => ({ type: r.type, ids: r.ref.ids })) : []), ...plans.flatMap(planReferences)];
+// the references of a list of plugins, of plans and of adopted routes, by type: [{ type, ids }]
+function referencesOfAll({ plugins = [], plans = [], routes = [] }, catalog, known) {
+  return [
+    ...(known ? [...referencesOf(plugins, catalog, known)].map((r) => ({ type: r.type, ids: r.ref.ids })) : []),
+    ...plans.flatMap(planReferences),
+    ...(routes.length ? [{ type: ROUTES, ids: routes }] : []),
+  ];
 }
 
 const draftPlugins = (draft) => normalizeDraft(draft).flows.flatMap((f) => f.plugins || []);
@@ -344,10 +355,11 @@ export async function referencing(workspaceId, type, id) {
     where a.workspace_id = ${workspaceId} order by a.name, a.version`;
   for (const a of apis) {
     const draft = normalizeDraft(a.draft);
-    const inDraft = hits(referencesOfAll({ plugins: draftPlugins(a.draft), plans: draft.plans }, catalog, known));
+    const inDraft = hits(referencesOfAll({ plugins: draftPlugins(a.draft), plans: draft.plans, routes: draft.adoptedRoutes.ids }, catalog, known));
     const d = a.deployed;
     const deployedPlugins = d ? [...draftPlugins(d.draft || {}), ...Object.values(d.policyGroups || {}).flatMap((g) => g.plugins || [])] : [];
-    const inDeployed = !!d && hits(referencesOfAll({ plugins: deployedPlugins, plans: normalizeDraft(d.draft || {}).plans }, catalog, known));
+    const deployedDraft = normalizeDraft(d?.draft || {});
+    const inDeployed = !!d && hits(referencesOfAll({ plugins: deployedPlugins, plans: deployedDraft.plans, routes: deployedDraft.adoptedRoutes.ids }, catalog, known));
     if (inDraft || inDeployed) out.push({ kind: 'api', id: a.id, name: a.name, version: a.version, draft: inDraft, deployed: inDeployed });
   }
   for (const g of await db`select id, name, draft from policy_groups where workspace_id = ${workspaceId} order by name`) {
@@ -428,13 +440,13 @@ export async function setExcludedKinds(ctx, workspace, types) {
 // The entities that plugins and plans reference, made usable in a workspace — those the gateway has:
 // what already runs on the gateway, an API adopted from it, the drafts of an installation that
 // upgrades. Idempotent. [{ type, id, name }] made usable now
-export async function makeUsable(workspaceId, { plugins = [], plans = [] }, { by = null } = {}) {
-  if (!plugins.some((p) => p?.plugin && p.config && typeof p.config === 'object' && Object.keys(p.config).length) && !plans.some((p) => planReferences(p).length)) return [];
+export async function makeUsable(workspaceId, { plugins = [], plans = [], routes = [] }, { by = null } = {}) {
+  if (!plugins.some((p) => p?.plugin && p.config && typeof p.config === 'object' && Object.keys(p.config).length) && !plans.some((p) => planReferences(p).length) && !routes.length) return [];
   const catalog = await gatewayPlugins();
   const known = await gatewayTypes();
   if (!catalog.length || !known?.size) throw new Error('the gateway does not answer: its plugins and its kinds are needed');
   const made = [];
-  for (const { type, ids } of referencesOfAll({ plugins, plans }, catalog, known)) {
+  for (const { type, ids } of referencesOfAll({ plugins, plans, routes }, catalog, known)) {
     if (!known.has(type)) continue;
     const live = await candidates(type);
     if (!live) throw new Error('the gateway does not answer: its entities are needed');

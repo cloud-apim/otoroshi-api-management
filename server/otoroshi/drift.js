@@ -279,7 +279,9 @@ export function draftFromOtoroshi(a, cas = {}, api = {}) {
   const flows = a.flows || [];
   const backendOf = new Map((a.backends || []).map((b) => [b.id, b]));
   const draft = normalizeDraft({
-    entrypoint: { domain: a.domain, contextPath: a.contextPath || '/' },
+    entrypoint: { domain: a.domain, contextPath: a.contextPath || '/', stripContextPath: !!a.strip_context_path },
+    // the routes it adopts by id; a selector is kept as it is, with what else the product has no field for
+    adoptedRoutes: { ids: a.external_routes?.ids || [], mount: !!a.external_routes?.mount },
     backends: (a.backends || []).map((b) => {
       const client = clients.get(b.client) || {};
       return {

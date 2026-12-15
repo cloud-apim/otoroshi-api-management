@@ -5,7 +5,7 @@
   Describe your APIs as products, publish them, let consumers subscribe — without ever opening the gateway.
 </p>
 
-> **Status: 0.5.0, a beta.** It drives [Otoroshi 18.1](https://github.com/MAIF/otoroshi/releases/tag/v18.1.0). An end-to-end test describes a reference catalogue — 6 plans, 5 auth
+> **Status: 0.5.0, a beta.** It drives [Otoroshi 18.1](https://github.com/MAIF/otoroshi/releases/tag/v18.1.0) — 18.3 to strip a context path and to adopt routes. An end-to-end test describes a reference catalogue — 6 plans, 5 auth
 > mechanisms, 4 approval modes, on one API and one set of routes — projects it, reconciles it and
 > detects its drift (`test/reference-catalogue.test.js`). What it does and does not do:
 > [`CHANGELOG.md`](./CHANGELOG.md).
@@ -21,7 +21,9 @@ consumer alone, a screen at each step.
 
 Two faces of one thing, plus the two services that carry them:
 
-- **an API management console** (`/backoffice`) — producers describe APIs, plans, documentation;
+- **an API management console** (`/backoffice`) — producers describe APIs, plans, documentation —
+  or design them from their OpenAPI specification, or adopt the routes another team, a gitops source
+  or a studio wrote for them —;
   publish immutable snapshots and deploy them; review subscriptions; announce what changes; watch
   usage, by API, plan, application or endpoint; a plan may be free or sold through Stripe, and give
   its subscriptions a term — a trial of 15 days, a year paid once, renewed from the portal;
