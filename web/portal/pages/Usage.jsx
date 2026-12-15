@@ -4,6 +4,7 @@ import { Icon, Input, Loader, Modal, Select, StatusBadge, useLoad } from '../../
 import { TimeSeries, BarList, StatTile, StackedColumns, OTHER_COLOR } from '../../shared/charts.jsx';
 import { ListToolbar, Pager, usePaging } from '../../shared/lists.jsx';
 import { fmtBytes, fmtDate, fmtNumber } from '../../shared/lib.js';
+import { TypedUsage, typedUsageTitle } from '../../shared/typed-usage.jsx';
 import { api, runtime, usePortal } from '../context.jsx';
 import { useI18n } from '../i18n.jsx';
 import { PageHeader, RequireUser } from '../common.jsx';
@@ -177,7 +178,26 @@ function Analytics({ filters }) {
         </button>
       </FilterBar>
       <Loader state={state}>{(d) => <Dashboard d={d} oneApp={!!filters.f.application} loading={state.loading} />}</Loader>
+      {filters.f.api && <Typed filters={filters} />}
     </>
+  );
+}
+
+// an api of an extension chosen: what the consumer's subscriptions did with it by its own figures — the
+// tokens and the cost of an AI api, the tool calls of an MCP server, the events of an event broker proxy
+function Typed({ filters }) {
+  const a = useLoad(() => api.get(`/apis/${filters.f.api}`).catch(() => null), [filters.f.api]);
+  const type = a.data?.type;
+  const state = useLoad(
+    () => (type && type !== 'http' ? api.get(`/analytics/typed?${filters.query({ status: null, application: null })}`) : Promise.resolve(null)),
+    [filters.key, type]
+  );
+  if (!type || type === 'http') return null;
+  return (
+    <section className="col gap-12 mt-24" aria-labelledby="typed-usage">
+      <h2 id="typed-usage">{typedUsageTitle(type)}</h2>
+      <Loader state={state}>{(d) => <TypedUsage d={d} />}</Loader>
+    </section>
   );
 }
 

@@ -147,6 +147,10 @@ ${SETUP_HELP}
                                        the calls of a period, as the usage billing counts them, with the
                                        prices of the plans; xlsx and csv written to --out (or the name
                                        the server gives) — the periods are in UTC
+  analytics typed <ws> <api> [--from date] [--to date] [--subscription id]
+                                       what an api of an extension did by its own figures: the tokens and
+                                       cost of an AI api by model, the tool calls of an MCP server by tool,
+                                       the events of an event broker proxy by channel
   audit <ws> [--limit n] [--q text]
   export <ws> [--passphrase p]         the whole workspace, re-importable — its secrets sealed with the passphrase
                                        (better: APIM_EXPORT_PASSPHRASE), or left out
@@ -359,8 +363,23 @@ async function main() {
         ...(r.previous ? [['change', (x) => (x.change === null || x.change === undefined ? '' : `${x.change >= 0 ? '+' : ''}${Math.round(x.change * 1000) / 10}%`)]] : []),
         ['errors', (x) => x.errors],
         ['billed', (x) => x.billed],
+        ...(r.ai ? [['tokens', (x) => (x.input_tokens || 0) + (x.output_tokens || 0)]] : []),
+        ...(r.mcp ? [['tool calls', (x) => x.tool_calls || 0]] : []),
+        ...(r.events ? [['published', (x) => x.events_published || 0], ['consumed', (x) => x.events_consumed || 0]] : []),
         ...r.currencies.map((c) => [c, (x) => (x.amounts?.[c] ?? 0).toFixed(2)]),
       ]);
+    }
+    case 'analytics': {
+      if (sub !== 'typed' || !a2) throw new Error('analytics typed <ws> <api> [--from date] [--to date] [--subscription id]');
+      const q = new URLSearchParams({ api: a2 });
+      for (const k of ['from', 'to', 'subscription']) if (typeof flags[k] === 'string') q.set(k, flags[k]);
+      const r = await call('GET', `${ws(a1)}/analytics/typed?${q}`);
+      if (OUTPUT !== 'table') return print(r);
+      console.log(`${r.type}, ${r.range.from.slice(0, 16)} to ${r.range.to.slice(0, 16)} (UTC): ${Object.entries(r.totals).map(([k, v]) => `${k} ${v}`).join(', ')}`);
+      if (r.type === 'ai') return print(r.byModel, [['model', 'key'], ['completions', 'calls'], ['tokens in', 'input_tokens'], ['tokens out', 'output_tokens'], ['cost (USD)', (x) => x.cost_usd.toFixed(4)]]);
+      if (r.type === 'mcp') return print(r.byTool, [['tool', 'key'], ['tool calls', 'tool_calls']]);
+      if (r.type === 'events') return print(r.byChannel, [['channel', 'key'], ['published', 'published'], ['not published', 'publish_failed'], ['consumed', 'consumed']]);
+      return;
     }
     case 'gateway': {
       if (sub !== 'setup') return print(await call('GET', '/gateway/status'));

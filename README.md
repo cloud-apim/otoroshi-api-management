@@ -159,7 +159,7 @@ One binary, started with a comma-separated list of roles (`APIM_ROLES`, by defau
 | `api` | `/api` — the admin api, bearer tokens |
 | `backoffice` | `/backoffice`, `/backoffice/api` — the console and the same admin api, with a session |
 | `portal` | `/<workspace>/` and `/<workspace>/front/api` (or `<workspace>.<domain>` in hostname mode) |
-| `ingester` | `/ingest` — GatewayEvent, CloudApimSecurityEvent, LLMUsageAudit, McpAudit |
+| `ingester` | `/ingest` — GatewayEvent, CloudApimSecurityEvent, LLMUsageAudit, McpAudit, EventBrokerTrafficReport |
 | `controller` | no route: the Kubernetes resources of the product (Api, Application, Subscription), reconciled |
 
 Two PostgreSQL databases: application data, and events + analytics.

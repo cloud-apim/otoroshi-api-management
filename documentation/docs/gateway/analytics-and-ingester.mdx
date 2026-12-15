@@ -7,8 +7,8 @@ description: The two storage paths of the ingester, attribution to the catalogue
 # Analytics and the ingester
 
 The ingester receives the events Otoroshi exports — `GatewayEvent`, the `CloudApimSecurityEvent` of
-the Threat Protection Suite, and the `LLMUsageAudit` and `McpAudit` audits of the LLM extension — and
-stores them twice, for two purposes. Install the exporter as described
+the Threat Protection Suite, the `LLMUsageAudit` and `McpAudit` audits of the LLM extension, and the
+`EventBrokerTrafficReport` of the Event Brokers extension — and stores them twice, for two purposes. Install the exporter as described
 in [Install](../install.mdx#the-data-exporter).
 
 ## `/ingest`
@@ -65,8 +65,16 @@ provider, the model, the tool an MCP call called, the tokens (prompt and generat
 extension counts it in dollars, kept in micro-dollars). Their **usage is kept, never their content**:
 neither the prompt nor the answer, neither the arguments nor the result of a tool, and the key is
 named, not copied (it would carry its secret); the address of the caller and the end user are
-pseudonymised like the calls'. Collected from day one, even though AI and MCP products are not in
-this version — a feature can come later, uncollected data is lost.
+pseudonymised like the calls'. An MCP audit names the tool of a `tools/call`; the other messages of
+the protocol — `initialize`, `tools/list` — are kept, not counted as tool calls.
+
+### Event traffic
+
+The Event Brokers extension does not report each event: every 30 seconds, it reports what moved for
+a key through a channel (`EventBrokerTrafficReport`) — the events published, those that could not be,
+the events consumed, their bytes, how they went (`http`, `ndjson`, `sse`, `websocket`…). Reports are
+aggregates already: they are added to their hour on arrival, attributed to the API of their route and
+to the subscription of their key, by channel. Nothing of the events themselves is kept.
 
 ## The raw path — optional, sampled
 
@@ -135,7 +143,8 @@ workspace, API, plan, subscription, application, method, templated path and stat
 errors, durations (their sum and a histogram), gateway overhead, bytes. They stay **hourly 90
 days**, then are **compacted by the day** — a day of UTC, one row per key, the counts summed and
 the histograms merged bucket by bucket: nothing is lost but the hour — and kept **400 days** in
-all. The AI usage is kept 90 days, its tokens rolled up and compacted the same way; the raw path
+all. The AI usage is kept 90 days, its tokens rolled up and compacted the same way; the event traffic
+is hourly on arrival, compacted by the day and kept as long as the rollups; the raw path
 **7 days**. Every duration is set in **Gateway → Ingestion › Retention**.
 
 The rollups are made by the ingester every five minutes (`APIM_INGEST_RETENTION_MS`), one ingester
@@ -213,6 +222,18 @@ made to the backend directly does not go through the gateway, and is counted now
   threat protection: the security events by category, action and plan, how many were refused or
   masked, the latest ones. Reading them is recorded in the audit trail: they carry the address of
   the caller.
-- **Portal → Usage**: the same, restricted to the consumer's own applications.
+- **The figures of an API of an extension**, under its dashboards (**Operate › Analytics** of the API),
+  over the same range:
+  - an **AI inference API**: its completions, the tokens in and out over time, their cost as the
+    providers price it; by model (its provider) and by subscription;
+  - an **MCP server**: its tool calls over time — `initialize` and `tools/list` are not —, by tool
+    and by subscription;
+  - an **event broker proxy**: the events published (and those that could not be) and consumed over
+    time, their data; by channel and by subscription.
+
+  By the hour up to three days, by the day beyond. In the admin API:
+  `GET …/workspaces/<ws>/analytics/typed?api=<api>&from=&to=&subscription=`.
+- **Portal → Usage**: the same, restricted to the consumer's own applications; an API of an extension
+  chosen, its figures for their subscriptions.
 - **Portal → My apps**: the live quotas of each key, as the gateway counts them (read-only, never on
   the request path).

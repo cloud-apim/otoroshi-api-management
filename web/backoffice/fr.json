@@ -2736,5 +2736,9 @@
   "consumed: {0}": "consommés : {0}",
   "{0} / minute": "{0} / minute",
   "{0} / day": "{0} / jour",
-  "{0} / month": "{0} / mois"
+  "{0} / month": "{0} / mois",
+  "AI tokens": "Tokens d'IA",
+  "{0} completions · {1}": "{0} complétions · {1}",
+  "of the MCP servers": "des serveurs MCP",
+  "{0} consumed": "{0} consommés"
 }

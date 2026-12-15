@@ -315,6 +315,89 @@ describe('on the portal: a reference for each type, tried with a subscription', 
     expect(heard.status).toBe(200);
     expect(heard.body.split('\n').filter(Boolean).map((l) => JSON.parse(l).data)).toEqual([{ order: 7 }]);
   });
+
+  // what the extensions report, sent to the ingester as the data exporter sends it: the completions of
+  // the AI api (LLMUsageAudit), the tool calls of the MCP server (McpAudit — a tools/list is not one),
+  // the events of the channels (EventBrokerTrafficReport, aggregated by key). Their names are this
+  // run's, the gateway reporting the calls of the tests above as well
+  test.skipIf(!served('ai') || !served('mcp') || !served('events'))('their own figures: tokens and cost, tool calls, events published and consumed — in the console, in the report, on the portal', async () => {
+    const { invalidateAttributionCache } = await import('../server/domain/ingest.js');
+    invalidateAttributionCache();
+    const clientId = async (type) => (await ok('GET', `/workspaces/${WS}/subscriptions/${subs[type]}`)).credentials[0].client_id;
+    const [ai, mcp, events] = [await clientId('ai'), await clientId('mcp'), await clientId('events')];
+    const model = `model-${RUN}`;
+    const tool = (name) => `${name}_${RUN}`;
+    const audit = (id, key, apiId, extra) => ({ '@type': 'AuditEvent', '@id': id, '@timestamp': Date.now(), apikey: { clientId: key }, route: { id: `route_${RUN}`, metadata: { 'Otoroshi-Api-Ref': apiId } }, ...extra });
+    const mcpCall = (id, method, name) => audit(id, mcp, apis.mcp.id, { audit: 'McpAudit', mcp_method: method, mcp_request_payload: { method, params: name ? { name, arguments: { secret: 'x' } } : {} } });
+    const traffic = (id, channel, counts) => ({
+      '@type': 'EventBrokerTrafficReport',
+      '@id': id,
+      '@timestamp': Date.now(),
+      window: { from: Date.now() - 30000, to: Date.now(), duration_ms: 30000 },
+      route: { id: `route_${RUN}`, name: 'events', groups: [`virtual_group_for_${apis.events.id}`] },
+      channel,
+      access: 'http',
+      apikey: { clientId: events, clientName: 'k' },
+      published: 0,
+      publish_failed: 0,
+      consumed: 0,
+      bytes_in: 0,
+      bytes_out: 0,
+      ...counts,
+    });
+    const body = [
+      audit(`llm-${RUN}`, ai, apis.ai.id, { audit: 'LLMUsageAudit', provider_kind: 'openai', model, usage: { prompt_tokens: 40, generation_tokens: 10 }, costs: { total_cost: 0.0005, currency: 'dollar' } }),
+      mcpCall(`mcp-1-${RUN}`, 'tools/call', tool('forecast')),
+      mcpCall(`mcp-2-${RUN}`, 'tools/call', tool('forecast')),
+      mcpCall(`mcp-3-${RUN}`, 'tools/call', tool('search')),
+      mcpCall(`mcp-4-${RUN}`, 'tools/list'),
+      traffic(`tr-1-${RUN}`, `orders-${RUN}`, { published: 3, consumed: 2, bytes_in: 60, bytes_out: 40 }),
+      traffic(`tr-2-${RUN}`, `orders-${RUN}`, { published: 1, publish_failed: 1, bytes_in: 20 }),
+      traffic(`tr-3-${RUN}`, `refunds-${RUN}`, { consumed: 5, bytes_out: 100 }),
+    ];
+    const res = await fetch(`${ROOT}/ingest`, { method: 'POST', headers: { authorization: `Bearer ${config.ingest.token}` }, body: body.map((e) => JSON.stringify(e)).join('\n') });
+    expect((await res.json()).traffic).toBe(3);
+
+    // in the console, of each api
+    const typed = (type) => ok('GET', `/workspaces/${WS}/analytics/typed?api=${apis[type].id}`);
+    const a = await typed('ai');
+    expect(a.type).toBe('ai');
+    expect(a.byModel.find((m) => m.key === `openai / ${model}`)).toMatchObject({ calls: 1, input_tokens: 40, output_tokens: 10, cost_usd: 0.0005 });
+    expect(a.bySubscription.find((s) => s.key === subs.ai).label).toBe(`Reader app ${RUN}`);
+    const m = await typed('mcp');
+    expect(m.byTool.filter((t) => [tool('forecast'), tool('search')].includes(t.key)).map((t) => [t.key, t.tool_calls])).toEqual([
+      [tool('forecast'), 2],
+      [tool('search'), 1],
+    ]);
+    const e = await typed('events');
+    expect(e.byChannel.filter((c) => c.key.endsWith(RUN)).map((c) => [c.key, c.published, c.publish_failed, c.consumed])).toEqual([
+      [`orders-${RUN}`, 4, 1, 2],
+      [`refunds-${RUN}`, 0, 0, 5],
+    ]);
+    expect(e.bySubscription.find((s) => s.key === subs.events)).toMatchObject({ label: `Reader app ${RUN}` });
+    expect(e.series.length).toBeGreaterThan(20);
+
+    // in the usage report, by api: the columns of the types present
+    const today = new Date().toISOString().slice(0, 10);
+    const tomorrow = new Date(Date.now() + 86400e3).toISOString().slice(0, 10);
+    const report = await ok('GET', `/workspaces/${WS}/reports/usage?from=${today}&to=${tomorrow}&by=api`);
+    expect([report.ai, report.mcp, report.events]).toEqual([true, true, true]);
+    const row = (type) => report.rows.find((r) => r.ids.api === apis[type].id);
+    expect(row('events').events_published).toBeGreaterThanOrEqual(4);
+    expect(row('mcp').tool_calls).toBeGreaterThanOrEqual(3);
+    expect(row('ai').input_tokens).toBeGreaterThanOrEqual(40);
+    const csv = await (await fetch(`${ROOT}/api/workspaces/${WS}/reports/usage?from=${today}&to=${tomorrow}&by=api&format=csv`, { headers: { authorization: 'Bearer typed-backends-token' } })).text();
+    expect(csv.split('\r\n')[0]).toContain('Tool calls,Events published,Events consumed');
+
+    // on the portal: the consumer's own subscriptions
+    const mine = (await portal('GET', `/analytics/typed?api=${apis.events.id}`)).body;
+    expect(mine.byChannel.find((c) => c.key === `refunds-${RUN}`).consumed).toBe(5);
+    expect((await portal('GET', `/analytics/typed?api=${apis.mcp.id}`)).body.totals.tool_calls).toBeGreaterThanOrEqual(3);
+    // someone else's subscription is not theirs to read
+    const listed = await ok('GET', `/workspaces/${WS}/subscriptions`);
+    const other = (Array.isArray(listed) ? listed : listed.items).find((s) => s.api_id === apis.events.id && s.id !== subs.events);
+    if (other) expect((await portal('GET', `/analytics/typed?api=${apis.events.id}&subscription=${other.id}`)).status).toBe(403);
+  });
 });
 
 describe('the chat of the portal: an MCP server tried with the LLM of the portal', () => {

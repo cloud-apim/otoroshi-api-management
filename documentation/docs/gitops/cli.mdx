@@ -45,6 +45,7 @@ The same commands, three ways:
 | `gateway status` | gateway health, projection queue, last drift run, ingestion |
 | `metrics` | the [metrics](../monitoring.mdx) of the instance that answers, as Prometheus reads them |
 | `reports usage <ws> [--period p \| --from d --to d] [--by g] [--split s] [--compare] [-o xlsx\|csv --out file]` | a [usage report](../reports.mdx): a table, json, yaml, or a spreadsheet or CSV written to a file |
+| `analytics typed <ws> <api> [--from d] [--to d] [--subscription id]` | what an API of an extension did by its own figures: the tokens and cost of an AI API by model, the tool calls of an MCP server by tool, the events of an event broker proxy by channel |
 | `gateway setup [--only key,exporter,console,portals,tls] [--dry-run] [--admin-client-id id --admin-client-secret s] [--product-url u] [--exporter-url u] [--console-host h] [--console-auth-module id] [--portal-host h] [--client-auth Want\|Need] [--rotate-key]` | the [setup of the gateway](../gateway/setup.mdx), through the admin API |
 | `workspaces list` | |
 | `gateway-entities list\|kinds (<ws> \| --installation)` | the entities of the gateway the flows of a workspace may reference — its own and every workspace's —, and the kinds the plugins reference |

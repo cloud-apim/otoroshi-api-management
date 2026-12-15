@@ -1597,6 +1597,16 @@ r.get('/workspaces/:ws/analytics', async ({ ctx, params, query }) => {
   });
 });
 
+// what an api of an extension did, by its own figures: the tokens and the cost of an AI api, the tool
+// calls of an MCP server, the events of an event broker proxy — of an api (its type), or of a type
+r.get('/workspaces/:ws/analytics/typed', async ({ ctx, params, query }) => {
+  const c = await ws(ctx, params, VIEW);
+  const apiId = query.get('api');
+  const type = apiId ? normalizeDraft((await apiOf(c, { ...params, api: apiId })).draft).type : query.get('type');
+  const { typedUsage } = await import('../domain/typed-analytics.js');
+  return typedUsage({ workspaceId: c.workspace.id, apiId, type, subscriptionIds: query.get('subscription') ? [query.get('subscription')] : null, from: query.get('from'), to: query.get('to') });
+});
+
 // the endpoints called in a range, what the dashboards are filtered on: a method and a templated path
 r.get('/workspaces/:ws/analytics/endpoints', async ({ ctx, params, query }) => {
   const c = await ws(ctx, params, VIEW);

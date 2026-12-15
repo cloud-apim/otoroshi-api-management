@@ -15,7 +15,7 @@ import { DeploymentTab } from './Deployment.jsx';
 import { CatalogueTab } from './Catalogue.jsx';
 import { AnnouncementsTab } from './Announcements.jsx';
 import { SubscriptionsTable } from '../Subscriptions.jsx';
-import { AnalyticsDashboard, SecurityEvents } from '../Observability.jsx';
+import { AnalyticsDashboard, SecurityEvents, TypedAnalytics } from '../Observability.jsx';
 import { RequestComposer } from '../../../shared/composer.jsx';
 import { CodeView } from '../../../shared/code-editor.jsx';
 import { ExportModal } from './Export.jsx';
@@ -272,6 +272,7 @@ function ApiEditor({ api, tab, item, reload }) {
       {tab === 'analytics' && (
         <div className="col gap-24">
           <AnalyticsDashboard fixed={{ api: api.id }} />
+          {draft.type && draft.type !== 'http' && <TypedAnalytics fixed={{ api: api.id }} type={draft.type} />}
           {draft.plans.some((p) => p.threatProtection?.enabled) && (
             <section className="col gap-12" aria-labelledby="api-security">
               <h2 id="api-security">{tr('Security')}</h2>

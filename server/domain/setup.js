@@ -189,7 +189,7 @@ export function exporterEntity(url) {
     enabled: true,
     id: EXPORTER_ID,
     name: 'otoroshi-api-management ingester',
-    desc: 'Exports GatewayEvent, CloudApimSecurityEvent and the LLMUsageAudit and McpAudit audits to the otoroshi-api-management ingester',
+    desc: 'Exports GatewayEvent, CloudApimSecurityEvent, EventBrokerTrafficReport and the LLMUsageAudit and McpAudit audits to the otoroshi-api-management ingester',
     metadata: marker('exporter'),
     tags: [],
     bufferSize: 5000,
@@ -200,7 +200,7 @@ export function exporterEntity(url) {
     projection: {},
     // the audits of the LLM extension are generic audit events, told apart by their `audit`
     filtering: {
-      include: [{ '@type': { $in: ['GatewayEvent', 'CloudApimSecurityEvent'] } }, { '@type': 'AuditEvent', audit: { $in: ['LLMUsageAudit', 'McpAudit'] } }],
+      include: [{ '@type': { $in: ['GatewayEvent', 'CloudApimSecurityEvent', 'EventBrokerTrafficReport'] } }, { '@type': 'AuditEvent', audit: { $in: ['LLMUsageAudit', 'McpAudit'] } }],
       exclude: [],
     },
     customFilter: null,

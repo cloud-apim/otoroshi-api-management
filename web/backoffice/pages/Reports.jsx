@@ -191,6 +191,14 @@ function Report({ r, slug }) {
           hint={r.currencies.length ? tr('at the price per call of the plans') : tr('no plan of this report has a usage price')}
         />
       </div>
+      {/* what the apis of the extensions did, by their own figures */}
+      {(r.ai || r.mcp || r.events) && (
+        <div className="grid-4">
+          {r.ai && <StatTile label={tr('AI tokens')} value={count(t.input_tokens + t.output_tokens)} hint={tr('{0} completions · {1}', [count(t.ai_events), `$${(t.cost_usd || 0).toFixed(4)}`])} />}
+          {r.mcp && <StatTile label={tr('Tool calls')} value={count(t.tool_calls)} hint={tr('of the MCP servers')} />}
+          {r.events && <StatTile label={tr('Events published')} value={count(t.events_published)} hint={tr('{0} consumed', [count(t.events_consumed)])} />}
+        </div>
+      )}
       <div className="card">
         <ListToolbar paging={page} placeholder={tr('search the rows')} />
         {page.items.length ? (
@@ -205,6 +213,9 @@ function Report({ r, slug }) {
                   {r.previous && <th className="num">{tr('Change')}</th>}
                   <th className="num">{tr('Errors')}</th>
                   <th className="num">{tr('Billed calls')}</th>
+                  {r.ai && <th className="num">{tr('AI tokens')}</th>}
+                  {r.mcp && <th className="num">{tr('Tool calls')}</th>}
+                  {r.events && <th className="num">{tr('Events')}</th>}
                   {r.currencies.map((c) => (
                     <th key={c} className="num">
                       {c}
@@ -230,6 +241,13 @@ function Report({ r, slug }) {
                       {count(x.errors)} <span className="faint tiny">{percent(x.error_rate)}</span>
                     </td>
                     <td className="num">{count(x.billed)}</td>
+                    {r.ai && <td className="num">{count(x.input_tokens + x.output_tokens)}</td>}
+                    {r.mcp && <td className="num">{count(x.tool_calls)}</td>}
+                    {r.events && (
+                      <td className="num" title={tr('{0} published · {1} consumed', [count(x.events_published), count(x.events_consumed)])}>
+                        {count(x.events_published + x.events_consumed)}
+                      </td>
+                    )}
                     {r.currencies.map((c) => (
                       <td key={c} className="num">
                         {money(x.amounts[c], c)}

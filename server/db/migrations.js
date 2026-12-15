@@ -1072,4 +1072,30 @@ create index ai_rollups_hourly on ai_rollups (hour) where date_trunc('day', hour
 alter table call_rollups add column rate_limited bigint not null default 0;
 `,
   },
+  {
+    version: '0007_event_rollups',
+    sql: `
+-- the events published and consumed through the channels of the event broker apis, as the Event Brokers
+-- extension reports them (EventBrokerTrafficReport: what moved for a key over some seconds): already
+-- aggregates, added to their hour on arrival. The dimensions are never null ('' for none)
+create table event_rollups (
+  hour timestamptz not null,
+  workspace_id text not null,
+  api_id text not null,
+  plan_id text not null,
+  subscription_id text not null,
+  application_id text not null,
+  channel text not null,
+  access text not null,
+  published bigint not null default 0,
+  publish_failed bigint not null default 0,
+  consumed bigint not null default 0,
+  bytes_in bigint not null default 0,
+  bytes_out bigint not null default 0,
+  primary key (hour, workspace_id, api_id, plan_id, subscription_id, application_id, channel, access)
+);
+create index event_rollups_ws_hour on event_rollups (workspace_id, hour);
+create index event_rollups_hourly on event_rollups (hour) where date_trunc('day', hour at time zone 'UTC') <> (hour at time zone 'UTC');
+`,
+  },
 ];

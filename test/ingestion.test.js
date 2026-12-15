@@ -200,6 +200,12 @@ describe('the retention', () => {
     await hourly(2, 3, 1, { 3: 2, 6: 1 });
     await hourly(9, 5, 0, { 3: 5 });
     await hourly(17, 2, 2, { 9: 2 });
+    // the events of a channel, by the hour as the traffic reports add them
+    const events = (h, published, consumed) =>
+      adb`insert into event_rollups (hour, workspace_id, api_id, plan_id, subscription_id, application_id, channel, access, published, consumed, bytes_in)
+        values (${new Date(day.getTime() + h * 3600e3)}, ${wsId}, ${apiId}, '', '', '', 'compact', 'http', ${published}, ${consumed}, ${published * 10})`;
+    await events(3, 4, 1);
+    await events(15, 6, 2);
     // a range that starts at noon of that day: read from its first whole day, by the day
     const filter = `/workspaces/${WS}/analytics?api=${apiId}&from=${new Date(day.getTime() + 12 * 3600e3).toISOString()}&to=${new Date(day.getTime() + 2 * DAY).toISOString()}`;
     const before = await ok('GET', filter);
@@ -216,6 +222,8 @@ describe('the retention', () => {
     const after = await ok('GET', filter);
     expect(after.totals).toMatchObject({ calls: 10, errors: 3, p95_ms: before.totals.p95_ms });
     expect(after.series.reduce((s, r) => s + r.calls, 0)).toBe(10);
+    const compacted = await adb`select hour, published, consumed, bytes_in from event_rollups where api_id = ${apiId} and channel = 'compact'`;
+    expect(compacted.map((r) => [new Date(r.hour).getTime(), Number(r.published), Number(r.consumed), Number(r.bytes_in)])).toEqual([[day.getTime(), 10, 3, 100]]);
 
     // a late hourly row in that day is compacted at the next run, added to the day
     await hourly(20, 4, 0, { 3: 4 });

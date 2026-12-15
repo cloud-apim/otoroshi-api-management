@@ -6,6 +6,7 @@ import { Badge, Callout, Empty, Icon, Input, Loader, Modal, Select, StatusBadge,
 import { CodeView } from '../../shared/code-editor.jsx';
 import { ListToolbar, Pager, ReloadButton, usePaging } from '../../shared/lists.jsx';
 import { BarList, OTHER_COLOR, StackedColumns, StatTile, TimeSeries } from '../../shared/charts.jsx';
+import { TypedUsage, typedUsageTitle } from '../../shared/typed-usage.jsx';
 import { useWs } from '../context.jsx';
 import { PageHead } from '../layout.jsx';
 import { tr, Tr } from '../../shared/i18n.jsx';
@@ -449,6 +450,19 @@ function logsPath(slug, fixed, filters, view = 'logs') {
 
 // dashboards speak the catalogue's vocabulary: apis, plans, applications — not routes.
 // Filters live in the url, so a filtered view is a bookmark; they scope everything below them.
+// what an api of an extension did by its own figures, over the range of the dashboard above it
+export function TypedAnalytics({ fixed = {}, type }) {
+  const { wapi, slug } = useWs();
+  const filters = useAnalyticsFilters(fixed);
+  const state = useLoad(() => wapi.get(`/analytics/typed?${filters.query({ endpoint: null, status: null, plan: null, application: null })}`), [slug, filters.key]);
+  return (
+    <section className="col gap-12" aria-labelledby="typed-usage">
+      <h2 id="typed-usage">{typedUsageTitle(type)}</h2>
+      <Loader state={state}>{(d) => <TypedUsage d={d} />}</Loader>
+    </section>
+  );
+}
+
 export function AnalyticsDashboard({ fixed = {} }) {
   const { wapi, slug, isViewer } = useWs();
   const embedded = Object.values(fixed).some(Boolean);

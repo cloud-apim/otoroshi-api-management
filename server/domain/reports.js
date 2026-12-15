@@ -136,15 +136,32 @@ async function aiCounts({ workspaceId, from, to, split, apiId, subscriptionId })
   const where = adb`workspace_id = ${workspaceId}
     and (${apiId || null}::text is null or api_id = ${apiId || null})
     and (${subscriptionId || null}::text is null or subscription_id = ${subscriptionId || null})`;
-  return adb`select ${bucketOf(split)} as bucket, api_id, subscription_id, sum(events)::float8 as ai_events, sum(input_tokens)::float8 as input_tokens,
-      sum(output_tokens)::float8 as output_tokens, sum(cost_micro_usd)::float8 as cost_micro_usd
+  // the completions of an AI api, the tool calls of an MCP server (an MCP audit that names a tool; the
+  // rest of its protocol is not counted)
+  return adb`select ${bucketOf(split)} as bucket, api_id, subscription_id,
+      coalesce(sum(events) filter (where type = 'LLMUsageAudit'), 0)::float8 as ai_events,
+      coalesce(sum(events) filter (where type = 'McpAudit' and tool is not null), 0)::float8 as tool_calls,
+      sum(input_tokens)::float8 as input_tokens, sum(output_tokens)::float8 as output_tokens, sum(cost_micro_usd)::float8 as cost_micro_usd
     from (
-      select hour as at, nullif(api_id, '') as api_id, nullif(subscription_id, '') as subscription_id, events, input_tokens, output_tokens, cost_micro_usd
+      select hour as at, nullif(api_id, '') as api_id, nullif(subscription_id, '') as subscription_id, type, nullif(tool, '') as tool, events, input_tokens, output_tokens, cost_micro_usd
       from ai_rollups where hour >= ${from} and hour < ${to} and ${where}
       union all
-      select at, api_id, subscription_id, 1, coalesce(input_tokens, 0), coalesce(output_tokens, 0), coalesce(cost_micro_usd, 0)
+      select at, api_id, subscription_id, type, nullif(tool, ''), 1, coalesce(input_tokens, 0), coalesce(output_tokens, 0), coalesce(cost_micro_usd, 0)
       from ai_usage where id > ${rolled} and at >= ${from} and at < ${to} and ${where}
     ) u group by 1, 2, 3`;
+}
+
+// the events of the event broker apis of a range (their traffic reports, by hour), by subscription
+async function eventCounts({ workspaceId, from, to, split, apiId, planId, applicationIds, subscriptionId }) {
+  const apps = applicationIds ? `{${applicationIds.join(',')}}` : null;
+  return adb`select ${bucketOf(split)} as bucket, nullif(api_id, '') as api_id, nullif(plan_id, '') as plan_id, nullif(subscription_id, '') as subscription_id,
+      nullif(application_id, '') as application_id, sum(published)::float8 as events_published, sum(consumed)::float8 as events_consumed
+    from (select hour as at, * from event_rollups where workspace_id = ${workspaceId} and hour >= ${from} and hour < ${to}
+      and (${apiId || null}::text is null or api_id = ${apiId || null})
+      and (${planId || null}::text is null or plan_id = ${planId || null})
+      and (${subscriptionId || null}::text is null or subscription_id = ${subscriptionId || null})
+      and (${apps}::text[] is null or application_id = any(${apps}::text[]))) u
+    group by 1, 2, 3, 4, 5`;
 }
 
 // the catalogue the rows name: the apis, the plans as they run (the deployed snapshot, else the
@@ -168,7 +185,7 @@ async function catalogue(workspaceId) {
   };
 }
 
-const NUMBERS = ['calls', 'success', 'served', 'client_errors', 'server_errors', 'bytes_in', 'bytes_out', 'duration_sum', 'billed', 'ai_events', 'input_tokens', 'output_tokens', 'cost_micro_usd'];
+const NUMBERS = ['calls', 'success', 'served', 'client_errors', 'server_errors', 'bytes_in', 'bytes_out', 'duration_sum', 'billed', 'ai_events', 'tool_calls', 'input_tokens', 'output_tokens', 'cost_micro_usd', 'events_published', 'events_consumed'];
 const zero = () => ({ ...Object.fromEntries(NUMBERS.map((k) => [k, 0])), amounts: {} });
 const add = (into, row) => {
   for (const k of NUMBERS) into[k] += Number(row[k] || 0);
@@ -233,7 +250,7 @@ const priceOf = (plan) => {
 async function grouped(input, cat, { from, to, split, by }) {
   // the AI usage names an api and a subscription only: not filtered by plan nor by application
   const noAi = input.planId || input.applicationIds;
-  const [calls, ai] = await Promise.all([counts({ ...input, from, to, split }), noAi ? [] : aiCounts({ ...input, from, to, split })]);
+  const [calls, ai, events] = await Promise.all([counts({ ...input, from, to, split }), noAi ? [] : aiCounts({ ...input, from, to, split }), eventCounts({ ...input, from, to, split })]);
   const groups = new Map();
   const groupFor = (r) => {
     const g = groupOf(by, r, cat);
@@ -252,6 +269,10 @@ async function grouped(input, cat, { from, to, split, by }) {
   for (const r of ai) {
     const sub = r.subscription_id ? cat.sub.get(r.subscription_id) : null;
     into(groupFor({ ...r, plan_id: sub?.plan_id || null, application_id: sub?.application_id || null }), r);
+  }
+  for (const r of events) {
+    const sub = r.subscription_id ? cat.sub.get(r.subscription_id) : null;
+    into(groupFor({ ...r, plan_id: r.plan_id || sub?.plan_id || null, application_id: r.application_id || sub?.application_id || null }), r);
   }
   return groups;
 }
@@ -313,6 +334,8 @@ export async function usageReport({ workspaceId, range, by = 'api', split = 'non
     buckets,
     currencies,
     ai: rows.some((r) => r.ai_events),
+    mcp: rows.some((r) => r.tool_calls),
+    events: rows.some((r) => r.events_published || r.events_consumed),
     rows,
     totals: {
       calls: totals.calls,
@@ -325,6 +348,9 @@ export async function usageReport({ workspaceId, range, by = 'api', split = 'non
       bytes_in: totals.bytes_in,
       bytes_out: totals.bytes_out,
       ai_events: totals.ai_events,
+      tool_calls: totals.tool_calls,
+      events_published: totals.events_published,
+      events_consumed: totals.events_consumed,
       input_tokens: totals.input_tokens,
       output_tokens: totals.output_tokens,
       cost_usd: round(totals.cost_micro_usd / 1e6),
@@ -372,6 +398,13 @@ export function table(report) {
           { header: 'Input tokens', format: 'int', value: (r) => r.input_tokens },
           { header: 'Output tokens', format: 'int', value: (r) => r.output_tokens },
           { header: 'AI cost (USD)', format: 'decimal', value: (r) => r.cost_usd },
+        ]
+      : []),
+    ...(report.mcp ? [{ header: 'Tool calls', format: 'int', value: (r) => r.tool_calls }] : []),
+    ...(report.events
+      ? [
+          { header: 'Events published', format: 'int', value: (r) => r.events_published },
+          { header: 'Events consumed', format: 'int', value: (r) => r.events_consumed },
         ]
       : []),
     ...(priced

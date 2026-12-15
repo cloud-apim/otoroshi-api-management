@@ -1,7 +1,7 @@
 // What the computed path keeps beyond its calls, and how long each table is kept:
 //  - the calls, and the AI usage, are rolled up by the hour, incrementally — by id, so that a late
 //    event is counted in its hour — then deleted past their retention, never before they are
-//    rolled up;
+//    rolled up; the traffic reports of the events are hourly rollups on arrival;
 //  - the rollups are hourly for `hourlyDays`, then compacted into one row per day — their counts and
 //    their histograms merged, a day of UTC —, and kept for `rollupsDays`; the raw path for `rawDays`.
 // Run by the ingester (one runner at a time: an advisory lock), and on demand.
@@ -149,7 +149,8 @@ export async function sweep(p, now = new Date()) {
     ai: await purge(() => adb`delete from ai_usage where id in (select id from ai_usage where at < ${ai} and id <= ${rolled.ai_usage || 0} limit 20000)`),
     rollups:
       (await purge(() => adb`delete from call_rollups where ctid in (select ctid from call_rollups where hour < ${rollups} limit 20000)`)) +
-      (await purge(() => adb`delete from ai_rollups where ctid in (select ctid from ai_rollups where hour < ${rollups} limit 20000)`)),
+      (await purge(() => adb`delete from ai_rollups where ctid in (select ctid from ai_rollups where hour < ${rollups} limit 20000)`)) +
+      (await purge(() => adb`delete from event_rollups where ctid in (select ctid from event_rollups where hour < ${rollups} limit 20000)`)),
     raw: await purge(() => adb`delete from raw_events where id in (select id from raw_events where at < ${raw} limit 20000)`),
     // the security events are kept as long as the calls they judged
     security: await purge(() => adb`delete from security_events where id in (select id from security_events where at < ${calls} limit 20000)`),
@@ -180,6 +181,7 @@ async function compactDay(day) {
     if (!locked) return null;
     const [{ calls }] = await tx`select count(*)::int as calls from call_rollups where hour > ${day} and hour < ${next}`;
     const [{ ai }] = await tx`select count(*)::int as ai from ai_rollups where hour > ${day} and hour < ${next}`;
+    const [{ events }] = await tx`select count(*)::int as events from event_rollups where hour > ${day} and hour < ${next}`;
     const out = { before: 0, after: 0 };
     if (calls) {
       await tx`create temp table compacted_calls on commit drop as
@@ -219,6 +221,20 @@ async function compactDay(day) {
       out.before += gone.count;
       out.after += n;
     }
+    if (events) {
+      await tx`create temp table compacted_events on commit drop as
+        select workspace_id, api_id, plan_id, subscription_id, application_id, channel, access,
+          sum(published) as published, sum(publish_failed) as publish_failed, sum(consumed) as consumed, sum(bytes_in) as bytes_in, sum(bytes_out) as bytes_out
+        from event_rollups where hour >= ${day} and hour < ${next} group by workspace_id, api_id, plan_id, subscription_id, application_id, channel, access`;
+      const gone = await tx`delete from event_rollups where hour >= ${day} and hour < ${next}`;
+      const [{ n }] = await tx`with ins as (
+          insert into event_rollups (hour, workspace_id, api_id, plan_id, subscription_id, application_id, channel, access, published, publish_failed, consumed, bytes_in, bytes_out)
+          select ${day}, workspace_id, api_id, plan_id, subscription_id, application_id, channel, access, published, publish_failed, consumed, bytes_in, bytes_out
+          from compacted_events returning 1
+        ) select count(*)::int as n from ins`;
+      out.before += gone.count;
+      out.after += n;
+    }
     return out;
   });
 }
@@ -232,7 +248,8 @@ export async function compactRollups(p, now = new Date()) {
   for (let i = 0; i < DAYS_PER_RUN; i++) {
     const [{ hour }] = await adb`select least(
         (select min(hour) from call_rollups where date_trunc('day', hour at time zone 'UTC') <> (hour at time zone 'UTC') and hour < ${horizon}),
-        (select min(hour) from ai_rollups where date_trunc('day', hour at time zone 'UTC') <> (hour at time zone 'UTC') and hour < ${horizon})) as hour`;
+        (select min(hour) from ai_rollups where date_trunc('day', hour at time zone 'UTC') <> (hour at time zone 'UTC') and hour < ${horizon}),
+        (select min(hour) from event_rollups where date_trunc('day', hour at time zone 'UTC') <> (hour at time zone 'UTC') and hour < ${horizon})) as hour`;
     if (!hour) break;
     const r = await compactDay(startOfDay(hour));
     if (r === null) break;

@@ -122,6 +122,7 @@ export async function ingest(events) {
   const calls = [];
   const ai = [];
   const security = [];
+  const traffic = [];
   const raws = [];
   for (const e of events) {
     if (!e || typeof e !== 'object') continue;
@@ -195,6 +196,30 @@ export async function ingest(events) {
         cost_micro_usd: cost === null || cost === undefined || !Number.isFinite(Number(cost)) ? null : Math.round(Number(cost) * 1e6),
         payload: lighten(p, aiPayload(e)),
       });
+    } else if (type === 'EventBrokerTrafficReport') {
+      // what moved through a channel for a key over a few seconds: the key names its subscription, the
+      // route its api (the routes of an api are in its virtual group)
+      const clientId = e.apikey?.clientId || null;
+      const group = (e.route?.groups || []).find((g) => String(g).startsWith('virtual_group_for_'));
+      const attr = attribute(clientId, group ? String(group).slice('virtual_group_for_'.length) : null);
+      const cred = clientId ? cache.byClientId.get(clientId) : null;
+      if (cred && (!attr.api_id || cred.api_id === attr.api_id)) Object.assign(attr, cred);
+      if (attr.workspace_id)
+        traffic.push({
+          hour: new Date(Math.floor(at.getTime() / 3600e3) * 3600e3),
+          workspace_id: attr.workspace_id,
+          api_id: attr.api_id || '',
+          plan_id: attr.plan_id || '',
+          subscription_id: attr.subscription_id || '',
+          application_id: attr.application_id || '',
+          channel: String(e.channel || ''),
+          access: String(e.access || ''),
+          published: Number(e.published) || 0,
+          publish_failed: Number(e.publish_failed) || 0,
+          consumed: Number(e.consumed) || 0,
+          bytes_in: Number(e.bytes_in) || 0,
+          bytes_out: Number(e.bytes_out) || 0,
+        });
     } else if (type === 'CloudApimSecurityEvent') {
       // the event names the api of the route; the plan comes from the key that called, when one did
       const clientId = e.source?.apikey || null;
@@ -230,9 +255,14 @@ export async function ingest(events) {
   if (calls.length) await adb`insert into calls ${adb(calls)}`;
   if (ai.length) await adb`insert into ai_usage ${adb(ai)}`;
   if (security.length) await adb`insert into security_events ${adb(security)}`;
+  // the traffic reports are aggregates already: added to their hour
+  for (const t of traffic)
+    await adb`insert into event_rollups ${adb(t)} on conflict (hour, workspace_id, api_id, plan_id, subscription_id, application_id, channel, access) do update set
+      published = event_rollups.published + excluded.published, publish_failed = event_rollups.publish_failed + excluded.publish_failed,
+      consumed = event_rollups.consumed + excluded.consumed, bytes_in = event_rollups.bytes_in + excluded.bytes_in, bytes_out = event_rollups.bytes_out + excluded.bytes_out`;
   if (raws.length) await adb`insert into raw_events ${adb(raws)}`;
   observeEvents({ received: events.length, calls, ai, security });
-  return { received: events.length, calls: calls.length, ai: ai.length, security: security.length, raw: raws.length };
+  return { received: events.length, calls: calls.length, ai: ai.length, security: security.length, traffic: traffic.length, raw: raws.length };
 }
 
 export function parseEvents(text) {
