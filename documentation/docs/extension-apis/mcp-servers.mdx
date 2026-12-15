@@ -1,0 +1,102 @@
+---
+sidebar_position: 3
+title: MCP servers
+description: An MCP server made of the tools of the gateway — its virtual server, its protocol, the quotas of tool calls of its plans, its portal, its figures.
+---
+
+# MCP servers
+
+An MCP server API gives agents and MCP clients — Claude, Claude Code, an IDE, an agent framework —
+**tools**, over the Streamable HTTP transport of the Model Context Protocol, with the key of a
+subscription. Everything it serves is an **MCP virtual server** of the gateway, delegated whole: its
+tools, its MCP connectors to remote servers, its resources and prompts, its scopes, whether its calls
+are audited. The LLM extension of the gateway serves it (its `McpRespEndpoint` plugin). Step by step:
+[give tools to agents with an MCP server](../tutorials/mcp-server-for-agents.mdx).
+
+## Before: the virtual server of the gateway
+
+A platform team makes, in the AI Studio or the admin API of Otoroshi:
+
+- **tool functions** — a tool and its input schema, run by the gateway (a script, an HTTP call, a
+  workflow…) — and **MCP connectors** to remote MCP servers whose tools it relays;
+- an **MCP virtual server** that gathers them, with **audit events** on (`emit_audit_events`): the
+  figures of the API are its audits.
+
+Then makes the virtual server usable by the workspace (**Workspace settings › Gateway entities**).
+
+## Creating it
+
+**APIs › New API › MCP server**, its domain and its context path. The new API has one backend and one
+resource, `/mcp`: the endpoint of its clients. Its backend is the virtual server (**Design ›
+Backends**): one field, nothing else to describe.
+
+![The backend of an MCP server: a virtual server of the gateway](/img/screens/console-mcp-backend.png)
+
+## The protocol
+
+- **Streamable HTTP**: one JSON-RPC message per HTTP call, `POST …/mcp` with
+  `Accept: application/json, text/event-stream`; the answer is JSON, or a stream of Server-Sent Events.
+- The server is stateless: an `Mcp-Session-Id` is optional.
+- The messages: `initialize`, `tools/list`, `tools/call`, `resources/list`, `prompts/list`…; a call
+  names a protocol version the server supports (`2025-11-25`, say).
+
+```sh
+curl -X POST 'https://tools.example.com/mcp' -H 'Authorization: Bearer <the key of a subscription>' \
+  -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
+  -d '{"jsonrpc": "2.0", "id": 1, "method": "tools/list"}'
+```
+
+An MCP client is given the endpoint and the key:
+
+```json
+{ "mcpServers": { "platform-tools": { "type": "http", "url": "https://tools.example.com/mcp", "headers": { "Authorization": "Bearer <key>" } } } }
+```
+
+```sh
+claude mcp add --transport http platform-tools 'https://tools.example.com/mcp' --header 'Authorization: Bearer <key>'
+```
+
+## Its plans: the tool calls
+
+A plan of an MCP server is written as any. Its rate limits and quotas of calls count **every message**
+of the protocol: `initialize` and `tools/list` as much as `tools/call`. What the plan sells is the tools
+called, so it has **quotas of tool calls** of its own (**Plan editor › Limits › Tool calls**): a
+minute, the current day and the current month in UTC, each subscription apart — empty, no limit.
+
+![The quotas of tool calls of a plan](/img/screens/console-plan-tool-calls.png)
+
+The extension counts them: the plan projects its `McpToolsQuota` plugin, partitioned by the
+subscription of the key (`${apikey.metadata.apim_subscription_id}`). A tool call over the quota answers
+a tool error — `the quota of tool calls is exceeded` — that the agent reads like any; the other messages
+go through. A gateway whose extension has no such plugin counts the calls only, and the draft is warned
+(`quota_plugin_missing`).
+
+## On the portal
+
+Its page gives the endpoint and the configuration of an MCP client — its JSON, the `claude mcp add`
+command, an `initialize` with `curl` —, filled with the visitor's credentials.
+
+![An MCP server on the portal](/img/screens/portal-mcp-api.png)
+
+Its **MCP** tab tries it with one of the visitor's subscriptions: connected, the server lists its
+tools; one is called with its arguments, as its input schema says them, and its result shown.
+
+![An MCP server tried on the portal](/img/screens/portal-mcp-tools.png)
+
+Its **Chat** lends its tools to the LLM of the portal: the visitor asks, the LLM calls the tools it
+needs, the browser runs them on the server — see [the chat of the portal](./portal-chat.mdx).
+
+![The chat of an MCP server](/img/screens/portal-mcp-chat.png)
+
+## Its figures
+
+The virtual server audits each message (`McpAudit`): its method, the tool it called, its time, whether
+it failed — an error of the protocol, or a tool that answered an error (`isError`). Their content — the
+arguments, the result — is never kept. **Operate › Analytics** shows, under the calls of the API: the
+tool calls (and how many messages in all), the failure rate, the average time of a call, the tools
+called; the tool calls and their failures over time; by tool and by subscription. The reports count the
+tool calls of each row; the consumers see theirs on the portal (**Usage**, the API chosen).
+
+![The tool calls of an MCP server](/img/screens/console-mcp-analytics.png)
+
+![The tool calls of my subscriptions, on the portal](/img/screens/portal-usage-mcp.png)

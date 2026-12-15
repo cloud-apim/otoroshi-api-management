@@ -1,0 +1,139 @@
+---
+sidebar_position: 3
+title: 'Tutorial: give tools to agents with an MCP server'
+description: A tool of the gateway served as an MCP server — exposed, its tool calls counted for each subscription, added to Claude Code, tried on the portal and in its chat, its tool calls followed.
+---
+
+import Copy from '@site/src/components/Copy';
+
+# Tutorial: give tools to agents with an MCP server
+
+The parcels team has a tool — the status of a parcel by its tracking number — that the support agents
+of other teams want to call. An [MCP server](../extension-apis/mcp-servers.mdx) gives it to any MCP
+client, with a key per consumer and a quota of tool calls:
+
+1. **the platform team** writes the tool and an MCP virtual server on the gateway;
+2. **the producer** exposes it as the *Parcel tools* API, **3 tool calls a day** for each subscription
+   — a tutorial's quota;
+3. **a consumer** adds it to Claude Code, tries it on the portal and in its chat;
+4. **the producer** follows its tool calls.
+
+**What you need.** The [development stack](../development.mdx), its gateway started with the LLM
+extension; for the quota of tool calls, a version of the extension that has the `McpToolsQuota` plugin
+— without it, the plan counts the calls only, and its draft says so.
+
+## 1. The tool and the virtual server, on the gateway
+
+A tool function of the LLM extension — here a script the gateway runs —, and an MCP virtual server
+that serves it, **its audit events on** (the figures of the API are its audits). In the AI Studio, or
+with the admin API of Otoroshi:
+
+```sh
+OTO='http://otoroshi-api.oto.tools:8080/apis/ai-gateway.extensions.cloud-apim.com/v1'
+AUTH='apim-admin-client:apim-admin-secret'
+curl -s -u $AUTH "$OTO/tool-functions/_template" \
+  | jq '.id = "tutorial_parcel_status" | .name = "parcel_status" | .description = "the status of a parcel, by its tracking number"
+        | .parameters = {"tracking": {"type": "string", "description": "the tracking number"}} | .required = ["tracking"]
+        | .backend = {"kind": "QuickJs", "options": {"jsPath": "'"'"'inline module'"'"';\nexports.tool_call = function(args) { const { tracking } = JSON.parse(args); return JSON.stringify({ tracking, status: \"out for delivery\", eta: \"today\" }); };"}}' \
+  | curl -s -u $AUTH -X POST "$OTO/tool-functions" -H 'Content-Type: application/json' -d @-
+curl -s -u $AUTH "$OTO/mcp-virtual-servers/_template" \
+  | jq '.id = "tutorial_parcels_server" | .name = "Parcels" | .config.refs = ["tutorial_parcel_status"] | .config.emit_audit_events = true' \
+  | curl -s -u $AUTH -X POST "$OTO/mcp-virtual-servers" -H 'Content-Type: application/json' -d @-
+```
+
+Then the workspace may use the server: **Workspace settings › Gateway entities**, the kind *MCP virtual
+servers*, <Copy>Parcels</Copy> checked.
+
+## 2. The API
+
+**APIs › New API**, the type **MCP server**:
+
+| Field | Value |
+|---|---|
+| Type | *MCP server* |
+| Name | <Copy>Parcel tools</Copy> |
+| Domain | <Copy>parcel-tools.oto.tools</Copy> |
+| Context path | <Copy>/</Copy> |
+
+**Create draft**: one backend, one resource on `/mcp` — the endpoint of its clients,
+`http://parcel-tools.oto.tools:8080/mcp`. **Design › Backends**, the backend: **MCP virtual server**,
+*Parcels*; **Save**. Everything else — the tools, their schemas — is the server's.
+
+![The backend of an MCP server](/img/screens/console-mcp-backend.png)
+
+## 3. The tool calls of its plan
+
+**Design › Plans**, the *Default* plan, **Edit**, **Limits**: the rate limit and the quotas of calls
+count every message of the protocol, `initialize` and `tools/list` as much as a tool call. The **Tool
+calls** count the tools called only:
+
+| Field | Value |
+|---|---|
+| Tool calls, daily | <Copy>3</Copy> |
+
+![The quotas of tool calls of a plan](/img/screens/console-plan-tool-calls.png)
+
+**Apply to the draft**, then **Publish › Publish and deploy**.
+
+## 4. A consumer adds it to their agent
+
+The portal page of *Parcel tools* gives its endpoint and the configuration of an MCP client, filled
+with the visitor's key once they subscribed (**Plans › Subscribe**):
+
+![An MCP server on the portal](/img/screens/portal-mcp-api.png)
+
+```sh
+claude mcp add --transport http parcel-tools 'http://parcel-tools.oto.tools:8080/mcp' \
+  --header 'Authorization: Bearer <the API key>'
+```
+
+Or by hand, one JSON-RPC message per call:
+
+```sh
+curl http://parcel-tools.oto.tools:8080/mcp -H 'Authorization: Bearer <the API key>' \
+  -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
+  -d '{"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "parcel_status", "arguments": {"tracking": "FR-2048"}}}'
+```
+
+The first three tool calls of the day answer the status of the parcel; the fourth answers a tool
+error the agent reads like any — `tools/list` still works:
+
+```json
+{"jsonrpc": "2.0", "id": 5, "result": {"content": [{"type": "text", "text": "the quota of tool calls is exceeded: 3 a day"}], "isError": true}}
+```
+
+On the portal, the **MCP** tab connects to the server with the subscription, lists its tools and calls
+one with its arguments:
+
+![An MCP server tried on the portal](/img/screens/portal-mcp-tools.png)
+
+The **Chat** tab lends its tools to the LLM of the portal — here the fake server of the development
+stack, set in **Developer portal › Settings › LLM of the chat**: the visitor asks, the LLM asks for
+the tool, the browser calls it on the server ([the chat of the portal](../extension-apis/portal-chat.mdx)).
+
+![The chat of an MCP server](/img/screens/portal-mcp-chat.png)
+
+## 5. Its tool calls
+
+**Operate › Analytics** of *Parcel tools*, under its calls: the tool calls and the messages, the
+failure rate — an error of the protocol or of the tool —, the average time of a call; by tool and by
+subscription. The consumer sees theirs on the portal (**Usage**, the API chosen).
+
+![The tool calls of an MCP server](/img/screens/console-mcp-analytics.png)
+
+## The same with the admin API
+
+```sh
+APIM=http://localhost:9000/api; T='Authorization: Bearer apim-admin-token'; J='Content-Type: application/json'; WS=default
+curl -s -H "$T" $APIM/workspaces/$WS/gateway-entities \
+  | jq '{items: ([.usable[] | select(.scope == "workspace") | {type, id}]
+                 + [{type: "ai-gateway.extensions.cloud-apim.com/mcp-virtual-servers", id: "tutorial_parcels_server"}] | unique)}' \
+  | curl -s -H "$T" -H "$J" -X PUT $APIM/workspaces/$WS/gateway-entities -d @-
+API=$(curl -s -H "$T" -H "$J" -X POST $APIM/workspaces/$WS/apis \
+  -d '{"name": "Parcel tools", "type": "mcp", "domain": "parcel-tools.oto.tools", "contextPath": "/"}' | jq -r .id)
+curl -s -H "$T" $APIM/workspaces/$WS/apis/$API \
+  | jq '.draft | .backends[0].mcp.server = "tutorial_parcels_server"
+        | .plans[0].toolsQuota = {"perMinute": null, "perDay": 3, "perMonth": null}' \
+  | curl -s -H "$T" -H "$J" -X PUT $APIM/workspaces/$WS/apis/$API/draft -d @-
+curl -s -H "$T" -H "$J" -X POST $APIM/workspaces/$WS/apis/$API/publish -d '{"comment": "Parcel tools", "deploy": true}'
+```

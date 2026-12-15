@@ -255,6 +255,7 @@ if (Array.isArray(announced) && !announced.length) {
 // the apis whose subscriptions call: their base url, their paths, the keys of their consumers
 const apis = await call('GET', `${W}/apis`);
 const callers = [];
+const typedCallers = [];
 for (const s of (await call('GET', `${W}/subscriptions`)).filter((x) => x.status === 'active' && x.auth_kind === 'apikey')) {
   const a = await call('GET', `${W}/apis/${s.api_id}`);
   const detail = await call('GET', `${W}/subscriptions/${s.id}`);
@@ -262,6 +263,11 @@ for (const s of (await call('GET', `${W}/subscriptions`)).filter((x) => x.status
   const key = detail.credentials?.find((c) => c.status === 'active');
   if (!key) continue;
   const base = new globalThis.URL(a.base_url);
+  // an API of an extension is called as its clients call it: below
+  if (a.draft.type && a.draft.type !== 'http') {
+    typedCallers.push({ sub: s, api: a, key, base, type: a.draft.type });
+    continue;
+  }
   const paths = a.draft.resources.filter((r) => r.enabled !== false).map((r) => r.path.replace(/\{[^}]+\}/g, '42'));
   callers.push({ sub: s, api: a, key, base, paths: paths.length ? paths : ['/'] });
 }
@@ -384,4 +390,162 @@ if (past.totals.calls < 1000 && callers.length) {
   await ingest(events);
   await ingest(security);
   console.log(`default   ${n} calls and ${security.length} security events of the last fourteen days, fed to the ingester`);
+}
+
+// ---------------------------------------------------------------- the APIs of the extensions
+// what the consumers of the AI, MCP and event broker APIs (scripts/demo-typed.js) do with them, as their
+// clients do: completions, tool calls, events published and consumed — through the gateway now, and
+// fourteen days fed once to the ingester as the data exporter would have: the calls, the audits of the
+// LLM extension (the tokens, the cost and the footprint of a completion, as it reports them for the model
+// the demo provider stands for, gpt-4o-mini) and the traffic reports of the Event Brokers extension
+const QUESTIONS = ['What can you do for my shop?', 'Summarize the orders of the week in three lines.', 'Write a friendly answer to a late delivery complaint.'];
+const channelOf = (c) => c.api.draft.backends?.[0]?.events?.channels?.[0]?.name || 'orders';
+const prefix = (c) => c.base.pathname.replace(/\/$/, '');
+let tried = 0;
+for (const c of typedCallers) {
+  const headers = { Host: c.base.hostname, 'Otoroshi-Client-Id': c.key.client_id, 'Otoroshi-Client-Secret': c.key.client_secret, 'content-type': 'application/json', 'User-Agent': 'demo-client/1.0' };
+  const post = (path, body, extra = {}) => fetch(`${GATEWAY}${prefix(c)}${path}`, { method: 'POST', headers: { ...headers, ...extra }, body: JSON.stringify(body) }).then((r) => r.text()).catch(() => null);
+  if (c.type === 'ai') for (const q of QUESTIONS) await post('/chat/completions', { messages: [{ role: 'user', content: q }] });
+  if (c.type === 'mcp') {
+    const mcp = { accept: 'application/json, text/event-stream', 'mcp-protocol-version': '2025-11-25' };
+    await post('/mcp', { jsonrpc: '2.0', id: 1, method: 'tools/list' }, mcp);
+    for (const [i, city] of ['Lyon', 'Nantes'].entries()) await post('/mcp', { jsonrpc: '2.0', id: 2 + i, method: 'tools/call', params: { name: 'forecast', arguments: { city } } }, mcp);
+  }
+  if (c.type === 'events') await post(`/channels/${channelOf(c)}/events`, [1, 2, 3].map((n) => ({ order: n, status: 'paid' })));
+  tried++;
+}
+if (typedCallers.length) console.log(`default   ${tried} consumers of the APIs of the extensions called them through the gateway`);
+
+const typedPast = async (c) => {
+  const t = await call('GET', `${W}/analytics/typed?api=${c.api.id}&from=${new Date(Date.now() - 14 * DAY).toISOString()}&to=${new Date(Date.now() - DAY).toISOString()}`).catch(() => null);
+  return t?.totals ? (t.totals.calls ?? t.totals.tool_calls ?? t.totals.published ?? 0) : 0;
+};
+const toFeed = [];
+for (const c of typedCallers) if ((await typedPast(c)) < 50) toFeed.push(c);
+if (toFeed.length) {
+  const events = [];
+  const now = Date.now();
+  const range = (avg, unit) => ({ value: { min: avg * 0.5, max: avg * 1.5, avg }, unit });
+  const gateway = (c, id, at, method, path, status, duration) => ({
+    '@type': 'GatewayEvent',
+    '@id': `demo-${id}`,
+    '@timestamp': at,
+    reqId: `demo-${id}`,
+    url: `http://${c.base.host}${prefix(c)}${path}`,
+    method,
+    from: `203.0.113.${1 + Math.floor(rnd() * 200)}`,
+    status,
+    duration: duration + 2,
+    overhead: 1 + Math.round(rnd() * 3),
+    backendDuration: duration,
+    data: { dataIn: Math.round(200 + rnd() * 2000), dataOut: Math.round(200 + rnd() * 4000) },
+    headers: [{ key: 'User-Agent', value: 'demo-client/1.0' }],
+    identity: { identityType: 'APIKEY', identity: c.key.client_id, label: c.sub.application_name, metadata: {}, apiRef: { api: c.api.id, plan: c.sub.plan_id, sub: c.sub.id } },
+    route: { id: `demo_route_${c.api.id}`, name: c.api.name, metadata: { 'Otoroshi-Api-Ref': c.api.id } },
+    err: false,
+  });
+  const audit = (c, id, at, extra) => ({
+    '@type': 'AuditEvent',
+    '@id': `demo-${id}`,
+    '@timestamp': at,
+    apikey: { clientId: c.key.client_id, clientName: c.sub.application_name },
+    route: { id: `demo_route_${c.api.id}`, name: c.api.name, metadata: { 'Otoroshi-Api-Ref': c.api.id } },
+    ...extra,
+  });
+  const hourOf = () => Math.min(23, Math.max(0, Math.round(8 + rnd() * 10 + (rnd() - 0.5) * 6)));
+  for (let d = 14; d >= 1; d--) {
+    const day = new Date(now - d * DAY);
+    const weekend = [0, 6].includes(day.getUTCDay());
+    const at = (hour) => Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate(), hour, Math.floor(rnd() * 60), Math.floor(rnd() * 60));
+    for (const c of toFeed) {
+      const tag = `${c.sub.id.slice(-8)}-${d}`;
+      if (c.type === 'ai') {
+        // a completion: a prompt of a few hundred tokens, an answer of a few hundred; priced and estimated
+        // as gpt-4o-mini — $0.15 and $0.60 a million tokens, the footprint of its answer
+        const volume = Math.round((weekend ? 8 : 34) * (0.6 + rnd()));
+        for (let i = 0; i < volume; i++) {
+          const t = at(hourOf());
+          const failed = rnd() < 0.02;
+          const input = Math.round(180 + rnd() * 900);
+          const output = Math.round(60 + rnd() * 520);
+          const duration = Math.round(350 + output * (9 + rnd() * 6));
+          const gwp = output * 6.6e-8 * (0.8 + rnd() * 0.4);
+          events.push(gateway(c, `ai-${tag}-${i}`, t, 'POST', '/chat/completions', failed ? 502 : 200, duration));
+          events.push(
+            audit(c, `llm-${tag}-${i}`, t, {
+              audit: 'LLMUsageAudit',
+              provider_kind: 'openai',
+              model: 'fake-gpt',
+              call_duration: duration,
+              ...(failed
+                ? { error: { message: 'the provider did not answer in time' } }
+                : {
+                    usage: { prompt_tokens: input, generation_tokens: output, reasoning_tokens: 0 },
+                    costs: { input_cost: input * 0.15e-6, output_cost: output * 0.6e-6, reasoning_cost: 0, total_cost: input * 0.15e-6 + output * 0.6e-6, currency: 'dollar', source: 'price-table' },
+                    impacts: { energy: range(output * 1.27e-7, 'kWh'), gwp: range(gwp, 'kgCO2eq'), wcf: range(output * 5.6e-7, 'L'), embodied: { gwp: range(gwp * 0.1, 'kgCO2eq') } },
+                  }),
+            })
+          );
+        }
+      }
+      if (c.type === 'mcp') {
+        // the tools an agent calls, a session now and then: initialize, tools/list, then its tool calls
+        const volume = Math.round((weekend ? 6 : 26) * (0.6 + rnd()));
+        for (let i = 0; i < volume; i++) {
+          const t = at(hourOf());
+          const method = i % 6 === 0 ? (i % 12 === 0 ? 'initialize' : 'tools/list') : 'tools/call';
+          const failed = method === 'tools/call' && rnd() < 0.04;
+          const duration = method === 'tools/call' ? Math.round(4 + rnd() * 60) : 2;
+          events.push(gateway(c, `mcp-${tag}-${i}`, t, 'POST', '/mcp', 200, duration));
+          events.push(
+            audit(c, `mcpa-${tag}-${i}`, t, {
+              audit: 'McpAudit',
+              mcp_method: method,
+              mcp_request_payload: { method, params: method === 'tools/call' ? { name: 'forecast', arguments: {} } : {} },
+              status: failed ? 'error' : 'success',
+              duration,
+              transport: 'http',
+              mcp_response: failed ? { isError: true } : null,
+            })
+          );
+        }
+      }
+      if (c.type === 'events') {
+        // what moved through the channel, reported every hour of a working day: published over HTTP,
+        // consumed by a stream
+        const channel = channelOf(c);
+        for (let hour = 8; hour <= 19; hour++) {
+          const published = Math.round((weekend ? 2 : 12) * rnd());
+          if (!published) continue;
+          const t = at(hour);
+          const failed = rnd() < 0.08 ? 1 : 0;
+          const consumed = Math.round(published * (0.8 + rnd() * 0.2));
+          const batches = Math.max(1, Math.ceil(published / 3));
+          const report = (id, access, counts) => ({
+            '@type': 'EventBrokerTrafficReport',
+            '@id': `demo-${id}`,
+            '@timestamp': t,
+            window: { from: t - 3600e3, to: t, duration_ms: 3600e3 },
+            route: { id: `demo_route_${c.api.id}`, name: c.api.name, groups: [`virtual_group_for_${c.api.id}`] },
+            channel,
+            access,
+            apikey: { clientId: c.key.client_id, clientName: c.sub.application_name },
+            published: 0,
+            publish_failed: 0,
+            consumed: 0,
+            acked: 0,
+            bytes_in: 0,
+            bytes_out: 0,
+            ...counts,
+          });
+          const ms = Array.from({ length: batches }, () => Math.round(2 + rnd() * 8 + (rnd() < 0.05 ? rnd() * 80 : 0)));
+          events.push(report(`evp-${tag}-${hour}`, 'http', { published, publish_failed: failed, bytes_in: published * 52, publish: { batches, ms_sum: ms.reduce((a, b) => a + b, 0), ms_max: Math.max(...ms) } }));
+          events.push(report(`evc-${tag}-${hour}`, pick(['sse', 'ndjson', 'websocket']), { consumed, acked: consumed, bytes_out: consumed * 52, subscriptions: { opened: 1, open: 1 } }));
+          for (let b = 0; b < batches; b++) events.push(gateway(c, `ev-${tag}-${hour}-${b}`, t, 'POST', `/channels/${channel}/events`, 200, ms[b] + 3));
+        }
+      }
+    }
+  }
+  await ingest(events);
+  console.log(`default   ${events.length} calls, audits and traffic reports of the APIs of the extensions, the last fourteen days, fed to the ingester`);
 }

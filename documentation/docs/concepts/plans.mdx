@@ -217,7 +217,8 @@ product neither sees nor extends it. To end the subscriptions of a plan, whateve
 
 ### AI budget
 
-A plan of an AI inference API gives each of its subscriptions a budget: **Limits › AI budget**.
+A plan of an AI inference API gives each of its subscriptions a budget: **Limits › AI budget**
+([AI inference APIs](../extension-apis/ai-inference.mdx#its-plans-the-ai-budget) tells the whole of it).
 
 - **Described here**: tokens and/or dollars over a period — an hour, a day, a week (7 days), a month
   (30 days), a year, counted from a fixed date —, the calls of a subscription that spent its budget
@@ -236,6 +237,9 @@ in the API), the portal what each one of the consumer spent (My apps › the quo
 as the gateway counts it — `GET …/subscriptions/<sub>/budget`.
 
 ### Tool calls and events
+
+(The guides of the [MCP servers](../extension-apis/mcp-servers.mdx) and of the
+[event broker APIs](../extension-apis/event-brokers.mdx) put them in context.)
 
 A call of an MCP server is one message of its protocol, a call of an event broker proxy one
 publication of a batch or one stream: the quotas of calls cannot say how many tools were called, nor

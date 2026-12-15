@@ -1,0 +1,96 @@
+---
+sidebar_position: 5
+title: 'Tutorial: what the AI cost, for the business'
+description: The spend and the environmental footprint of the AI APIs read by the business — a viewer, a report by team, a spreadsheet for the chargeback, a model priced as another, the figures of a consumer.
+---
+
+import Copy from '@site/src/components/Copy';
+
+# Tutorial: what the AI cost, for the business
+
+Every month, the finance team wants to know what the AI cost and who spent it, and the sustainability
+team what it weighed. Neither needs the console of the producers: a **viewer** reads the dashboards and
+the reports of a workspace, nothing else. This tutorial reads the figures the
+[AI APIs](../extension-apis/ai-inference.mdx) produce — see
+[spend and footprint](../extension-apis/spend-and-footprint.mdx) for where they come from.
+
+**What you need.** An installation with an AI API called for a while: the demo of the
+[development stack](../development.mdx) has one, *Assistant*, and fourteen days of its history.
+
+## 1. A viewer for the business
+
+**Workspace settings › Members**, a member with the role **viewer**: they sign in to the console and
+find the dashboards and the reports of the workspace — no API to edit, no request log, no credential.
+
+![A viewer: the dashboards and the reports, nothing else](/img/screens/console-viewer.png)
+
+## 2. The month, by team
+
+**Reports**, the last month, grouped **by team**: the calls of each team, and, the workspace having AI
+APIs, the **AI spend** of the period — its completions and tokens — and its **AI emissions** — its
+energy and its water; for each row, its AI tokens, its spend and its emissions.
+
+| Field | Value |
+|---|---|
+| Period | *Last month* |
+| Grouped by | *team* (or *application*, *API*, *plan*, *subscription*) |
+| Split | *month by month* to follow a trend |
+
+![The spend and the emissions of the AI in a report](/img/screens/console-reports-extensions.png)
+
+**Spreadsheet (.xlsx)** downloads it — the base of an internal chargeback: `AI cost (USD)`,
+`AI emissions (kgCO2eq)`, `AI energy (kWh)` and `AI water (L)` for each team, beside their calls. The
+same from the command line, for a job that runs on the first of the month:
+
+```sh
+otoroshi-apim reports usage default --period last-month --by team -o xlsx --out ai-chargeback.xlsx
+```
+
+## 3. One API, closer
+
+A row leads to its dashboards. **Operate › Analytics** of the AI API: the spend per completion and per
+thousand tokens, the spend **at this pace for a month** — what the next invoice of the provider will
+look like —, the completions of a model **without a known price** — the spend is short of them —, then
+the footprint: emissions, of which making the hardware, energy, water, emissions per thousand tokens.
+
+![The spend of an AI API](/img/screens/console-ai-analytics.png)
+
+![Its environmental footprint](/img/screens/console-ai-footprint.png)
+
+From the command line, by model:
+
+```sh
+otoroshi-apim analytics typed default assistant --from 2026-11-01 --to 2026-12-01
+```
+
+## 4. A model the extension does not price
+
+A self-hosted model, an alias — the extension knows no price of it, and its calls are counted
+*unpriced*. Its provider on the gateway names the model it is priced and estimated as, in its metadata
+(in the AI Studio, or with the admin API of Otoroshi):
+
+| Metadata of the provider | Value |
+|---|---|
+| `costs-tracking-provider` | <Copy>openai</Copy> |
+| `costs-tracking-model` | <Copy>gpt-4o-mini</Copy> |
+| `eco-impacts-provider` | <Copy>openai</Copy> |
+| `eco-impacts-model` | <Copy>gpt-4o-mini</Copy> |
+
+The next calls have a cost and a footprint; the earlier ones stay as they were counted.
+
+## 5. What a consumer sees
+
+A consumer reads the same figures for their own subscriptions, on the portal: **Usage**, the AI API
+chosen — what they spent, in the dollars their [AI budget](../extension-apis/ai-inference.mdx#its-plans-the-ai-budget)
+counts, and their footprint.
+
+![The usage of an AI API, on the portal](/img/screens/portal-usage-ai.png)
+
+## Reading them right
+
+- A **spend** is what the calls cost at the prices of the providers, not what the consumers pay: their
+  plans have a [pricing](../payments.mdx) of their own.
+- A **footprint** is an estimate, the middle of a range: an order of magnitude to compare models,
+  APIs and months — not a measure.
+- The figures are kept 90 days call by call, then rolled up as long as the rollups — 400 days by
+  default (**Gateway › Ingestion › Retention**).

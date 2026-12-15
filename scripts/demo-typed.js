@@ -121,3 +121,24 @@ if (served.ai) {
     }
   }
 }
+
+// the plans of the MCP server and of the event broker proxy count what goes through, each subscription
+// apart — when the extensions of the gateway have the plugins that count them
+const plugins = new Set(((await call('GET', '/gateway/plugins').catch(() => [])) || []).map((p) => p.id));
+for (const [type, name, plugin, quota, said] of [
+  ['mcp', 'Platform tools', 'cp:otoroshi_plugins.com.cloud.apim.otoroshi.extensions.aigateway.plugins.McpToolsQuota', { toolsQuota: { perMinute: 60, perDay: 2000, perMonth: null } }, '60 tool calls a minute, 2000 a day'],
+  ['events', 'Shop events', 'cp:otoroshi_plugins.com.cloud.apim.otoroshi.extensions.eventbrokers.plugins.EventBrokersQuota', { eventsQuota: { published: { perMinute: null, perDay: 5000, perMonth: null }, consumed: { perMinute: null, perDay: 20000, perMonth: null } } }, '5000 events published a day, 20000 consumed'],
+]) {
+  if (!served[type] || !plugins.has(plugin)) continue;
+  const a = (await call('GET', `/workspaces/${WS}/apis?type=${type}`)).find((x) => x.name === name);
+  if (!a) continue;
+  const { draft } = await call('GET', `/workspaces/${WS}/apis/${a.id}`);
+  const key = Object.keys(quota)[0];
+  // a quota is set when one of its windows says a number
+  const set = (q) => !!q && Object.values(q).some((v) => (v && typeof v === 'object' ? set(v) : Number(v) > 0));
+  if (!draft.plans[0] || set(draft.plans[0][key])) continue;
+  draft.plans[0] = { ...draft.plans[0], ...quota };
+  await call('PUT', `/workspaces/${WS}/apis/${a.id}/draft`, draft);
+  await call('POST', `/workspaces/${WS}/apis/${a.id}/publish`, { comment: 'quotas for each subscription', deploy: true });
+  console.log(`default   ${name}: ${said}, for each subscription`);
+}

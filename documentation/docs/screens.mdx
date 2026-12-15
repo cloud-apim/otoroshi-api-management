@@ -9,7 +9,8 @@ description: Every screen of the console and of the developer portal, captured f
 # Screens tour
 
 Every screen of the console and of the developer portal, captured from a running installation with
-demo data (the Books, Petstore, Weather and Geocoding apis, and the Weather Co workspace for the design
+demo data (the Books, Petstore, Weather and Geocoding apis; an AI inference API, an MCP server and an
+event broker proxy served by the extensions of the gateway; and the Weather Co workspace for the design
 of a portal). Regenerate them with
 `bun run screenshots` after a change of the interface.
 
@@ -43,9 +44,9 @@ of a portal). Regenerate them with
 
 ![APIs — lifecycle, deployment state, plans and subscriptions](/img/screens/console-apis.png)
 
-### New API — created as a draft, end to end
+### New API — its type (HTTP, AI inference, MCP server, event broker: the ones the extensions of the gateway serve), created as a draft, end to end
 
-![New API — created as a draft, end to end](/img/screens/console-new-api.png)
+![New API — its type (HTTP, AI inference, MCP server, event broker: the ones the extensions of the gateway serve), created as a draft, end to end](/img/screens/console-new-api.png)
 
 ### Adopt mode — take over an Api that already runs on the gateway
 
@@ -82,6 +83,10 @@ of a portal). Regenerate them with
 ### API — editing a backend
 
 ![API — editing a backend](/img/screens/console-api-backend-edit.png)
+
+### API — adopted routes: routes another team wrote on the gateway for the APIs only, answering under the base URL of the API
+
+![API — adopted routes: routes another team wrote on the gateway for the APIs only, answering under the base URL of the API](/img/screens/console-api-adopted-routes.png)
 
 ### API — policy flows: Otoroshi plugins in order, a shared policy group pinned to a version, a flow for one plan
 
@@ -219,6 +224,54 @@ of a portal). Regenerate them with
 
 ![API — settings, versions, technical details (the escape hatch), danger zone](/img/screens/console-api-settings.png)
 
+### An AI inference API — its OpenAI-compatible endpoints under its base URL, its plans
+
+![An AI inference API — its OpenAI-compatible endpoints under its base URL, its plans](/img/screens/console-ai-api.png)
+
+### AI inference API — its backend: the providers and the models of the gateway it serves, its presets, the MCP server of its tools
+
+![AI inference API — its backend: the providers and the models of the gateway it serves, its presets, the MCP server of its tools](/img/screens/console-ai-backend.png)
+
+### Plan editor — the AI budget of each subscription: tokens and dollars over a period, blocking or alerting — described, or a budget of the gateway
+
+![Plan editor — the AI budget of each subscription: tokens and dollars over a period, blocking or alerting — described, or a budget of the gateway](/img/screens/console-plan-ai-budget.png)
+
+### A subscription of an AI inference API — what it spent of its budget, read from the gateway
+
+![A subscription of an AI inference API — what it spent of its budget, read from the gateway](/img/screens/console-subscription-budget.png)
+
+### AI inference API — what it cost: its spend per completion, per thousand tokens and at this pace for a month, by model and by subscription, beside its calls
+
+![AI inference API — what it cost: its spend per completion, per thousand tokens and at this pace for a month, by model and by subscription, beside its calls](/img/screens/console-ai-analytics.png)
+
+### AI inference API — its environmental footprint, as the LLM extension estimates it: emissions (and making the hardware), energy, water
+
+![AI inference API — its environmental footprint, as the LLM extension estimates it: emissions (and making the hardware), energy, water](/img/screens/console-ai-footprint.png)
+
+### MCP server — its backend: an MCP virtual server of the gateway, its tools and connectors its own
+
+![MCP server — its backend: an MCP virtual server of the gateway, its tools and connectors its own](/img/screens/console-mcp-backend.png)
+
+### Plan editor — the quotas of tool calls of each subscription: a minute, a day, a month
+
+![Plan editor — the quotas of tool calls of each subscription: a minute, a day, a month](/img/screens/console-plan-tool-calls.png)
+
+### MCP server — its tool calls, their failures and their time, by tool and by subscription, beside its calls
+
+![MCP server — its tool calls, their failures and their time, by tool and by subscription, beside its calls](/img/screens/console-mcp-analytics.png)
+
+### Event broker proxy — its backend: its channels, their operations, their broker connection and their options
+
+![Event broker proxy — its backend: its channels, their operations, their broker connection and their options](/img/screens/console-events-backend.png)
+
+### Plan editor — the quotas of the events each subscription publishes and consumes: a minute, a day, a month
+
+![Plan editor — the quotas of the events each subscription publishes and consumes: a minute, a day, a month](/img/screens/console-plan-events-quotas.png)
+
+### Event broker proxy — its events published, refused and consumed, the time the broker takes to publish, by channel, access mode and subscription
+
+![Event broker proxy — its events published, refused and consumed, the time the broker takes to publish, by channel, access mode and subscription](/img/screens/console-events-analytics.png)
+
 ### Shared policy groups
 
 ![Shared policy groups](/img/screens/console-policy-groups.png)
@@ -303,6 +356,10 @@ of a portal). Regenerate them with
 
 ![Reports — week by week; a row leads to its dashboards over the period](/img/screens/console-reports-split.png)
 
+### Reports — the spend and the emissions of the AI APIs, the tool calls and the events, by application, beside the calls
+
+![Reports — the spend and the emissions of the AI APIs, the tool calls and the events, by application, beside the calls](/img/screens/console-reports-extensions.png)
+
 ### Audit — writes, and reads of credentials and request logs
 
 ![Audit — writes, and reads of credentials and request logs](/img/screens/console-audit.png)
@@ -330,6 +387,10 @@ of a portal). Regenerate them with
 ### Workspace settings — the entities of the gateway its flows and plans may reference: the auth modules of the gateway, one made usable; the kinds of shared entities it may create
 
 ![Workspace settings — the entities of the gateway its flows and plans may reference: the auth modules of the gateway, one made usable; the kinds of shared entities it may create](/img/screens/console-ws-entities.png)
+
+### Workspace settings — the AI providers of the gateway, made usable by the AI inference APIs of the workspace
+
+![Workspace settings — the AI providers of the gateway, made usable by the AI inference APIs of the workspace](/img/screens/console-ws-entities-ai.png)
 
 ### Workspace settings — payments: the Stripe account the paid plans are sold with, and what Stripe said
 
@@ -402,6 +463,10 @@ of a portal). Regenerate them with
 ### Developer portal — a folder synchronised with the cli, or a remote catalog
 
 ![Developer portal — a folder synchronised with the cli, or a remote catalog](/img/screens/console-portal-sync.png)
+
+### Developer portal — the LLM of its chat: an OpenAI-compatible endpoint, its model, its key sealed and never given to the portal
+
+![Developer portal — the LLM of its chat: an OpenAI-compatible endpoint, its model, its key sealed and never given to the portal](/img/screens/console-portal-chat-llm.png)
 
 ### Developer portal — a version of its design on its page, restored into the draft from there
 
@@ -605,9 +670,57 @@ of a portal). Regenerate them with
 
 ![Portal — asking to move to an equivalent plan](/img/screens/portal-change-plan.png)
 
+### an AI inference API: its base URL and the OpenAI SDKs, filled with a subscription of the visitor
+
+![Portal — an AI inference API: its base URL and the OpenAI SDKs, filled with a subscription of the visitor](/img/screens/portal-ai-api.png)
+
+### the whole OpenAI-compatible API of an AI inference API, grouped as the AI Studio groups it, tried in Scalar
+
+![Portal — the whole OpenAI-compatible API of an AI inference API, grouped as the AI Studio groups it, tried in Scalar](/img/screens/portal-ai-reference.png)
+
+### the chat of an AI inference API: its models, a system prompt, the conversation kept in the browser only
+
+![Portal — the chat of an AI inference API: its models, a system prompt, the conversation kept in the browser only](/img/screens/portal-ai-chat.png)
+
+### the plans of an AI inference API: the budget of each subscription, in tokens and in dollars
+
+![Portal — the plans of an AI inference API: the budget of each subscription, in tokens and in dollars](/img/screens/portal-plans-ai.png)
+
+### an MCP server: its endpoint, and the configuration of an MCP client — its JSON, claude mcp add, an initialize with curl
+
+![Portal — an MCP server: its endpoint, and the configuration of an MCP client — its JSON, claude mcp add, an initialize with curl](/img/screens/portal-mcp-api.png)
+
+### an MCP server tried: connected with a subscription, its tools listed, one called with its arguments
+
+![Portal — an MCP server tried: connected with a subscription, its tools listed, one called with its arguments](/img/screens/portal-mcp-tools.png)
+
+### the chat of an MCP server: the LLM of the portal asks for a tool, the browser calls it on the server with the subscription, the LLM answers
+
+![Portal — the chat of an MCP server: the LLM of the portal asks for a tool, the browser calls it on the server with the subscription, the LLM answers](/img/screens/portal-mcp-chat.png)
+
+### an event broker proxy: its channels, published and consumed over HTTP, ndjson, Server-Sent Events and websockets
+
+![Portal — an event broker proxy: its channels, published and consumed over HTTP, ndjson, Server-Sent Events and websockets](/img/screens/portal-events-api.png)
+
+### the channels of an event broker proxy, from its AsyncAPI, tried: the channel listened to, an event published meanwhile
+
+![Portal — the channels of an event broker proxy, from its AsyncAPI, tried: the channel listened to, an event published meanwhile](/img/screens/portal-events-try.png)
+
+### an application: what each subscription of an AI inference API spent of its budget, beside its quotas
+
+![Portal — an application: what each subscription of an AI inference API spent of its budget, beside its quotas](/img/screens/portal-app-budget.png)
+
 ### the analytics of my applications
 
 ![Portal — the analytics of my applications](/img/screens/portal-usage.png)
+
+### the usage of an AI inference API by my subscriptions: its spend, its completions and tokens, its environmental footprint
+
+![Portal — the usage of an AI inference API by my subscriptions: its spend, its completions and tokens, its environmental footprint](/img/screens/portal-usage-ai.png)
+
+### the usage of an MCP server by my subscriptions: its tool calls, their failures and their time, by tool
+
+![Portal — the usage of an MCP server by my subscriptions: its tool calls, their failures and their time, by tool](/img/screens/portal-usage-mcp.png)
 
 ### the request log of my applications, exported as CSV
 

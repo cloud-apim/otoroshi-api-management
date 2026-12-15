@@ -426,7 +426,7 @@ function AiBudgetSetting({ value, budgets, onChange }) {
               <NumberInput value={b.usd} onChange={(v) => set({ usd: v })} placeholder={tr('unlimited')} step="0.01" />
             </Field>
             <Field label={tr('Per')}>
-              <Select value={b.period} onChange={(v) => set({ period: v })} options={BUDGET_PERIODS.map((x) => ({ value: x, label: tr(x) }))} />
+              <Select value={b.period} onChange={(v) => set({ period: v })} options={BUDGET_PERIODS.map((x) => ({ value: x, label: tr(x) }))} style={{ minWidth: 120 }} />
             </Field>
           </div>
           <Switch checked={b.action === 'block'} onChange={(v) => set({ action: v ? 'block' : 'soft' })} label={tr('Refuse the calls of a subscription that spent its budget (else they go on, and an alert is raised)')} />

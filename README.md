@@ -15,7 +15,9 @@
 attaches them as a static site (a zip), and the `documentation` workflow publishes them to
 <https://cloud-apim.github.io/otoroshi-api-management/> once GitHub Pages is enabled on the repository.
 Start with the **tutorial**: an API exposed from the console, then subscribed to and called by a
-consumer alone, a screen at each step.
+consumer alone, a screen at each step. The other tutorials sell an AI API with a budget, give tools to
+agents with an MCP server, open event channels over HTTP, and read the spend of the AI for the
+business.
 
 ## What it is
 
@@ -23,14 +25,16 @@ Two faces of one thing, plus the two services that carry them:
 
 - **an API management console** (`/backoffice`) — producers describe APIs, plans, documentation —
   or design them from their OpenAPI specification, or adopt the routes another team, a gitops source
-  or a studio wrote for them —;
+  or a studio wrote for them; HTTP APIs, and the APIs the extensions of the gateway serve: AI
+  inference APIs, MCP servers, event broker APIs —;
   publish immutable snapshots and deploy them; review subscriptions; announce what changes; watch
   usage, by API, plan, application or endpoint; a plan may be free or sold through Stripe, and give
   its subscriptions a term — a trial of 15 days, a year paid once, renewed from the portal;
 - **a developer portal** per workspace (`/<workspace>/`) — consumers browse the catalogue, read the
   documentation and the announcements, try the API (Scalar), subscribe from their applications, get
-  their credentials — a key per subscription, or one for every API of an application —, follow
-  their consumption, key by key, and write to the workspace, the team of the API answering; the
+  their credentials — a key per subscription, or one for every API of an application —, chat with an
+  AI API or an MCP server from their browser, follow their consumption, key by key, and write to the
+  workspace, the team of the API answering; the
   people who join it answer its questions and, when the workspace wants it, wait for an
   administrator's approval;
 - **an admin API** (`/api`) — the only way to do anything; the console uses the very same router;
@@ -127,6 +131,17 @@ spreadsheet (`.xlsx`) or CSV, from the admin API and `otoroshi-apim reports usag
 workspace's **viewers** — the business — read the dashboards and the reports, nothing else. The page
 of an API, a plan, an application and a subscription lead to their dashboards and their report.
 
+## AI, MCP and event APIs
+
+Beside the HTTP APIs, the product manages the APIs the extensions of Otoroshi serve themselves: an
+**AI inference API** — an OpenAI-compatible API in front of the providers and models of the gateway —,
+an **MCP server** — the tools of an MCP virtual server, for agents —, an **event broker API** —
+channels of Kafka, RabbitMQ, Pulsar, Redis, MQTT or Artemis, published and consumed over HTTP. Their
+plans count what they sell — an AI budget in tokens and dollars, tool calls, events published and
+consumed — each subscription apart; their portal pages give the SDKs of their kind, their whole
+reference, a try and a chat; their dashboards and the reports say what they did, and for an AI API
+what it **cost** and its **environmental footprint**.
+
 ## Operating it
 
 `GET /api/metrics` gives the state of the product to Prometheus or to an OpenTelemetry collector: what
@@ -185,13 +200,9 @@ Two PostgreSQL databases: application data, and events + analytics.
 
 ## Roadmap
 
-The beta manages REST APIs on one Otoroshi cluster. Next:
+The beta manages HTTP APIs, AI inference APIs, MCP servers and event broker APIs on one Otoroshi
+cluster. Next:
 
-- **LLM APIs** — an API in front of one or several AI providers, with budgets and plans counted in
-  tokens (the LLM extension of Otoroshi).
-- **MCP APIs** — MCP servers exposed, subscribed to and observed like any API (the LLM extension).
-- **Event-driven APIs** — brokers behind the gateway, documented with AsyncAPI, their messages
-  counted (the event brokers extension).
 - **A European payment provider**, beside Stripe Connect, for the paid plans.
 - **Several gateways for one installation** — one portal, one catalogue, APIs deployed on more than
   one Otoroshi cluster (today an installation drives exactly one).

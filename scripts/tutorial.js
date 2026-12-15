@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-// Plays the tutorial of the documentation (documentation/docs/tutorial.mdx) in a browser, from a
+// Plays the tutorial of the documentation (documentation/docs/tutorials/expose-and-consume.mdx) in a browser, from a
 // clean workspace, and captures each of its steps: a producer exposes an api from the console, a
 // consumer finds it on the portal, signs up, subscribes and calls it — self-service, end to end.
 // Re-run it whenever the interface changes:
@@ -20,7 +20,7 @@ import { join } from 'node:path';
 const BASE = process.env.APIM_URL || 'http://localhost:9000';
 const TOKEN = process.env.APIM_TOKEN || 'apim-admin-token';
 const OUT = process.env.OUT || join(import.meta.dir, '..', 'documentation', 'static', 'img', 'tutorial');
-const TUTORIAL = join(import.meta.dir, '..', 'documentation', 'docs', 'tutorial.mdx');
+const TUTORIAL = join(import.meta.dir, '..', 'documentation', 'docs', 'tutorials', 'expose-and-consume.mdx');
 const ADMIN = { email: process.env.APIM_ADMIN_EMAIL || 'admin@otoroshi.io', password: process.env.APIM_ADMIN_PASSWORD || 'password' };
 const CONSUMER = { name: 'Dana', email: 'dana@example.com', password: 'dana-tutorial-password' };
 const WS = 'acme';

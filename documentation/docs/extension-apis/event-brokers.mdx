@@ -1,0 +1,117 @@
+---
+sidebar_position: 4
+title: Event broker APIs
+description: Channels of event brokers published and consumed over HTTP — their backend, what they serve, the quotas of events of their plans, their AsyncAPI on the portal, their figures.
+---
+
+# Event broker APIs
+
+An event broker API opens **channels** of event brokers — Kafka, RabbitMQ, Pulsar, Redis, MQTT,
+Artemis — to consumers who only speak HTTP: they publish events with a `POST`, consume them as they
+come over ndjson, Server-Sent Events or a websocket, or ask and wait for a reply, with the key of their
+subscription. The events are CloudEvents. The Event Brokers extension of the gateway serves it (its
+`EventsGateway` plugin). Step by step: [open event channels over HTTP](../tutorials/event-channels-over-http.mdx).
+
+## Before: the connections of the gateway
+
+The Event Brokers extension is enabled in the configuration of the gateway
+(`otoroshi.admin-extensions.configurations.cloud-apim_extensions_eventbrokers.enabled=true`). A
+platform team makes its **broker connections** — a broker, its address, its credentials, its mode — in
+the Event Studio or the admin API of Otoroshi, and makes them usable by the workspace (**Workspace
+settings › Gateway entities**).
+
+## Creating it
+
+**APIs › New API › Event broker**, its domain and its context path — `/v1`, say. The new API has one
+backend and one resource on `/` under its context path: the plugin serves the paths of the channels
+under it.
+
+## Its backend: the channels
+
+**Design › Backends** lists its channels:
+
+| Field | What it is |
+|---|---|
+| Name | the name of the channel in its paths: letters, digits, `.`, `_`, `~`, `-` |
+| Operations | what its consumers may do: **publish**, **subscribe**, **request** (publish and wait for a reply) |
+| Broker connection | the connection of the gateway it goes through |
+| Options | one per line, `key=value`: where on the broker — the topic, the queue or the stream, the group of the consumers… —; an expression of the gateway reads the call, `${apikey.clientId}` say |
+| Topics a caller may name | glob patterns of the topics a caller may name itself; none: the options only |
+
+![The channels of an event broker API](/img/screens/console-events-backend.png)
+
+## What it serves
+
+Under its base URL, for each channel:
+
+| | |
+|---|---|
+| `POST …/channels/<name>/events` | publishes one event — a CloudEvent, or its data alone (an `application/json` body is the data of one event) —, or a batch of CloudEvents (`application/cloudevents-batch+json`). The answer says, a line per event, whether it was published |
+| `GET …/channels/<name>/events` | consumes, as the events come: ndjson, or Server-Sent Events with `Accept: text/event-stream` |
+| `…/channels/<name>/ws` | a websocket: what the client sends is published, what the channel delivers comes in |
+| `POST …/channels/<name>/request` | publishes an event and answers with its reply |
+| `GET …/channels` | the channels |
+
+```sh
+# publish
+curl -X POST 'https://events.example.com/v1/channels/orders/events' -H 'Authorization: Bearer <key>' \
+  -H 'Content-Type: application/json' -d '{"order": 42, "status": "paid"}'
+
+# consume, as they come
+curl -N 'https://events.example.com/v1/channels/orders/events' -H 'Authorization: Bearer <key>' \
+  -H 'Accept: text/event-stream'
+```
+
+## Its plans: the events
+
+A plan of an event broker API is written as any. Its rate limits and quotas of calls count a
+publication of a batch as one call, and a stream as one however long it lasts. What the plan sells is
+the events, so it has **quotas of events published** and **of events consumed**, apart (**Plan editor ›
+Limits**): a minute, the current day and the current month in UTC, each subscription apart — empty, no
+limit.
+
+![The quotas of events of a plan](/img/screens/console-plan-events-quotas.png)
+
+The extension counts them: the plan projects its `EventBrokersQuota` plugin, partitioned by the
+subscription of the key (`${apikey.metadata.apim_subscription_id}`).
+
+- An event published over the quota is **not published**: its line says so —
+  `{"published": false, "error": "invalid_event", "error_description": "the quota of the events published is exceeded: 5 a day"}` —,
+  the others of its batch are.
+- A stream of events consumed — ndjson, Server-Sent Events, websocket — **ends** when its quota is
+  reached.
+- A request over the quota answers `429` (`quota_exceeded`); a websocket frame over it is answered
+  `quota_exceeded`.
+
+A gateway whose extension has no such plugin counts the calls only, and the draft is warned
+(`quota_plugin_missing`).
+
+## On the portal
+
+Its page gives the base URL of its channels, and how to publish to one and consume it — `curl`,
+JavaScript, Python —, filled with the visitor's credentials.
+
+![An event broker API on the portal](/img/screens/portal-events-api.png)
+
+Its **Events** tab is the **AsyncAPI** of its channels when its producer wrote none — each channel, what
+a consumer publishes, what it receives, as CloudEvents —, and tries a channel with one of the visitor's
+subscriptions: the channel listened to for a few seconds, an event published meanwhile — from there or
+from elsewhere — comes in.
+
+![A channel tried on the portal](/img/screens/portal-events-try.png)
+
+## Its figures
+
+The extension reports every 30 seconds what moved through a channel for a key
+(`EventBrokerTrafficReport`): the events published, those that could not be, the events consumed and
+acknowledged to the broker, their bytes, the batches published and the time the broker took for them,
+how they went — `http`, `ndjson`, `sse`, `websocket`… The product adds them to their hour, attributed to
+the API of their route and to the subscription of their key; nothing of the events themselves is kept.
+
+**Operate › Analytics** shows, under the calls of the API: the events published, refused and consumed
+over time, the failure rate of the publications, the events acknowledged, the time it takes the broker
+to publish a batch (on average, the slowest), the data; by channel, by access mode and by subscription.
+The reports count the events of each row; the consumers see theirs on the portal (**Usage**, the API
+chosen).
+
+![The events of an event broker API](/img/screens/console-events-analytics.png)

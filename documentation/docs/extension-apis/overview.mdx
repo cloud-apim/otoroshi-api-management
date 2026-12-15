@@ -1,0 +1,117 @@
+---
+sidebar_position: 1
+title: The APIs of the extensions
+description: AI inference APIs, MCP servers and event broker proxies — APIs the extensions of the gateway serve themselves, managed, sold and measured like the others.
+---
+
+# The APIs of the extensions
+
+An HTTP API has a backend of yours behind it: a service the gateway proxies. Three other kinds of API
+are served by the **extensions of Otoroshi** themselves, and the product manages them the same way —
+a draft, snapshots and deployments; plans, subscriptions and keys; a page on the portal; dashboards
+and reports:
+
+| Type | What its consumers call | Served by |
+|---|---|---|
+| [**AI inference**](./ai-inference.mdx) | an OpenAI-compatible API in front of the AI providers and models of the gateway: chat completions, responses, the messages of Anthropic, embeddings, images, audio, moderation, OCR, decisions | the LLM extension |
+| [**MCP server**](./mcp-servers.mdx) | an MCP server over Streamable HTTP: the tools, resources and prompts of an MCP virtual server of the gateway | the LLM extension |
+| [**Event broker**](./event-brokers.mdx) | channels of brokers — Kafka, RabbitMQ, Pulsar, Redis, MQTT, Artemis — published and consumed over HTTP: ndjson, Server-Sent Events, websockets, request-reply | the Event Brokers extension |
+
+What changes is what is behind them, what their consumers try on the portal, and what is counted:
+tokens and dollars, tool calls, events.
+
+## What the gateway needs
+
+- **Otoroshi 18.1** or later, as for any API.
+- **The LLM extension**, 0.0.92 or later, for the AI inference APIs and the MCP servers.
+- **The Event Brokers extension**, 1.2.0 or later, for the event broker APIs. It is enabled in the
+  configuration of the gateway
+  (`otoroshi.admin-extensions.configurations.cloud-apim_extensions_eventbrokers.enabled=true`), and
+  reaches the brokers its connections name.
+- For the [quotas of tool calls](./mcp-servers.mdx#its-plans-the-tool-calls) and the
+  [quotas of events](./event-brokers.mdx#its-plans-the-events), the versions of the extensions that
+  have the plugins counting them — `McpToolsQuota` in the LLM extension, `EventBrokersQuota` in the
+  Event Brokers extension. Without them, a plan counts the calls only, and its draft and its
+  deployment are warned (`quota_plugin_missing`).
+
+The product reads the plugins of the gateway to know the types it serves. **APIs › New API** offers
+them, and says which extension a type it cannot serve needs; a draft or a deployment of a type the
+gateway no longer serves is warned (`extension_missing`). In the admin API:
+`GET /api/gateway/api-types`.
+
+![New API — its type](/img/screens/console-new-api.png)
+
+## What a platform team prepares
+
+The backend of such an API is made of entities of the gateway: AI providers and models, MCP virtual
+servers and their tools, broker connections. A platform team makes them where the extensions are
+administered — the AI Studio, the Event Studio, the admin API of Otoroshi — and **makes them usable**
+by a workspace (**Workspace settings › Gateway entities**); or the workspace creates them itself, as
+[shared entities](../concepts/shared-resources.mdx), written to the gateway when published. A backend
+picks among these only: the validation refuses any other.
+
+![The AI providers of the gateway, made usable by a workspace](/img/screens/console-ws-entities-ai.png)
+
+## From creation to the portal
+
+1. **Create** the API with its type (**APIs › New API**, or `POST /api/workspaces/<ws>/apis` with a
+   `type`: `ai`, `mcp` or `events`). It starts with one backend of its type and one resource that
+   calls it: `/` under its context path for an AI or event broker API (`/v1`, say), `/mcp` for an MCP
+   server. The type does not change: another type is another API.
+2. **Describe its backend** (**Design › Backends**): its providers and models, its MCP virtual server,
+   its channels — each type has its own form.
+3. **Write its plans** as for any API — how its consumers authenticate, rate limits and quotas of
+   calls, visibility, approval, terms, pricing — and what its type counts: an
+   [AI budget](./ai-inference.mdx#its-plans-the-ai-budget), quotas of
+   [tool calls](./mcp-servers.mdx#its-plans-the-tool-calls), quotas of
+   [events published and consumed](./event-brokers.mdx#its-plans-the-events).
+4. **Publish and deploy** it: the snapshot is projected on the gateway like any other.
+5. Its consumers find it **on the portal**: an overview filled with their credentials and the SDKs of
+   its kind, its reference, a try with one of their subscriptions, and for the AI and MCP APIs a
+   [chat](./portal-chat.mdx).
+6. **Its usage** has figures of its own beside its calls: what an AI API
+   [cost and weighed](./spend-and-footprint.mdx), the tool calls of an MCP server, the events of a
+   broker — on its dashboards, in the [reports](../reports.mdx), and for its consumers on the portal.
+
+## What each type counts
+
+| | A call is | Its own figures | Its own limits |
+|---|---|---|---|
+| AI inference | an HTTP call: a completion, an embedding… | completions, tokens in and out, spend, environmental footprint, by model | an AI budget: tokens and dollars over a period |
+| MCP server | a message of the protocol: `initialize`, `tools/list`, `tools/call`… | tool calls, their failures and their time, by tool | tool calls a minute, a day, a month |
+| Event broker | a publication of a batch, or a stream however long it lasts | events published, refused, consumed and acknowledged, publish latency, by channel and access mode | events published and consumed a minute, a day, a month |
+
+Each subscription counts apart: the key that calls names its subscription
+(`apim_subscription_id` in its metadata), and the counters of the gateway are partitioned by it.
+
+## On the gateway
+
+The [projection](../gateway/projection.mdx) writes the backend of such an API as the plugin of its
+extension — `OpenAiCompatApi`, `McpRespEndpoint`, `EventsGateway` — at the end of the flow of the
+routes that call it, the policies of the flow running before it; and an HTTP backend the gateway
+requires on a route and never calls, with timeouts long enough for a completion streamed or events
+consumed over Server-Sent Events. What a plan counts are plugins of the plan, and an AI budget a plan
+describes is an entity of the gateway the product derives from it (`AiBudget`,
+`apim_budget_<api>_<plan>`), reconciled with the plan and compared by the drift detection.
+
+The [inventory](../gateway/inventory.mdx) of the Otoroshi entities says what the product writes and
+references of the extensions.
+
+## Step by step
+
+- [Tutorial: sell an AI API with a budget](../tutorials/ai-api-with-a-budget.mdx)
+- [Tutorial: give tools to agents with an MCP server](../tutorials/mcp-server-for-agents.mdx)
+- [Tutorial: open event channels over HTTP](../tutorials/event-channels-over-http.mdx)
+- [Tutorial: what the AI cost, for the business](../tutorials/ai-spend-for-the-business.mdx)
+
+## In the admin API and the command line
+
+| | |
+|---|---|
+| `GET /api/gateway/api-types` | the types the gateway serves, and the extension a missing one needs |
+| `POST /api/workspaces/<ws>/apis` | an API, `{"name": "Assistant", "type": "ai", "domain": "assistant.example.com", "contextPath": "/v1"}` |
+| `GET /api/workspaces/<ws>/backend-references/<kind>` | what a backend of a kind may reference, usable in the workspace |
+| `GET /api/workspaces/<ws>/subscriptions/<sub>/budget` | what a subscription of an AI API spent of its budget |
+| `GET /api/workspaces/<ws>/analytics/typed?api=<api>` | the figures of an API of an extension |
+| `otoroshi-apim apis list <ws> --type ai` | the APIs of a type |
+| `otoroshi-apim analytics typed <ws> <api>` | the figures of an API of an extension, by model, tool or channel |

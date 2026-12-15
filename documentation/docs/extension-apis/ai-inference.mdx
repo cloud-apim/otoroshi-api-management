@@ -1,0 +1,149 @@
+---
+sidebar_position: 2
+title: AI inference APIs
+description: An OpenAI-compatible API in front of the AI providers and models of the gateway — its backend, what it serves, the AI budget of its plans, its portal, its spend.
+---
+
+# AI inference APIs
+
+An AI inference API is an **OpenAI-compatible API** in front of the AI providers and models of the
+gateway. Its consumers call it as they call OpenAI — with the OpenAI SDKs, the Anthropic SDKs, Claude
+Code, any framework or agent that speaks these formats — with the key of their subscription; the
+gateway picks the provider, applies the policies of the plan, counts the tokens and the dollars, and
+estimates the footprint of each call. The LLM extension of the gateway serves it (its `OpenAiCompatApi`
+plugin). Step by step: [sell an AI API with a budget](../tutorials/ai-api-with-a-budget.mdx).
+
+![An AI inference API](/img/screens/console-ai-api.png)
+
+## Before: the providers of the gateway
+
+The models an AI API serves are entities of the LLM extension, made by a platform team in the AI Studio
+(or the admin API of Otoroshi), then made usable by the workspace (**Workspace settings › Gateway
+entities**):
+
+- **providers** — a connection to an AI provider (OpenAI, Anthropic, Mistral, Azure OpenAI, Ollama, an
+  OpenAI-compatible endpoint…) and its model by default: what answers the text formats;
+- the models of the other kinds: **embedding**, **image**, **audio**, **moderation**, **OCR** and
+  **decision** models;
+- **presets** (prompt contexts): messages a request applies by naming them;
+- an **MCP virtual server**, for the tools the API serves to MCP clients on `…/mcp`.
+
+A provider of the gateway carries what the extension knows of it: the guardrails, the caches, the
+fallbacks, the budgets of the platform. The product does not repeat them; it decides who calls, under
+which plan.
+
+## Creating it
+
+**APIs › New API › AI inference**, its domain and its context path — `/v1` makes the base URL of an
+OpenAI client `https://assistant.example.com/v1`. Or with the admin API:
+
+```sh
+curl -X POST -H 'Authorization: Bearer <token>' -H 'Content-Type: application/json' \
+  https://apim.example.com/api/workspaces/default/apis \
+  -d '{"name": "Assistant", "type": "ai", "domain": "assistant.example.com", "contextPath": "/v1"}'
+```
+
+The new API has one backend, and one resource on `/` under its context path that calls it: the plugin
+serves every path under it, every method.
+
+## Its backend
+
+**Design › Backends** describes what the API serves:
+
+| Field | What it is |
+|---|---|
+| Providers | the providers of the text formats; a call picks one with the model `<provider>/<model>`, the first one otherwise |
+| Embedding, image, audio, moderation, OCR, decision models | the models of the other endpoints; an endpoint without models answers `404` |
+| Presets | the prompt contexts a request applies with its `context` field |
+| MCP virtual server | the tools served to MCP clients on `…/mcp`, with the same keys |
+| Response headers | the model, the provider, the tokens and the cost of each call, in headers of its response |
+
+![The backend of an AI inference API](/img/screens/console-ai-backend.png)
+
+## What it serves
+
+Under its base URL, every endpoint of the LLM extension — grouped as the AI Studio groups them:
+
+| Group | Endpoints |
+|---|---|
+| Text | `POST /chat/completions` (the OpenAI chat format, streamed or not, tools, structured outputs) · `POST /responses` · `POST /open-responses` · `POST /oai-responses` · `POST /messages` (the Anthropic format, for its SDKs and Claude Code) · `POST /messages/count_tokens` |
+| Embeddings | `POST /embeddings` |
+| Images | `POST /images/generations` · `POST /images/edits` |
+| Audio | `POST /audio/speech` · `POST /audio/transcriptions` · `POST /audio/translations` |
+| Moderation | `POST /moderations` |
+| Documents | `POST /ocr` (a document by its URL, or a file) |
+| Decisions | `POST /systemone` · `POST /decisions` (the OpenAI format) |
+| Tools | `POST /mcp` — the MCP virtual server of the backend |
+| Discovery | `GET /models` (`?enriched=`, `?kind=`, `?endpoint=`, `?has_cost=`, `?raw=`) · `GET /contexts` · `GET /providers` · `GET /model-capabilities` |
+
+```js
+import OpenAI from 'openai';
+const client = new OpenAI({ baseURL: 'https://assistant.example.com/v1', apiKey: '<the key of a subscription>' });
+const answer = await client.chat.completions.create({ messages: [{ role: 'user', content: 'Hello!' }] });
+```
+
+## Its plans: the AI budget
+
+A plan of an AI API is written as any — how its consumers authenticate, the rate limits and quotas of
+calls, visibility, approval, terms, pricing —, and says what **each subscription may spend**: its
+**AI budget** (**Plan editor › Limits**).
+
+![The AI budget of a plan](/img/screens/console-plan-ai-budget.png)
+
+- **Described**: tokens, dollars, or both, over a period — an hour, a day, a week (7 days), a month
+  (30 days), a year; the cycles start at a fixed date, a day at midnight UTC. Over it, the calls of
+  the subscription are **refused**, or let through with an **alert** of the extension. The product
+  derives an `AiBudget` of the gateway from it (`apim_budget_<api>_<plan>`), counting **each
+  subscription apart** (`partition_by: ${apikey.metadata.apim_subscription_id}`), reconciled with the
+  plan, compared by the drift detection, removed with it.
+- **Referenced**: a budget of the gateway usable in the workspace, as the platform team wrote it —
+  its own period, its own partition. It must read the keys that name it
+  (`extract_from_apikey_meta`).
+
+Either way the keys of the subscriptions of the plan name their budget (`ai_budget_ref` in their
+metadata, the way the extension binds a budget to the keys), written again when the budget of the plan
+changes. The costs are the extension's, in dollars: see [spend and footprint](./spend-and-footprint.mdx).
+
+**What a subscription spent** is read from the gateway, never on the request path: on the
+subscription in the console, in **My apps** on the portal beside its quotas, and with
+`GET …/subscriptions/<sub>/budget`.
+
+![What a subscription spent of its budget](/img/screens/console-subscription-budget.png)
+
+![On the portal: the budget of each subscription of an application](/img/screens/portal-app-budget.png)
+
+## On the portal
+
+Its page gives its consumers what they need to call it, filled with their credentials: the base URL of
+its OpenAI-compatible API, a call with `curl`, the OpenAI SDKs for JavaScript and Python.
+
+![An AI inference API on the portal](/img/screens/portal-ai-api.png)
+
+Its **Reference** is the whole API when its producer wrote no specification of their own: every
+endpoint above with its parameters, its body, its answers and its errors; one whose models the API does
+not have yet says it answers `404` until they are added. Scalar tries them with one of the visitor's
+subscriptions.
+
+![The whole OpenAI-compatible API, tried in Scalar](/img/screens/portal-ai-reference.png)
+
+Its **Chat** talks to its models in the browser — see [the chat of the portal](./portal-chat.mdx). Its
+**Plans** say the budget of each subscription, in tokens and in dollars.
+
+![The plans of an AI inference API, on the portal](/img/screens/portal-plans-ai.png)
+
+## Its figures
+
+Every call is audited by the extension (`LLMUsageAudit`) and exported to the product: its model, its
+tokens, its cost, its footprint. **Operate › Analytics** shows them under the calls of the API — the
+spend, per completion, per thousand tokens and at this pace for a month; the completions and the tokens
+over time; by model and by subscription; the environmental footprint. The reports and the portal have
+them too: [spend and footprint](./spend-and-footprint.mdx).
+
+![The spend of an AI inference API](/img/screens/console-ai-analytics.png)
+
+## Good to know
+
+- The month of a budget the product describes is 30 days, not a month of the calendar: the periods of
+  the extension are an hour, a day or a year, and a week or a month is said in days.
+- A model the extension knows no price of has no cost; it can be priced as another one by its provider
+  (see [pricing a model](./spend-and-footprint.mdx#a-model-the-extension-does-not-know)).

@@ -1,0 +1,146 @@
+---
+sidebar_position: 4
+title: 'Tutorial: open event channels over HTTP'
+description: A channel of a broker opened to consumers who only speak HTTP — exposed, its events counted for each subscription, published with curl, consumed as Server-Sent Events, tried on the portal from its AsyncAPI.
+---
+
+import Copy from '@site/src/components/Copy';
+
+# Tutorial: open event channels over HTTP
+
+The logistics team publishes the moves of the parcels on a stream of their broker. Partners want them,
+but will not connect to the broker: they speak HTTP. An [event broker API](../extension-apis/event-brokers.mdx)
+opens the channel to them, with a key each and a quota of events:
+
+1. **the platform team** declares the broker connection on the gateway;
+2. **the producer** exposes the channel `parcels` as the *Parcel events* API, **5 events published a
+   day** for each subscription — a tutorial's quota;
+3. **a consumer** publishes with `curl`, consumes as the events come, and tries it on the portal;
+4. **the producer** follows the events.
+
+**What you need.** The [development stack](../development.mdx), its gateway started with the Event
+Brokers extension, enabled — its Redis is the broker of this tutorial (`redis://redis:6379` for the
+gateway). For the quotas of events, a version of the extension that has the `EventBrokersQuota` plugin.
+
+## 1. The broker connection, on the gateway
+
+In the Event Studio, or with the admin API of Otoroshi, from the template of a Redis connection, in
+streams mode:
+
+```sh
+EB='http://otoroshi-api.oto.tools:8080/apis/event-brokers.extensions.cloud-apim.com/v1'
+curl -s -u apim-admin-client:apim-admin-secret "$EB/event-broker-connections/_template?broker=redis" \
+  | jq '.id = "tutorial_parcels_redis" | .name = "Parcels Redis" | .settings.uri = "redis://redis:6379" | .settings.mode = "streams"' \
+  | curl -s -u apim-admin-client:apim-admin-secret -X POST "$EB/event-broker-connections" -H 'Content-Type: application/json' -d @-
+```
+
+Then the workspace may use it: **Workspace settings › Gateway entities**, the kind *Event broker
+connections*, <Copy>Parcels Redis</Copy> checked.
+
+## 2. The API and its channel
+
+**APIs › New API**, the type **Event broker**:
+
+| Field | Value |
+|---|---|
+| Type | *Event broker* |
+| Name | <Copy>Parcel events</Copy> |
+| Domain | <Copy>parcel-events.oto.tools</Copy> |
+| Context path | <Copy>/v1</Copy> |
+
+**Create draft**, then **Design › Backends**, the backend — a channel:
+
+| Field | Value |
+|---|---|
+| Name | <Copy>parcels</Copy> |
+| Description | <Copy>the parcels, as they move</Copy> |
+| Broker connection | *Parcels Redis* |
+| Operations | publish, subscribe |
+| Options | <Copy>stream=parcels</Copy> |
+
+![The channels of an event broker API](/img/screens/console-events-backend.png)
+
+The channel answers on `http://parcel-events.oto.tools:8080/v1/channels/parcels/events`: `POST` to
+publish, `GET` to consume; `…/ws` for a websocket.
+
+## 3. The events of its plan
+
+**Design › Plans**, the *Default* plan, **Edit**, **Limits**: a publication of a batch is one call, a
+stream one however long it lasts; the events have quotas of their own.
+
+| Field | Value |
+|---|---|
+| Events published, daily | <Copy>5</Copy> |
+
+![The quotas of events of a plan](/img/screens/console-plan-events-quotas.png)
+
+**Apply to the draft**, then **Publish › Publish and deploy**.
+
+## 4. A consumer publishes and consumes
+
+Subscribed (**Plans › Subscribe** on the portal), the consumer has a key. In a terminal, they listen —
+the events come as Server-Sent Events, as they are published:
+
+```sh
+curl -N http://parcel-events.oto.tools:8080/v1/channels/parcels/events \
+  -H 'Authorization: Bearer <the API key>' -H 'Accept: text/event-stream'
+```
+
+In another, they publish — an event's data alone, or a CloudEvent:
+
+```sh
+curl -X POST http://parcel-events.oto.tools:8080/v1/channels/parcels/events \
+  -H 'Authorization: Bearer <the API key>' -H 'Content-Type: application/json' \
+  -d '{"parcel": "FR-2048", "status": "out for delivery"}'
+```
+
+```json
+{"published": true, "details": {"stream": "parcels", "id": "1797360842935-0"}, "id": "a7916926-9c2c-449d-b756-244c8a8f642a"}
+```
+
+The first terminal receives it, a CloudEvent:
+
+```
+event: com.cloud-apim.event-brokers.event
+data: {"specversion":"1.0","id":"a7916926-…","type":"com.cloud-apim.event-brokers.event","datacontenttype":"application/json","data":{"parcel":"FR-2048","status":"out for delivery"}, …}
+```
+
+A batch is sent as `application/cloudevents-batch+json`, and answered a line per event. Past the fifth
+event of the day, an event is not published — the others of its batch are:
+
+```json
+{"published": false, "error": "invalid_event", "error_description": "the quota of the events published is exceeded: 5 a day"}
+```
+
+On the portal, the **Events** tab is the AsyncAPI of the channel, and tries it with the subscription:
+**Listen**, then **Publish** meanwhile — the event comes in.
+
+![A channel tried on the portal](/img/screens/portal-events-try.png)
+
+## 5. Its events
+
+The extension reports every 30 seconds what moved through the channel for each key. **Operate ›
+Analytics** of *Parcel events*, under its calls: the events published, refused and consumed over time,
+the failure rate, the events acknowledged, the time the broker takes to publish a batch; by channel, by
+access mode — `http`, `sse`, `ndjson`, `websocket` — and by subscription.
+
+![The events of an event broker API](/img/screens/console-events-analytics.png)
+
+## The same with the admin API
+
+```sh
+APIM=http://localhost:9000/api; T='Authorization: Bearer apim-admin-token'; J='Content-Type: application/json'; WS=default
+curl -s -H "$T" $APIM/workspaces/$WS/gateway-entities \
+  | jq '{items: ([.usable[] | select(.scope == "workspace") | {type, id}]
+                 + [{type: "event-brokers.extensions.cloud-apim.com/event-broker-connections", id: "tutorial_parcels_redis"}] | unique)}' \
+  | curl -s -H "$T" -H "$J" -X PUT $APIM/workspaces/$WS/gateway-entities -d @-
+API=$(curl -s -H "$T" -H "$J" -X POST $APIM/workspaces/$WS/apis \
+  -d '{"name": "Parcel events", "type": "events", "domain": "parcel-events.oto.tools", "contextPath": "/v1"}' | jq -r .id)
+curl -s -H "$T" $APIM/workspaces/$WS/apis/$API \
+  | jq '.draft | .backends[0].events.channels = [{"name": "parcels", "description": "the parcels, as they move", "enabled": true,
+          "operations": ["publish", "subscribe"], "connection": "tutorial_parcels_redis", "options": {"stream": "parcels"}, "allowedTopics": []}]
+        | .plans[0].eventsQuota = {"published": {"perMinute": null, "perDay": 5, "perMonth": null},
+                                   "consumed": {"perMinute": null, "perDay": null, "perMonth": null}}' \
+  | curl -s -H "$T" -H "$J" -X PUT $APIM/workspaces/$WS/apis/$API/draft -d @-
+curl -s -H "$T" -H "$J" -X POST $APIM/workspaces/$WS/apis/$API/publish -d '{"comment": "Parcel events", "deploy": true}'
+```

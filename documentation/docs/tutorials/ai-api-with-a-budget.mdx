@@ -1,0 +1,157 @@
+---
+sidebar_position: 2
+title: 'Tutorial: sell an AI API with a budget'
+description: An OpenAI-compatible API in front of a provider of the gateway, each subscription with its budget of tokens — exposed, subscribed to, called with the OpenAI SDK, refused once its budget is spent, its spend and its footprint read.
+---
+
+import Copy from '@site/src/components/Copy';
+
+# Tutorial: sell an AI API with a budget
+
+A platform team has a model; product teams want to use it, without each one getting the provider's
+key, and without one of them spending the month's credit in a night. The answer is an
+[AI inference API](../extension-apis/ai-inference.mdx):
+
+1. **the platform team** declares the provider on the gateway;
+2. **the producer** exposes it as the *Writer* API — an OpenAI-compatible API — whose plan gives each
+   subscription **300 tokens a day**;
+3. **a consumer** subscribes, calls it with `curl` and the OpenAI SDK, until the gateway refuses;
+4. **the producer** reads what it cost and its environmental footprint.
+
+**What you need.** The [development stack](../development.mdx), its gateway started with the LLM
+extension (`OTOROSHI_EXTENSIONS`, see [install](../install.mdx)): it runs a fake OpenAI-compatible
+server, `http://fake-openai:8080/v1` for the gateway, which answers every completion the same way —
+no provider account, no cost. On your installation, take a provider of yours.
+
+## 1. The provider, on the gateway
+
+A provider is an entity of the LLM extension: made in the AI Studio, or with the admin API of
+Otoroshi. Here, from the template of the extension, on the fake server, its model `fake-gpt` — priced
+and estimated **as `gpt-4o-mini`** (its metadata), so that its spend and its footprint are those of a
+real model:
+
+```sh
+OTO='http://otoroshi-api.oto.tools:8080/apis/ai-gateway.extensions.cloud-apim.com/v1/providers'
+curl -s -u apim-admin-client:apim-admin-secret "$OTO/_template" \
+  | jq '.id = "tutorial_writer_models" | .name = "Writer models"
+        | .connection.base_url = "http://fake-openai:8080/v1" | .connection.token = "not-a-real-key"
+        | .options.model = "fake-gpt"
+        | .metadata = {"costs-tracking-model": "gpt-4o-mini", "eco-impacts-model": "gpt-4o-mini"}' \
+  | curl -s -u apim-admin-client:apim-admin-secret -X POST "$OTO" -H 'Content-Type: application/json' -d @-
+```
+
+Then the workspace may use it: **Workspace settings › Gateway entities**, the kind *AI providers*,
+<Copy>Writer models</Copy> checked.
+
+![The AI providers of the gateway, made usable by a workspace](/img/screens/console-ws-entities-ai.png)
+
+## 2. The API
+
+**APIs › New API**, the type **AI inference**:
+
+| Field | Value |
+|---|---|
+| Type | *AI inference* |
+| Name | <Copy>Writer</Copy> |
+| Domain | <Copy>writer.oto.tools</Copy> |
+| Context path | <Copy>/v1</Copy> |
+
+![New API — its type](/img/screens/console-new-api.png)
+
+**Create draft**: the API has a backend of its type and a resource on `/` that calls it — every path
+under `/v1`, every method. Its base URL will be `http://writer.oto.tools:8080/v1`, what an OpenAI
+client is pointed at.
+
+**Design › Backends**, the backend: **Providers**, <Copy>Writer models</Copy> checked; **Save**. The
+other models — embeddings, images, audio… — and the presets stay empty: their endpoints answer `404`.
+
+![The backend of an AI inference API](/img/screens/console-ai-backend.png)
+
+## 3. The budget of its plan
+
+**Design › Plans**, the *Default* plan, **Edit**: its consumers authenticate with an **API key**
+(**Access**); in **Limits**, the **AI budget**:
+
+| Field | Value |
+|---|---|
+| AI budget | *Described here* |
+| Tokens | <Copy>300</Copy> |
+| Per | *day* |
+| Refuse the calls of a subscription that spent its budget | on |
+
+![The AI budget of a plan](/img/screens/console-plan-ai-budget.png)
+
+**Apply to the draft**, then **Publish › Publish and deploy**: the snapshot goes to the gateway, with an
+`AiBudget` the product derives from the plan, each subscription counting apart.
+
+## 4. A consumer subscribes and calls
+
+On the portal (`http://localhost:9000/<workspace>/`), a consumer signed in opens *Writer*: its overview
+gives its base URL and how to call it, with `curl` and the OpenAI SDKs.
+
+![An AI inference API on the portal](/img/screens/portal-ai-api.png)
+
+**Plans › Subscribe**, from one of their applications; the key is in **My apps**. Then:
+
+```sh
+curl http://writer.oto.tools:8080/v1/chat/completions \
+  -H 'Authorization: Bearer <the API key>' -H 'Content-Type: application/json' \
+  -d '{"messages": [{"role": "user", "content": "Write the opening line of a letter to our customers about the new delivery options of the shop."}]}'
+```
+
+```js
+import OpenAI from 'openai';
+const client = new OpenAI({ baseURL: 'http://writer.oto.tools:8080/v1', apiKey: '<the API key>' });
+const answer = await client.chat.completions.create({ messages: [{ role: 'user', content: 'Hello!' }] });
+console.log(answer.choices[0].message.content);
+```
+
+Each completion counts its tokens against the budget of the subscription. Once 300 are spent, the
+gateway refuses the calls of this subscription until tomorrow — the others of the plan go on:
+
+```json
+{"error": "budget exceeded", "budget_exceeded": true}
+```
+
+The consumer sees where they stand in **My apps**, beside the quotas of their key; the producer on the
+subscription.
+
+![What a subscription spent of its budget, on the portal](/img/screens/portal-app-budget.png)
+
+The **Chat** tab of the API talks to its models from the browser, with the subscription: the quickest
+way to try it ([the chat of the portal](../extension-apis/portal-chat.mdx)).
+
+## 5. What it cost
+
+**Operate › Analytics** of *Writer*, under its calls: its spend — per completion, per thousand tokens,
+at this pace for a month —, its completions and tokens, by model and by subscription; then its
+environmental footprint — emissions, energy, water.
+
+![The spend of an AI API](/img/screens/console-ai-analytics.png)
+
+![Its environmental footprint](/img/screens/console-ai-footprint.png)
+
+The consumer reads the same for their subscriptions on the portal (**Usage**, *Writer* chosen), and
+the business in the [reports](./ai-spend-for-the-business.mdx).
+
+## The same with the admin API
+
+```sh
+APIM=http://localhost:9000/api; T='Authorization: Bearer apim-admin-token'; J='Content-Type: application/json'; WS=default
+# the provider usable in the workspace (the ones already usable kept)
+curl -s -H "$T" $APIM/workspaces/$WS/gateway-entities \
+  | jq '{items: ([.usable[] | select(.scope == "workspace") | {type, id}]
+                 + [{type: "ai-gateway.extensions.cloud-apim.com/providers", id: "tutorial_writer_models"}] | unique)}' \
+  | curl -s -H "$T" -H "$J" -X PUT $APIM/workspaces/$WS/gateway-entities -d @-
+# the API, its backend, the budget of its plan
+API=$(curl -s -H "$T" -H "$J" -X POST $APIM/workspaces/$WS/apis \
+  -d '{"name": "Writer", "type": "ai", "domain": "writer.oto.tools", "contextPath": "/v1"}' | jq -r .id)
+curl -s -H "$T" $APIM/workspaces/$WS/apis/$API \
+  | jq '.draft | .backends[0].ai.providers = ["tutorial_writer_models"]
+        | .plans[0].aiBudget = {"mode": "described", "tokens": 300, "period": "day", "action": "block"}' \
+  | curl -s -H "$T" -H "$J" -X PUT $APIM/workspaces/$WS/apis/$API/draft -d @-
+curl -s -H "$T" -H "$J" -X POST $APIM/workspaces/$WS/apis/$API/publish -d '{"comment": "Writer", "deploy": true}'
+# what a subscription spent, and the figures of the API
+curl -s -H "$T" $APIM/workspaces/$WS/subscriptions/<sub>/budget
+curl -s -H "$T" "$APIM/workspaces/$WS/analytics/typed?api=$API"
+```

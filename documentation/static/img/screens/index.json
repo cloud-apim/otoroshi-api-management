@@ -29,7 +29,7 @@
   },
   {
     "file": "console-new-api.png",
-    "title": "New API — created as a draft, end to end"
+    "title": "New API — its type (HTTP, AI inference, MCP server, event broker: the ones the extensions of the gateway serve), created as a draft, end to end"
   },
   {
     "file": "console-adopt.png",
@@ -66,6 +66,10 @@
   {
     "file": "console-api-backend-edit.png",
     "title": "API — editing a backend"
+  },
+  {
+    "file": "console-api-adopted-routes.png",
+    "title": "API — adopted routes: routes another team wrote on the gateway for the APIs only, answering under the base URL of the API"
   },
   {
     "file": "console-api-flows.png",
@@ -204,6 +208,54 @@
     "title": "API — settings, versions, technical details (the escape hatch), danger zone"
   },
   {
+    "file": "console-ai-api.png",
+    "title": "An AI inference API — its OpenAI-compatible endpoints under its base URL, its plans"
+  },
+  {
+    "file": "console-ai-backend.png",
+    "title": "AI inference API — its backend: the providers and the models of the gateway it serves, its presets, the MCP server of its tools"
+  },
+  {
+    "file": "console-plan-ai-budget.png",
+    "title": "Plan editor — the AI budget of each subscription: tokens and dollars over a period, blocking or alerting — described, or a budget of the gateway"
+  },
+  {
+    "file": "console-subscription-budget.png",
+    "title": "A subscription of an AI inference API — what it spent of its budget, read from the gateway"
+  },
+  {
+    "file": "console-ai-analytics.png",
+    "title": "AI inference API — what it cost: its spend per completion, per thousand tokens and at this pace for a month, by model and by subscription, beside its calls"
+  },
+  {
+    "file": "console-ai-footprint.png",
+    "title": "AI inference API — its environmental footprint, as the LLM extension estimates it: emissions (and making the hardware), energy, water"
+  },
+  {
+    "file": "console-mcp-backend.png",
+    "title": "MCP server — its backend: an MCP virtual server of the gateway, its tools and connectors its own"
+  },
+  {
+    "file": "console-plan-tool-calls.png",
+    "title": "Plan editor — the quotas of tool calls of each subscription: a minute, a day, a month"
+  },
+  {
+    "file": "console-mcp-analytics.png",
+    "title": "MCP server — its tool calls, their failures and their time, by tool and by subscription, beside its calls"
+  },
+  {
+    "file": "console-events-backend.png",
+    "title": "Event broker proxy — its backend: its channels, their operations, their broker connection and their options"
+  },
+  {
+    "file": "console-plan-events-quotas.png",
+    "title": "Plan editor — the quotas of the events each subscription publishes and consumes: a minute, a day, a month"
+  },
+  {
+    "file": "console-events-analytics.png",
+    "title": "Event broker proxy — its events published, refused and consumed, the time the broker takes to publish, by channel, access mode and subscription"
+  },
+  {
     "file": "console-policy-groups.png",
     "title": "Shared policy groups"
   },
@@ -288,6 +340,10 @@
     "title": "Reports — week by week; a row leads to its dashboards over the period"
   },
   {
+    "file": "console-reports-extensions.png",
+    "title": "Reports — the spend and the emissions of the AI APIs, the tool calls and the events, by application, beside the calls"
+  },
+  {
     "file": "console-audit.png",
     "title": "Audit — writes, and reads of credentials and request logs"
   },
@@ -314,6 +370,10 @@
   {
     "file": "console-ws-entities.png",
     "title": "Workspace settings — the entities of the gateway its flows and plans may reference: the auth modules of the gateway, one made usable; the kinds of shared entities it may create"
+  },
+  {
+    "file": "console-ws-entities-ai.png",
+    "title": "Workspace settings — the AI providers of the gateway, made usable by the AI inference APIs of the workspace"
   },
   {
     "file": "console-ws-payments.png",
@@ -386,6 +446,10 @@
   {
     "file": "console-portal-sync.png",
     "title": "Developer portal — a folder synchronised with the cli, or a remote catalog"
+  },
+  {
+    "file": "console-portal-chat-llm.png",
+    "title": "Developer portal — the LLM of its chat: an OpenAI-compatible endpoint, its model, its key sealed and never given to the portal"
   },
   {
     "file": "console-portal-version.png",
@@ -588,8 +652,56 @@
     "title": "Portal — asking to move to an equivalent plan"
   },
   {
+    "file": "portal-ai-api.png",
+    "title": "Portal — an AI inference API: its base URL and the OpenAI SDKs, filled with a subscription of the visitor"
+  },
+  {
+    "file": "portal-ai-reference.png",
+    "title": "Portal — the whole OpenAI-compatible API of an AI inference API, grouped as the AI Studio groups it, tried in Scalar"
+  },
+  {
+    "file": "portal-ai-chat.png",
+    "title": "Portal — the chat of an AI inference API: its models, a system prompt, the conversation kept in the browser only"
+  },
+  {
+    "file": "portal-plans-ai.png",
+    "title": "Portal — the plans of an AI inference API: the budget of each subscription, in tokens and in dollars"
+  },
+  {
+    "file": "portal-mcp-api.png",
+    "title": "Portal — an MCP server: its endpoint, and the configuration of an MCP client — its JSON, claude mcp add, an initialize with curl"
+  },
+  {
+    "file": "portal-mcp-tools.png",
+    "title": "Portal — an MCP server tried: connected with a subscription, its tools listed, one called with its arguments"
+  },
+  {
+    "file": "portal-mcp-chat.png",
+    "title": "Portal — the chat of an MCP server: the LLM of the portal asks for a tool, the browser calls it on the server with the subscription, the LLM answers"
+  },
+  {
+    "file": "portal-events-api.png",
+    "title": "Portal — an event broker proxy: its channels, published and consumed over HTTP, ndjson, Server-Sent Events and websockets"
+  },
+  {
+    "file": "portal-events-try.png",
+    "title": "Portal — the channels of an event broker proxy, from its AsyncAPI, tried: the channel listened to, an event published meanwhile"
+  },
+  {
+    "file": "portal-app-budget.png",
+    "title": "Portal — an application: what each subscription of an AI inference API spent of its budget, beside its quotas"
+  },
+  {
     "file": "portal-usage.png",
     "title": "Portal — the analytics of my applications"
+  },
+  {
+    "file": "portal-usage-ai.png",
+    "title": "Portal — the usage of an AI inference API by my subscriptions: its spend, its completions and tokens, its environmental footprint"
+  },
+  {
+    "file": "portal-usage-mcp.png",
+    "title": "Portal — the usage of an MCP server by my subscriptions: its tool calls, their failures and their time, by tool"
   },
   {
     "file": "portal-logs.png",

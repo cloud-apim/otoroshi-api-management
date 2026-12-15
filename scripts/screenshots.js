@@ -92,9 +92,47 @@ async function editors(page) {
   await settle(page, 600);
 }
 
+// the selectors of a subscription to try an API with (Try it with, Fill with the credentials of): the
+// first subscription of the visitor chosen
+async function withSubscription(page) {
+  const selects = await page.$$('select');
+  for (const sel of selects) {
+    const value = await sel.evaluate((el) => {
+      const first = el.options[0]?.textContent || '';
+      return /Placeholders|No subscription/.test(first) && el.options.length > 1 ? el.options[1].value : null;
+    });
+    if (value) await sel.select(value);
+  }
+  await settle(page, 600);
+}
+
+// an element at the top of the window, below the fixed header of the portal
+async function belowHeader(page, selector) {
+  await page.evaluate((sel) => {
+    const el = document.querySelector(sel);
+    if (el) window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 90);
+  }, selector);
+  await settle(page, 400);
+}
+
+// the subscription of an application to the AI API of the demo: its live quotas shown, its budget among them
+async function appBudget(page) {
+  await page.evaluate(() => {
+    const card = [...document.querySelectorAll('.card')].find((c) => /Assistant v/.test(c.textContent));
+    [...(card?.querySelectorAll('button') || [])].find((b) => /Show live quotas/.test(b.textContent))?.click();
+  });
+  await page.waitForFunction(() => /AI budget/.test(document.body.innerText), { timeout: 10000 }).catch(() => console.warn('    ! no AI budget shown'));
+  await settle(page, 600);
+  await page.evaluate(() => {
+    const el = [...document.querySelectorAll('*')].find((e) => e.children.length === 0 && /^AI budget/.test(e.textContent.trim()));
+    el?.scrollIntoView({ block: 'center' });
+  });
+  await settle(page, 400);
+}
+
 async function scrollTo(page, text) {
   await page.evaluate((text) => {
-    const el = [...document.querySelectorAll('label, .bold, h3')].find((e) => e.innerText.trim() === text);
+    const el = [...document.querySelectorAll('label, .bold, h3, .s-label, .label')].find((e) => e.innerText.trim() === text);
     el?.scrollIntoView({ block: 'center' });
   }, text);
   await settle(page, 300);
@@ -158,7 +196,7 @@ async function consoleTour(page) {
   await go(page, `${W}/apis`);
   await shot(page, 'console-apis', 'APIs — lifecycle, deployment state, plans and subscriptions');
   await click(page, 'New API');
-  await shot(page, 'console-new-api', 'New API — created as a draft, end to end', { full: false });
+  await shot(page, 'console-new-api', 'New API — its type (HTTP, AI inference, MCP server, event broker: the ones the extensions of the gateway serve), created as a draft, end to end', { full: false });
   await go(page, `${W}/apis`);
   await click(page, 'Adopt from gateway');
   await shot(page, 'console-adopt', 'Adopt mode — take over an Api that already runs on the gateway', { full: false });
@@ -203,6 +241,8 @@ async function consoleTour(page) {
   await shot(page, 'console-api-backends', 'API — backends (infrastructure, never the offer)');
   await click(page, 'edit');
   await shot(page, 'console-api-backend-edit', 'API — editing a backend', { full: false });
+  await go(page, `${A}/adopted`);
+  await shot(page, 'console-api-adopted-routes', 'API — adopted routes: routes another team wrote on the gateway for the APIs only, answering under the base URL of the API', { full: false });
   await go(page, `${W}/apis/petstore/flows`);
   await shot(page, 'console-api-flows', 'API — policy flows: Otoroshi plugins in order, a shared policy group pinned to a version, a flow for one plan');
   await page.setViewport({ width: 1440, height: 1080 });
@@ -333,6 +373,81 @@ async function consoleTour(page) {
   await click(page, 'Technical details', { selector: 'summary' });
   await shot(page, 'console-api-settings', 'API — settings, versions, technical details (the escape hatch), danger zone');
 
+  // the APIs of the extensions (scripts/demo-typed.js): an AI inference API, an MCP server, an event
+  // broker proxy — their backends, the limits of their plans, their own figures
+  const typed = Object.fromEntries(((await api(page, `/backoffice/api/workspaces/${WS}/apis`)) || []).filter((a) => a.type && a.type !== 'http').map((a) => [a.type, a]));
+  const LIMITS = { ai: 'AI budget', mcp: 'Tool calls', events: 'Events published' };
+  for (const [type, label] of [
+    ['ai', 'an AI inference API'],
+    ['mcp', 'an MCP server'],
+    ['events', 'an event broker proxy'],
+  ]) {
+    const t = typed[type];
+    if (!t) continue;
+    const T = `${W}/apis/${t.id}`;
+    if (type === 'ai') {
+      await go(page, T);
+      await shot(page, 'console-ai-api', 'An AI inference API — its OpenAI-compatible endpoints under its base URL, its plans', { full: false });
+    }
+    await go(page, `${T}/backends`);
+    await click(page, 'edit');
+    await shot(
+      page,
+      `console-${type}-backend`,
+      {
+        ai: 'AI inference API — its backend: the providers and the models of the gateway it serves, its presets, the MCP server of its tools',
+        mcp: 'MCP server — its backend: an MCP virtual server of the gateway, its tools and connectors its own',
+        events: 'Event broker proxy — its backend: its channels, their operations, their broker connection and their options',
+      }[type],
+      { full: false }
+    );
+    await page.keyboard.press('Escape');
+    await go(page, `${T}/plans`);
+    await click(page, 'Edit');
+    await click(page, 'Limits', { selector: '[role=tab]' });
+    await scrollTo(page, LIMITS[type]);
+    await shot(
+      page,
+      `console-plan-${type === 'ai' ? 'ai-budget' : type === 'mcp' ? 'tool-calls' : 'events-quotas'}`,
+      {
+        ai: 'Plan editor — the AI budget of each subscription: tokens and dollars over a period, blocking or alerting — described, or a budget of the gateway',
+        mcp: 'Plan editor — the quotas of tool calls of each subscription: a minute, a day, a month',
+        events: 'Plan editor — the quotas of the events each subscription publishes and consumes: a minute, a day, a month',
+      }[type],
+      { full: false }
+    );
+    await page.keyboard.press('Escape');
+    if (type === 'ai') {
+      const sub = (await api(page, `/backoffice/api/workspaces/${WS}/subscriptions?api=${t.id}`)).find?.((s) => s.status === 'active');
+      if (sub) {
+        await go(page, `${T}/subscriptions?open=${sub.id}`);
+        await scrollTo(page, 'AI budget');
+        await shot(page, 'console-subscription-budget', 'A subscription of an AI inference API — what it spent of its budget, read from the gateway', { full: false });
+      }
+    }
+    await go(page, `${T}/analytics?range=7d`);
+    await page.setViewport({ width: 1440, height: 1100 });
+    await settle(page, 600);
+    await page.evaluate(() => document.querySelector('#typed-usage')?.scrollIntoView({ block: 'start' }));
+    await settle(page, 400);
+    await shot(
+      page,
+      `console-${type}-analytics`,
+      {
+        ai: 'AI inference API — what it cost: its spend per completion, per thousand tokens and at this pace for a month, by model and by subscription, beside its calls',
+        mcp: 'MCP server — its tool calls, their failures and their time, by tool and by subscription, beside its calls',
+        events: 'Event broker proxy — its events published, refused and consumed, the time the broker takes to publish, by channel, access mode and subscription',
+      }[type],
+      { full: false }
+    );
+    if (type === 'ai') {
+      await page.evaluate(() => [...document.querySelectorAll('h3')].find((h) => h.innerText.trim() === 'Environmental footprint')?.scrollIntoView({ block: 'start' }));
+      await settle(page, 400);
+      await shot(page, 'console-ai-footprint', 'AI inference API — its environmental footprint, as the LLM extension estimates it: emissions (and making the hardware), energy, water', { full: false });
+    }
+    await page.setViewport({ width: 1440, height: 900 });
+  }
+
   await go(page, `${W}/policy-groups`);
   await shot(page, 'console-policy-groups', 'Shared policy groups');
   if (groups[0]) {
@@ -401,6 +516,13 @@ async function consoleTour(page) {
   await shot(page, 'console-reports', 'Reports — the usage of a period, grouped, compared with the period before, downloaded as a spreadsheet or CSV', { full: false });
   await go(page, `${W}/reports?period=last-30-days&by=api&split=week`);
   await shot(page, 'console-reports-split', 'Reports — week by week; a row leads to its dashboards over the period', { full: false });
+  if (typed.ai) {
+    await go(page, `${W}/reports?period=last-30-days&by=application`);
+    await page.setViewport({ width: 1440, height: 1100 });
+    await settle(page, 400);
+    await shot(page, 'console-reports-extensions', 'Reports — the spend and the emissions of the AI APIs, the tool calls and the events, by application, beside the calls', { full: false });
+    await page.setViewport({ width: 1440, height: 900 });
+  }
   await go(page, `${W}/audit`);
   await shot(page, 'console-audit', 'Audit — writes, and reads of credentials and request logs', { full: false });
   await click(page, '', { selector: 'tr.clickable' });
@@ -413,6 +535,7 @@ async function consoleTour(page) {
     ['teams', 'console-ws-teams', 'Workspace settings — the teams of the console'],
     ['metadata', 'console-ws-metadata', 'Workspace settings — typed metadata fields'],
     ['entities?type=security.otoroshi.io%2Fauth-modules', 'console-ws-entities', 'Workspace settings — the entities of the gateway its flows and plans may reference: the auth modules of the gateway, one made usable; the kinds of shared entities it may create'],
+    ['entities?type=ai-gateway.extensions.cloud-apim.com%2Fproviders', 'console-ws-entities-ai', 'Workspace settings — the AI providers of the gateway, made usable by the AI inference APIs of the workspace'],
     ['payments', 'console-ws-payments', 'Workspace settings — payments: the Stripe account the paid plans are sold with, and what Stripe said'],
     ['email', 'console-ws-email', 'Workspace settings — email: the notifications sent by email, to the people of the portal and to the producers, kind by kind'],
     ['webhooks', 'console-ws-webhooks', 'Workspace settings — webhooks: the events of the workspace sent to endpoints, signed, retried'],
@@ -453,6 +576,12 @@ async function consoleTour(page) {
     await go(page, section ? `${D}/${section}` : D);
     if (edit) await editors(page);
     await shot(page, name, title, { full: section !== 'home' && section !== 'templates' });
+  }
+  // the LLM of the chat of the portal, for the MCP servers: the default workspace's
+  if (typed.mcp) {
+    await go(page, `${W}/portal/settings`);
+    await scrollTo(page, 'LLM of the chat');
+    await shot(page, 'console-portal-chat-llm', 'Developer portal — the LLM of its chat: an OpenAI-compatible endpoint, its model, its key sealed and never given to the portal', { full: false });
   }
   await go(page, `${D}/versions/1`);
   await editors(page);
@@ -652,9 +781,94 @@ async function portalTour(page) {
     await click(page, 'Change plan');
     await shot(page, 'portal-change-plan', 'Portal — asking to move to an equivalent plan', { full: false });
   }
+  // the APIs of the extensions, tried with a subscription of the consumer
+  const found = async (slug) => api(page, `${P}/front/api/apis/${slug}`).catch(() => null);
+  const assistant = await found('assistant');
+  const tools = await found('platform-tools');
+  const shop = await found('shop-events');
+  // the message box of a chat: not the system prompt, folded above it
+  const BOX = 'textarea[placeholder^="Your message"]';
+  const say = async (text, until) => {
+    await withSubscription(page);
+    // the message box opens once the chat is ready (the models of the API listed, the server connected)
+    await page.waitForFunction((box) => document.querySelector(box) && !document.querySelector(box).disabled, { timeout: 15000 }, BOX).catch(() => null);
+    await settle(page, 400);
+    await page.type(BOX, text, { delay: 10 });
+    await page.keyboard.press('Enter');
+    await page.waitForFunction((u) => [...document.querySelectorAll('.pt-chat-messages *')].some((e) => e.children.length === 0 && e.textContent.includes(u)), { timeout: 30000 }, until).catch(() => console.warn(`    ! no answer with "${until}"`));
+    await settle(page, 800);
+  };
+  if (assistant?.id) {
+    await go(page, `${P}/apis/assistant`);
+    await withSubscription(page);
+    await shot(page, 'portal-ai-api', 'Portal — an AI inference API: its base URL and the OpenAI SDKs, filled with a subscription of the visitor');
+    await go(page, `${P}/apis/assistant/reference`);
+    await withSubscription(page);
+    await sleep(2000);
+    await shot(page, 'portal-ai-reference', 'Portal — the whole OpenAI-compatible API of an AI inference API, grouped as the AI Studio groups it, tried in Scalar', { full: false });
+    await go(page, `${P}/apis/assistant/chat`);
+    await say('Summarize the orders of the week in three lines.', 'Assistant');
+    await shot(page, 'portal-ai-chat', 'Portal — the chat of an AI inference API: its models, a system prompt, the conversation kept in the browser only', { full: false });
+    await go(page, `${P}/apis/assistant/plans`);
+    await shot(page, 'portal-plans-ai', 'Portal — the plans of an AI inference API: the budget of each subscription, in tokens and in dollars');
+  }
+  if (tools?.id) {
+    await go(page, `${P}/apis/platform-tools`);
+    await withSubscription(page);
+    await shot(page, 'portal-mcp-api', 'Portal — an MCP server: its endpoint, and the configuration of an MCP client — its JSON, claude mcp add, an initialize with curl');
+    await go(page, `${P}/apis/platform-tools/mcp`);
+    await withSubscription(page);
+    await click(page, 'Connect');
+    await page.waitForSelector('button.pt-tool', { timeout: 15000 }).catch(() => console.warn('    ! no tool listed'));
+    await click(page, 'forecast', { selector: 'button.pt-tool' });
+    if (await page.$('#mcp-args')) {
+      await page.click('#mcp-args', { clickCount: 3 });
+      await page.keyboard.down('Control');
+      await page.keyboard.press('a');
+      await page.keyboard.up('Control');
+      await page.keyboard.press('Backspace');
+      await page.type('#mcp-args', '{ "city": "Lyon" }');
+      await click(page, 'Call');
+      await sleep(1500);
+    }
+    await shot(page, 'portal-mcp-tools', 'Portal — an MCP server tried: connected with a subscription, its tools listed, one called with its arguments', { full: false });
+    await go(page, `${P}/apis/platform-tools/chat`);
+    await say('What is the forecast in Lyon', 'answered');
+    await shot(page, 'portal-mcp-chat', 'Portal — the chat of an MCP server: the LLM of the portal asks for a tool, the browser calls it on the server with the subscription, the LLM answers', { full: false });
+  }
+  if (shop?.id) {
+    await go(page, `${P}/apis/shop-events`);
+    await withSubscription(page);
+    await shot(page, 'portal-events-api', 'Portal — an event broker proxy: its channels, published and consumed over HTTP, ndjson, Server-Sent Events and websockets');
+    await go(page, `${P}/apis/shop-events/events`);
+    await withSubscription(page);
+    await click(page, 'Listen');
+    await sleep(1500);
+    await click(page, 'Publish');
+    await sleep(10500);
+    await settle(page, 500);
+    await shot(page, 'portal-events-try', 'Portal — the channels of an event broker proxy, from its AsyncAPI, tried: the channel listened to, an event published meanwhile');
+  }
+  if (app && assistant?.id) {
+    await go(page, `${P}/apps/${app.id}`);
+    // the live quotas of its subscription to the AI API, read from the gateway on demand: its budget with them
+    await appBudget(page);
+    await shot(page, 'portal-app-budget', 'Portal — an application: what each subscription of an AI inference API spent of its budget, beside its quotas', { full: false });
+  }
+
   await go(page, `${P}/usage?range=7d`);
   await page.setViewport({ width: 1440, height: 1400 });
   await shot(page, 'portal-usage', 'Portal — the analytics of my applications', { full: false });
+  for (const [x, name, title] of [
+    [assistant, 'portal-usage-ai', 'Portal — the usage of an AI inference API by my subscriptions: its spend, its completions and tokens, its environmental footprint'],
+    [tools, 'portal-usage-mcp', 'Portal — the usage of an MCP server by my subscriptions: its tool calls, their failures and their time, by tool'],
+  ]) {
+    if (!x?.id) continue;
+    await go(page, `${P}/usage?range=7d&api=${x.id}`);
+    await settle(page, 600);
+    await belowHeader(page, '#typed-usage');
+    await shot(page, name, title, { full: false });
+  }
   await page.setViewport({ width: 1440, height: 900 });
   await go(page, `${P}/usage?view=logs&range=24h`);
   await shot(page, 'portal-logs', 'Portal — the request log of my applications, exported as CSV', { full: false });
@@ -735,7 +949,8 @@ description: Every screen of the console and of the developer portal, captured f
 # Screens tour
 
 Every screen of the console and of the developer portal, captured from a running installation with
-demo data (the Books, Petstore, Weather and Geocoding apis, and the Weather Co workspace for the design
+demo data (the Books, Petstore, Weather and Geocoding apis; an AI inference API, an MCP server and an
+event broker proxy served by the extensions of the gateway; and the Weather Co workspace for the design
 of a portal). Regenerate them with
 \`bun run screenshots\` after a change of the interface.
 

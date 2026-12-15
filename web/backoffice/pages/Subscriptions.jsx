@@ -375,7 +375,7 @@ export function SubscriptionDrawer({ id, onClose, onChanged }) {
                 {Object.keys(s.key_metadata || {}).length > 0 && (
                   <div className="small">
                     <Icon name="key" size={12} /> {tr('On its keys:')}{' '}
-                    <span className="mono">
+                    <span className="mono" style={{ overflowWrap: 'anywhere' }}>
                       {Object.entries(s.key_metadata)
                         .map(([k, v]) => `${k}=${v}`)
                         .join(' · ')}

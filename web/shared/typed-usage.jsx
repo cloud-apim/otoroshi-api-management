@@ -16,7 +16,9 @@ export const fmtUsd = (v) => {
   const n = Number(v) || 0;
   if (!n) return '$0';
   const a = Math.abs(n);
-  return `$${a < 0.01 ? Number(n.toPrecision(2)).toString() : a < 1000 ? n.toFixed(2) : fmtNumber(n)}`;
+  // cents when they say it all, two significant digits below a dollar otherwise ($0.015, $0.00028)
+  const small = Math.abs(Number(n.toFixed(2)) - n) < 1e-9 ? n.toFixed(2) : String(Number(n.toPrecision(2)));
+  return `$${a < 1 ? small : a < 1000 ? n.toFixed(2) : fmtNumber(n)}`;
 };
 const scaled = (v, units) => {
   const n = Number(v) || 0;
@@ -138,7 +140,7 @@ function AiUsage({ d, showSubscriptions }) {
           bucket={bucket}
           minMax={0}
           formatValue={(g) => fmtCo2(g / 1000)}
-          formatTick={(g) => fmtCo2(g / 1000).replace(' CO₂e', '')}
+          formatTick={(g) => (g ? fmtCo2(g / 1000).replace(' CO₂e', '') : '0')}
           series={[
             { key: 'gwp_usage_g', label: tr('Running the models'), color: SERIES[0] },
             { key: 'gwp_embodied_g', label: tr('Making the hardware'), color: SERIES[1] },

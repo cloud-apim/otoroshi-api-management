@@ -1,5 +1,6 @@
 ---
-sidebar_position: 2.5
+sidebar_position: 1
+slug: /tutorial
 title: 'Tutorial: expose and consume an API'
 description: End to end, a screen at each step — a producer exposes an API from the console, a consumer finds it on the developer portal, signs up, subscribes, gets a key and calls it through the gateway, with no one in between.
 ---
@@ -22,9 +23,9 @@ An API exposed by its producer, consumed by someone who never had to ask anyone,
 
 Every value to type is given with a copy button: <Copy>like this</Copy>.
 
-**What you need.** An installation whose gateway is [set up](./gateway/setup.mdx), its data
-exporter included — the [quickstart](./quickstart.mdx) makes one on your machine; the
-[development stack](./development.mdx) does too. The gateway calls a public service as the backend of
+**What you need.** An installation whose gateway is [set up](../gateway/setup.mdx), its data
+exporter included — the [quickstart](../quickstart.mdx) makes one on your machine; the
+[development stack](../development.mdx) does too. The gateway calls a public service as the backend of
 the API: it has to reach the internet.
 
 A workspace, and a team to own the API:
@@ -40,7 +41,7 @@ A workspace, and a team to own the API:
 ### 1. Sign in to the console
 
 The console is at `/backoffice/`: a local account, or the identity provider of the installation
-([authentication](./authentication.mdx)).
+([authentication](../authentication.mdx)).
 
 ![The sign-in page of the console, filled](/img/tutorial/01-console-sign-in.jpg)
 
@@ -403,11 +404,11 @@ gateway — nobody had to approve it.
 
 - **A plan for the bigger consumers**: **Plans → Add plan**, more quota and *Manual review* — the
   requests wait in **Subscriptions** for a producer. Adding a tier is a catalogue operation, never an
-  infrastructure one ([plans](./concepts/plans.mdx)).
+  infrastructure one ([plans](../concepts/plans.mdx)).
 - **A change**: edit the draft, publish snapshot #2; **Operate › Deployment** redeploys any earlier
-  snapshot ([APIs and versions](./concepts/apis-and-versions.mdx)).
+  snapshot ([APIs and versions](../concepts/apis-and-versions.mdx)).
 - **The API as a file**: `otoroshi-apim apis get acme shipments -o yaml` gives the same API as a
-  [declarative document](./gitops/declarative-documents.mdx), to keep in git and apply from a CI
-  ([command line](./gitops/cli.mdx)).
-- **A paid plan**: [payments](./payments.mdx).
-- **The portal of the workspace in its colors**: [the design of a portal](./portal-design.mdx).
+  [declarative document](../gitops/declarative-documents.mdx), to keep in git and apply from a CI
+  ([command line](../gitops/cli.mdx)).
+- **A paid plan**: [payments](../payments.mdx).
+- **The portal of the workspace in its colors**: [the design of a portal](../portal-design.mdx).

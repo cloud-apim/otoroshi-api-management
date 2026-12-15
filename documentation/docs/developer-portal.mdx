@@ -120,7 +120,7 @@ response: status, headers, body, duration.
 ### The APIs of the extensions
 
 An API whose backend is a plugin of the gateway — an [AI inference proxy, an MCP server, an event
-broker proxy](./concepts/apis-and-versions.mdx#the-type-of-an-api) — has a page of its own kind. Its
+broker proxy](./extension-apis/overview.mdx) — has a page of its own kind. Its
 overview gives where it answers and how its clients call it, filled with the visitor's credentials:
 
 - **AI inference**: the base URL of its OpenAI-compatible API, and how to call it — `curl`, the OpenAI
@@ -148,7 +148,7 @@ quotas apply.
 
 ### The chat
 
-An AI inference API and an MCP server have a **Chat** tab: a small chat, entirely in the browser — the
+An AI inference API and an MCP server have a **Chat** tab ([the chat of the portal](./extension-apis/portal-chat.mdx)): a small chat, entirely in the browser — the
 conversation lives in the tab, the portal keeps nothing of it —, with one of the visitor's
 subscriptions.
 

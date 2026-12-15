@@ -1,0 +1,107 @@
+---
+sidebar_position: 6
+title: AI spend and environmental footprint
+description: What the AI APIs cost and weighed — the spend and the footprint of each call as the LLM extension reports them, on the dashboards, in the reports and on the portal.
+---
+
+# AI spend and environmental footprint
+
+An AI API is not free to run: every completion is bought from a provider, and draws electricity and
+water somewhere. The LLM extension of the gateway reports both for each call; the product keeps them
+with the call, rolls them up, and shows them where the business looks — the dashboards of the API, the
+[reports](../reports.mdx), and the portal of its consumers. Step by step:
+[what the AI cost, for the business](../tutorials/ai-spend-for-the-business.mdx).
+
+## Where the figures come from
+
+Each call of an AI API is audited by the extension (`LLMUsageAudit`) and exported to the product with
+its tokens, and:
+
+- **its cost**, in dollars — the price of its model in the price table of the extension (completed by
+  the catalog of models it bundles, and by the OpenRouter catalog when it is enabled), or the cost the
+  provider reports itself when it does. The parts of a call — its input, its output, its reasoning —
+  are priced apart. A model the extension knows no price of has **no cost**: the call is counted
+  *unpriced*.
+- **its environmental footprint**, as the extension estimates it with the
+  [EcoLogits](https://ecologits.ai) methodology, from the model, its size and the tokens generated:
+  - **greenhouse gases** (kgCO2eq), of which the part of **making the hardware** (its embodied
+    impact) and the part of **running the model** (its usage);
+  - **energy** (kWh), the electricity the call drew;
+  - **water** (L), to cool the hardware and to produce its electricity.
+
+  An estimate is a range; the product keeps its middle. The electricity mix is the one the extension
+  is set with (`impacts.electricity-mix` in its configuration, the world's by default). A model it has
+  no data on weighs nothing.
+
+The product keeps neither the prompt nor the answer: a cost and a footprint are numbers.
+
+### A model the extension does not know
+
+A self-hosted model, an alias, an API of a provider the extension has no prices for: its **provider**
+on the gateway names the model it is priced and estimated as, in its metadata —
+`costs-tracking-provider` and `costs-tracking-model` for the cost, `eco-impacts-provider` and
+`eco-impacts-model` for the footprint (`openai` and `gpt-4o-mini`, say). The provider of the demo of the
+development stack is priced and estimated so.
+
+## On the dashboards of an AI API
+
+**Operate › Analytics** of an AI API, under its calls, over the range of the dashboard (by hour up to
+three days, by day beyond):
+
+| Figure | What it is |
+|---|---|
+| **Spend** | the cost of the completions of the range |
+| per completion | the spend divided by the completions that had a cost |
+| per 1k tokens | the spend for a thousand tokens, in and out |
+| **Spend a month, at this pace** | the spend of the range brought to 30 days |
+| completions of a model without a known price | the completions that had no cost: the spend is short of them |
+| **Completions**, failed, on average | the calls, those that failed, their average time |
+| **Tokens** | in (the prompts) and out (the answers) |
+
+The spend and the tokens over time; **spend by model** (its provider) and **by subscription**, each with
+its tokens, its cost for a thousand tokens and its emissions.
+
+![The spend of an AI API](/img/screens/console-ai-analytics.png)
+
+Then its **environmental footprint**: the emissions (and the part of making the hardware), the energy,
+the water, the emissions for a thousand tokens; the emissions over time, running the models and making
+the hardware stacked.
+
+![The environmental footprint of an AI API](/img/screens/console-ai-footprint.png)
+
+## In the reports
+
+A [usage report](../reports.mdx) of a period that holds AI usage has, beside its calls:
+
+- the **AI spend** of the period — its completions and tokens — and its **AI emissions** — its energy
+  and water;
+- for each row — an API, a plan, an application, a team, a subscription — its AI tokens, its spend and
+  its emissions: who spent what, the base of an internal chargeback;
+- in the spreadsheet and the CSV: `AI calls`, `Input tokens`, `Output tokens`, `AI cost (USD)`,
+  `AI emissions (kgCO2eq)`, `AI energy (kWh)`, `AI water (L)`.
+
+![The spend and the emissions of the AI in a report](/img/screens/console-reports-extensions.png)
+
+```sh
+otoroshi-apim reports usage default --period last-month --by team -o xlsx --out ai-chargeback.xlsx
+otoroshi-apim analytics typed default assistant --from 2026-11-01 --to 2026-12-01
+```
+
+## On the portal
+
+A consumer sees what their own subscriptions spent and weighed: **Usage**, the AI API chosen — the same
+figures, for their subscriptions only. The spend is the one their [AI budget](./ai-inference.mdx#its-plans-the-ai-budget)
+is counted in.
+
+![The usage of an AI API, on the portal](/img/screens/portal-usage-ai.png)
+
+## Reading the figures
+
+- **A spend is a cost, not a price.** It is what the calls cost at the prices of the providers; what the
+  consumers pay is the pricing of their plans, invoiced by the payment provider.
+- **A footprint is an estimate**, the middle of a range that can be wide: a trend and an order of
+  magnitude, to compare models, APIs and months — not a measure.
+- The figures are kept as the AI usage is: 90 days call by call, then by the hour and by the day as long
+  as the rollups (400 days by default) — **Gateway › Ingestion › Retention**.
+- In the admin API: `GET …/analytics/typed?api=<api>&from=&to=&subscription=`; the reports with
+  `GET …/reports/usage`.
