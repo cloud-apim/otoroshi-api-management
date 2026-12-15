@@ -16,6 +16,7 @@ import { normalizeDraft, parseSpec } from '../domain/model.js';
 import { GATEWAY_SCHEMES, withGatewaySecurity } from '../domain/gateway-security.js';
 import { aiOpenapi, eventsAsyncapi, typedEndpoints } from '../domain/typed-docs.js';
 import { budgetSummary } from '../domain/ai-budgets.js';
+import { typedQuotaSummary } from '../domain/typed-quotas.js';
 import { gatewaySettings, oto } from '../otoroshi/client.js';
 import { open as openSecret } from '../domain/secrets.js';
 import YAML from 'yaml';
@@ -71,6 +72,8 @@ function publicPlan(p, draft) {
     rate_limit: p.rateLimit.enabled ? { calls: p.rateLimit.calls, window_ms: p.rateLimit.windowMs } : null,
     // what each subscription of a plan of an AI api may spend
     ai_budget: draft.type === 'ai' ? budgetSummary(p) : null,
+    // the tool calls of a plan of an MCP server, the events of one of an event broker proxy
+    typed_quota: typedQuotaSummary(p, draft.type),
     // what really applies, never a theoretical total
     quota: { daily: p.quota.daily, monthly: p.quota.monthly },
     resources:

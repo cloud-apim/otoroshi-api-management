@@ -5,7 +5,7 @@ import { ListToolbar, Pager, useLocalPaging } from '../../shared/lists.jsx';
 import { api, usePortal } from '../context.jsx';
 import { pickLang, useI18n, usePortalText } from '../i18n.jsx';
 import { Template } from '../design.jsx';
-import { LifecycleBadge, SmallPager, SmallSearch, aiBudgetLabel, authLabel, priceLabel, quotaLabel, rateLabel, snippets, termLabel, typedSnippets } from '../common.jsx';
+import { LifecycleBadge, SmallPager, SmallSearch, aiBudgetLabel, windowsLabel, authLabel, priceLabel, quotaLabel, rateLabel, snippets, termLabel, typedSnippets } from '../common.jsx';
 import { SubscribeModal } from './Subscribe.jsx';
 import { Reviews } from './Reviews.jsx';
 import { Announcements } from './Announcements.jsx';
@@ -549,6 +549,24 @@ export function PlanCard({ plan, onSubscribe, user }) {
             <dt>{t('plan.monthly')}</dt>
             <dd>{quotaLabel(plan.quota?.monthly, t)}</dd>
           </div>
+          {plan.typed_quota?.tools && (
+            <div>
+              <dt>{t('plan.tools')}</dt>
+              <dd>{windowsLabel(plan.typed_quota.tools, t)}</dd>
+            </div>
+          )}
+          {plan.typed_quota?.published && (
+            <div>
+              <dt>{t('plan.published')}</dt>
+              <dd>{windowsLabel(plan.typed_quota.published, t)}</dd>
+            </div>
+          )}
+          {plan.typed_quota?.consumed && (
+            <div>
+              <dt>{t('plan.consumed')}</dt>
+              <dd>{windowsLabel(plan.typed_quota.consumed, t)}</dd>
+            </div>
+          )}
           {plan.ai_budget && (
             <div>
               <dt>{t('plan.aiBudget')}</dt>

@@ -9,6 +9,7 @@ import { DERIVED_PATHS, META, OWNER_MARKER } from './client.js';
 import { withKept } from './kept.js';
 import { backendPlugin } from '../domain/typed-backends.js';
 import { comparableBudget, derivedBudget, derivedBudgetId, normalizeAiBudget } from '../domain/ai-budgets.js';
+import { typedQuotaPlugin } from '../domain/typed-quotas.js';
 
 const MAX = 10000000; // what Otoroshi uses as "no limit" in a quota
 const DAY = 86400000;
@@ -300,7 +301,7 @@ export function planBase(plan, draft) {
     counter_failure: { mode: plan.counterFailure === 'deny' ? 'deny' : 'allow' },
     // one circuit breaker per route, shared by every caller, or one per consumer
     circuit_breaker_scope: plan.circuitBreaker === 'subscription' ? 'consumer' : 'route',
-    plugins: planPlugins(plan),
+    plugins: planPlugins(plan, draft),
   };
 }
 
@@ -367,10 +368,12 @@ export function threatFromPreset(c = {}) {
 // — and, on an adopted plan, the plugins it had of its own, the preset at its place among them
 export const presetBase = (tp) => ({ plugin: THREAT_PRESET, enabled: true, debug: false, include: [], exclude: [], config: threatPresetConfig(tp) });
 
-function planPlugins(plan) {
+function planPlugins(plan, draft) {
   const preset = plan.threatProtection?.enabled ? [presetBase(plan.threatProtection)] : [];
   const own = plan.ownPlugins || [];
-  const slots = own.some((p) => p.preset) ? own.flatMap((p) => (p.preset ? preset.map((x) => withKept(x, p.kept, [['plugin']])) : [p])) : [...own, ...preset];
+  // the quotas of tool calls or of events, counted by the plugins of the extensions
+  const quota = typedQuotaPlugin(plan, draft?.type);
+  const slots = [...(own.some((p) => p.preset) ? own.flatMap((p) => (p.preset ? preset.map((x) => withKept(x, p.kept, [['plugin']])) : [p])) : [...own, ...preset]), ...(quota ? [quota] : [])];
   if (!plan.flowRef && !slots.length) return null;
   return { plugins: slots, overrides: false, flow_ref: plan.flowRef || null };
 }

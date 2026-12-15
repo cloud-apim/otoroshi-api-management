@@ -191,7 +191,8 @@ one, and the next plan gets the call. Deprecated plans are served, and count.
 
 The calls are what the gateway counts. An MCP server counts one call for every message of its
 protocol — `initialize`, `tools/list`, `tools/call` alike —, an event broker proxy one for a publication
-of a batch, and one for a stream of events however long it lasts.
+of a batch, and one for a stream of events however long it lasts: their plans count their
+[tool calls and events](#tool-calls-and-events) too.
 
 Limits are **per subscription**, counted on its key: nothing is pooled between the subscriptions of
 an application or between plans — not even when the application calls every API with
@@ -233,6 +234,26 @@ keys written again when it is deployed. A subscription that spent its budget is 
 `400`, `budget exceeded`. The console shows what a subscription spent (its page, its subscription
 in the API), the portal what each one of the consumer spent (My apps › the quotas of a subscription),
 as the gateway counts it — `GET …/subscriptions/<sub>/budget`.
+
+### Tool calls and events
+
+A call of an MCP server is one message of its protocol, a call of an event broker proxy one
+publication of a batch or one stream: the quotas of calls cannot say how many tools were called, nor
+how many events went through. Their plans have quotas of their own, each subscription counting apart,
+a minute, the current day and the current month in UTC — empty, no limit:
+
+- **Tool calls**, for the plans of an MCP server: a tool call over the quota answers a tool error
+  (`the quota of tool calls is exceeded`); the other messages — `initialize`, `tools/list` — are not
+  tool calls, whatever the transport.
+- **Events published** and **events consumed**, for the plans of an event broker proxy: an event
+  published over the quota is not published, its result says so (`"published": false`), the others of
+  its batch are; a stream of events consumed — ndjson, Server-Sent Events, websocket — ends when its
+  quota is reached.
+
+The extensions count them, with a plugin a plan projects among its own — `McpToolsQuota` of the LLM
+extension, `EventBrokersQuota` of the Event Brokers extension, counting by
+`${apikey.metadata.apim_subscription_id}`. A gateway whose extension has no such plugin counts the calls
+only: the draft and its deployment are warned (`quota_plugin_missing`).
 
 ## Resource filtering
 

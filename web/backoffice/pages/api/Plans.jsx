@@ -80,6 +80,9 @@ export function newPlan(kind = 'apikey') {
   };
 }
 
+// a quota of a minute, a day, a month, in a few words
+const windowsText = (q) => [q?.perMinute && tr('{0} / minute', [fmtNumber(q.perMinute)]), q?.perDay && tr('{0} / day', [fmtNumber(q.perDay)]), q?.perMonth && tr('{0} / month', [fmtNumber(q.perMonth)])].filter(Boolean).join(' · ');
+
 function PlanSummary({ p, draft }) {
   return (
     <div className="col gap-6 small muted">
@@ -92,6 +95,16 @@ function PlanSummary({ p, draft }) {
         {p.quota.daily ? tr(' · {0} / day', [fmtNumber(p.quota.daily)]) : ''}
         {p.quota.monthly ? tr(' · {0} / month', [fmtNumber(p.quota.monthly)]) : ''}
       </div>
+      {draft.type === 'mcp' && (p.toolsQuota?.perMinute || p.toolsQuota?.perDay || p.toolsQuota?.perMonth) ? (
+        <div>
+          <Icon name="plug" size={13} /> {tr('tool calls: {0}', [windowsText(p.toolsQuota)])}
+        </div>
+      ) : null}
+      {draft.type === 'events' && ['published', 'consumed'].some((k) => windowsText(p.eventsQuota?.[k])) ? (
+        <div>
+          <Icon name="stream" size={13} /> {[windowsText(p.eventsQuota?.published) && tr('published: {0}', [windowsText(p.eventsQuota.published)]), windowsText(p.eventsQuota?.consumed) && tr('consumed: {0}', [windowsText(p.eventsQuota.consumed)])].filter(Boolean).join(' · ')}
+        </div>
+      ) : null}
       {draft.type === 'ai' && p.aiBudget?.mode && p.aiBudget.mode !== 'none' && (
         <div>
           <Icon name="spark" size={13} />{' '}
@@ -361,6 +374,27 @@ function PlanTerm({ term, paid, onChange }) {
           )}
         </>
       )}
+    </Setting>
+  );
+}
+
+// the quotas of a plan counted by the plugin of an extension: a minute, a day, a month — empty, no limit
+function WindowQuotas({ label, help, value, onChange }) {
+  const q = { perMinute: null, perDay: null, perMonth: null, ...(value || {}) };
+  const set = (k) => (v) => onChange({ ...q, [k]: v });
+  return (
+    <Setting label={label} help={help}>
+      <div className="row">
+        <Field label={tr('Per minute')}>
+          <NumberInput value={q.perMinute} onChange={set('perMinute')} placeholder={tr('unlimited')} />
+        </Field>
+        <Field label={tr('Daily')}>
+          <NumberInput value={q.perDay} onChange={set('perDay')} placeholder={tr('unlimited')} />
+        </Field>
+        <Field label={tr('Monthly')}>
+          <NumberInput value={q.perMonth} onChange={set('perMonth')} placeholder={tr('unlimited')} />
+        </Field>
+      </div>
     </Setting>
   );
 }
@@ -639,6 +673,30 @@ function PlanEditor({ value, draft, onSave, onClose }) {
       {section === 'limits' && (
         <div>
           {draft.type === 'ai' && <AiBudgetSetting value={p.aiBudget} budgets={refs.data?.aiBudgets || []} onChange={(v) => set({ aiBudget: v })} />}
+          {draft.type === 'mcp' && (
+            <WindowQuotas
+              label={tr('Tool calls')}
+              help={tr('what each subscription may call of the tools of the server; the other messages of the protocol (initialize, tools/list…) count as calls only. Counted by the LLM extension, the day and the month in UTC')}
+              value={p.toolsQuota}
+              onChange={(v) => set({ toolsQuota: v })}
+            />
+          )}
+          {draft.type === 'events' && (
+            <>
+              <WindowQuotas
+                label={tr('Events published')}
+                help={tr('what each subscription may publish; an event over the quota is not published, its result says so. Counted by the Event Brokers extension, the day and the month in UTC')}
+                value={p.eventsQuota?.published}
+                onChange={(v) => set({ eventsQuota: { ...p.eventsQuota, published: v } })}
+              />
+              <WindowQuotas
+                label={tr('Events consumed')}
+                help={tr('what each subscription may consume; a stream of events ends when its quota is reached')}
+                value={p.eventsQuota?.consumed}
+                onChange={(v) => set({ eventsQuota: { ...p.eventsQuota, consumed: v } })}
+              />
+            </>
+          )}
           <Setting label={tr('Rate limit')} help={tr('per credential — a credential has its own quotas, nothing is pooled')}>
             <Switch checked={p.rateLimit.enabled} onChange={(v) => setIn('rateLimit', { enabled: v })} label={tr('Limit the rate')} />
             {p.rateLimit.enabled && (

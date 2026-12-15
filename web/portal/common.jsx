@@ -78,6 +78,13 @@ export function rateLabel(plan, t, lang) {
   return t('plan.per', { n: fmtNumber(plan.rate_limit.calls), w: windowLabel(plan.rate_limit.window_ms, lang) });
 }
 
+// the quotas of tool calls or of events of a plan: a minute, a day, a month
+export function windowsLabel(q, t) {
+  return [q.per_minute ? t('plan.window.minute', { n: fmtNumber(q.per_minute) }) : null, q.per_day ? t('plan.window.day', { n: fmtNumber(q.per_day) }) : null, q.per_month ? t('plan.window.month', { n: fmtNumber(q.per_month) }) : null]
+    .filter(Boolean)
+    .join(' · ');
+}
+
 // what each subscription of a plan of an AI api may spend, over its period
 export function aiBudgetLabel(b, t) {
   if (b.mode === 'reference') return t('plan.aiBudget.reference');

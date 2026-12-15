@@ -9,6 +9,7 @@ import { fieldProblems, normalizeFieldDefs } from './field-rules.js';
 import YAML from 'yaml';
 import { BACKEND_KINDS, defaultTypedBackend, typedBackendProblems, typedConfig } from './typed-backends.js';
 import { aiBudgetProblems, defaultAiBudget, normalizeAiBudget } from './ai-budgets.js';
+import { defaultEventsQuota, defaultToolsQuota, normalizeEventsQuota, normalizeToolsQuota, typedQuotaProblems } from './typed-quotas.js';
 
 export const AUTH_KINDS = ['keyless', 'apikey', 'jwt', 'mtls', 'oauth2-local', 'oauth2-remote'];
 
@@ -263,6 +264,10 @@ export function defaultPlan(overrides = {}) {
     threatProtection: defaultThreatProtection(),
     // the AI budget of a plan of an AI inference api: what each subscription may spend (ai-budgets.js)
     aiBudget: defaultAiBudget(),
+    // the tool calls of a plan of an MCP server, the events of a plan of an event broker proxy, each
+    // subscription counting apart (typed-quotas.js)
+    toolsQuota: defaultToolsQuota(),
+    eventsQuota: defaultEventsQuota(),
     // catalogue: never projected
     visibility: 'public',
     acl: [],
@@ -437,6 +442,8 @@ export function normalizeDraft(input = {}) {
     plan.term = normalizeTerm(p.term);
     plan.threatProtection = { ...defaultThreatProtection(), ...(p.threatProtection || {}) };
     plan.aiBudget = normalizeAiBudget(p.aiBudget);
+    plan.toolsQuota = normalizeToolsQuota(p.toolsQuota);
+    plan.eventsQuota = normalizeEventsQuota(p.eventsQuota);
     plan.threatProtection.loginPaths = asArray(plan.threatProtection.loginPaths).map(String).filter((x) => x.trim());
     plan.acl = asArray(p.acl);
     plan.selection = asArray(p.selection).map((c) => ({ path: String(c?.path || ''), value: c?.value ?? '' }));
@@ -510,6 +517,7 @@ export function validateDraft(draft) {
   d.plans.forEach((p, i) => {
     if (!AUTH_KINDS.includes(p.auth.kind)) errors.push({ path: `plans[${i}].auth.kind`, message: 'unknown auth kind' });
     aiBudgetProblems(p, d.type).forEach((message) => errors.push({ path: `plans[${i}].aiBudget`, message }));
+    typedQuotaProblems(p, d.type).forEach((message) => errors.push({ path: `plans[${i}]`, message }));
     if (p.unit !== 'calls')
       errors.push({
         path: `plans[${i}].unit`,

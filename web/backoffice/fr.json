@@ -2724,5 +2724,17 @@
   "day": "jour",
   "week": "semaine",
   "month": "mois",
-  "year": "an"
+  "year": "an",
+  "Tool calls": "Appels d'outils",
+  "what each subscription may call of the tools of the server; the other messages of the protocol (initialize, tools/list…) count as calls only. Counted by the LLM extension, the day and the month in UTC": "ce que chaque souscription peut appeler des outils du serveur ; les autres messages du protocole (initialize, tools/list…) ne comptent que comme appels. Compté par l'extension LLM, le jour et le mois en UTC",
+  "Events published": "Événements publiés",
+  "what each subscription may publish; an event over the quota is not published, its result says so. Counted by the Event Brokers extension, the day and the month in UTC": "ce que chaque souscription peut publier ; un événement hors quota n'est pas publié, son résultat le dit. Compté par l'extension Event Brokers, le jour et le mois en UTC",
+  "Events consumed": "Événements consommés",
+  "what each subscription may consume; a stream of events ends when its quota is reached": "ce que chaque souscription peut consommer ; un flux d'événements se termine quand son quota est atteint",
+  "Per minute": "Par minute",
+  "tool calls: {0}": "appels d'outils : {0}",
+  "consumed: {0}": "consommés : {0}",
+  "{0} / minute": "{0} / minute",
+  "{0} / day": "{0} / jour",
+  "{0} / month": "{0} / mois"
 }

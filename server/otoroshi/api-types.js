@@ -5,7 +5,8 @@
 // created from the console, and a draft or a deployment of one is warned — the gateway would not serve it.
 
 import { gatewayPlugins } from './client.js';
-import { API_TYPES, normalizeDraft } from '../domain/model.js';
+import { API_TYPES, SERVED_STATUSES, normalizeDraft } from '../domain/model.js';
+import { EVENTS_QUOTA_PLUGIN, TOOLS_QUOTA_PLUGIN, typedQuotaPlugin } from '../domain/typed-quotas.js';
 
 const AI_PLUGINS = 'cp:otoroshi_plugins.com.cloud.apim.otoroshi.extensions.aigateway.plugins';
 const EVENTS_PLUGINS = 'cp:otoroshi_plugins.com.cloud.apim.otoroshi.extensions.eventbrokers.plugins';
@@ -31,11 +32,20 @@ export async function typeAvailable(type) {
   return (await apiTypes()).find((t) => t.type === type)?.available ?? false;
 }
 
-// a draft whose type the gateway does not serve: nothing said when its catalog cannot be read
+// a draft whose type the gateway does not serve, or whose plans count what its extension does not (the
+// quotas of tool calls and of events need a version of the extension with their plugin): nothing said when
+// the catalog of the gateway cannot be read
 export async function typeWarnings(draft) {
-  const { type } = normalizeDraft(draft);
-  const t = TYPES[type];
+  const d = normalizeDraft(draft);
+  const t = TYPES[d.type];
   if (!t?.plugin) return [];
-  if ((await typeAvailable(type)) !== false) return [];
-  return [{ path: 'type', code: 'extension_missing', message: `the gateway has no ${t.extension}: it cannot serve an api of the type ${t.label} — an operator installs the extension first` }];
+  const catalog = await gatewayPlugins().catch(() => []);
+  if (!catalog.length) return [];
+  const has = (id) => catalog.some((p) => p.id === id);
+  if (!has(t.plugin)) return [{ path: 'type', code: 'extension_missing', message: `the gateway has no ${t.extension}: it cannot serve an api of the type ${t.label} — an operator installs the extension first` }];
+  const counting = d.plans.filter((p) => SERVED_STATUSES.includes(p.status) && typedQuotaPlugin(p, d.type)).map((p) => `"${p.name}"`);
+  const plugin = d.type === 'mcp' ? TOOLS_QUOTA_PLUGIN : EVENTS_QUOTA_PLUGIN;
+  if (counting.length && !has(plugin))
+    return [{ path: 'plans', code: 'quota_plugin_missing', message: `the ${t.extension} of the gateway cannot count the ${d.type === 'mcp' ? 'tool calls' : 'events'} of the plan${counting.length > 1 ? 's' : ''} ${counting.join(', ')}: a version with its quotas plugin is needed — meanwhile only the calls are counted` }];
+  return [];
 }
