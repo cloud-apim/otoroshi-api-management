@@ -316,6 +316,14 @@ r.put('/workspaces/:ws/shared-entity-kinds', async ({ ctx, params, body }) => {
   return usable.setExcludedKinds(c, c.workspace, body?.excluded);
 });
 
+// what the backends of an api of a type may reference, field by field: the usable providers and
+// models of an AI backend, the virtual servers, tool functions and connectors of an MCP one, the broker
+// connections of the channels of an event one
+r.get('/workspaces/:ws/backend-references/:kind', async ({ ctx, params }) => {
+  const c = await ws(ctx, params);
+  return usable.backendOptions(c.workspace.id, params.kind);
+});
+
 // what the plans of a workspace may reference on the gateway, by what they pick: its usable JWT
 // verifiers, auth modules, key pairs and CAs
 r.get('/workspaces/:ws/gateway-references', async ({ ctx, params }) => {
@@ -1008,6 +1016,7 @@ r.get('/workspaces/:ws/apis/:api/adoptable-routes', async ({ ctx, params }) => {
 r.post('/workspaces/:ws/apis/:api/design/openapi', async ({ ctx, params, body, query }) => {
   const c = await ws(ctx, params);
   const api = await apiOf(c, params, { manage: true });
+  if (normalizeDraft(api.draft).type !== 'http') throw badRequest('an OpenAPI specification designs the resources of an http api: the backends of this one are plugins of the gateway');
   const dryRun = query.get('dry_run') === 'true';
   const url = body.url ? String(body.url).trim() : null;
   const content = body.content ?? (url ? await fetchSpecification(url) : null);
@@ -1406,7 +1415,7 @@ r.post('/workspaces/:ws/adopt', async ({ ctx, params, body }) => {
   const madeUsable = await usable
     .makeUsable(
       c.workspace.id,
-      { plugins: normalizeDraft(created.draft).flows.flatMap((f) => f.plugins || []), plans: normalizeDraft(created.draft).plans, routes: normalizeDraft(created.draft).adoptedRoutes.ids },
+      { plugins: normalizeDraft(created.draft).flows.flatMap((f) => f.plugins || []), plans: normalizeDraft(created.draft).plans, routes: normalizeDraft(created.draft).adoptedRoutes.ids, backends: normalizeDraft(created.draft).backends },
       { by: ctx.user?.email || 'adoption' }
     )
     .catch(() => []);

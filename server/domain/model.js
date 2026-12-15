@@ -7,6 +7,7 @@ import { newId } from '../db/index.js';
 import { readCertificate } from './pki.js';
 import { fieldProblems, normalizeFieldDefs } from './field-rules.js';
 import YAML from 'yaml';
+import { BACKEND_KINDS, defaultTypedBackend, typedBackendProblems, typedConfig } from './typed-backends.js';
 
 export const AUTH_KINDS = ['keyless', 'apikey', 'jwt', 'mtls', 'oauth2-local', 'oauth2-remote'];
 
@@ -281,17 +282,27 @@ export function defaultPlan(overrides = {}) {
   };
 }
 
+// the resource of the backend of a new api of a type: the whole base url, or its endpoint for an MCP server
+const TYPED_RESOURCES = {
+  ai: { name: 'OpenAI-compatible API', path: '/' },
+  mcp: { name: 'MCP endpoint', path: '/mcp' },
+  events: { name: 'Channels', path: '/' },
+};
+
 export function defaultDraft({ type, domain, contextPath } = {}) {
-  const backend = defaultBackend();
-  const flow = defaultFlow();
+  const typed = API_TYPES.includes(type) && type !== 'http' ? type : null;
+  const backend = typed ? { id: newId('backend'), ...defaultTypedBackend(typed) } : defaultBackend();
+  // the plugin of a typed backend answers itself: nothing to set on a request to an HTTP backend
+  const flow = typed ? defaultFlow({ plugins: [] }) : defaultFlow();
+  const resource = typed ? defaultResource(backend.id, flow.id, TYPED_RESOURCES[typed]) : defaultResource(backend.id, flow.id);
   return {
-    type: API_TYPES.includes(type) ? type : 'http',
+    type: typed || 'http',
     // stripContextPath: the backends receive the path without the context path — the public prefix
     // of the api, which they do not know about
     entrypoint: { domain: domain || 'api.oto.tools', contextPath: contextPath ?? '/', stripContextPath: false },
     backends: [backend],
     flows: [flow],
-    resources: [defaultResource(backend.id, flow.id)],
+    resources: [resource],
     // the routes of the gateway the api serves without owning them (adopted-routes.js)
     adoptedRoutes: defaultAdoptedRoutes(),
     plans: [],
@@ -370,9 +381,14 @@ export function normalizeDraft(input = {}) {
   d.type = API_TYPES.includes(input.type) ? input.type : input.type ? String(input.type) : 'http';
   d.entrypoint.stripContextPath = d.entrypoint.stripContextPath === true;
   d.adoptedRoutes = normalizeAdoptedRoutes(input.adoptedRoutes);
-  d.backends = asArray(input.backends ?? base.backends).map((b) => ({
+  d.backends = asArray(input.backends ?? base.backends).map((b) =>
+    // a backend that is a plugin of an extension: what it serves, no target
+    BACKEND_KINDS.includes(b.kind) && b.kind !== 'http'
+      ? { id: b.id || newId('backend'), name: b.name || b.kind, kind: b.kind, [b.kind]: typedConfig(b.kind, b[b.kind]), ...keptOn(b) }
+      : {
     ...defaultBackend(),
     ...b,
+    kind: 'http',
     id: b.id || newId('backend'),
     targets: asArray(b.targets).map((t) => ({
       hostname: t.hostname || 'localhost',
@@ -382,7 +398,7 @@ export function normalizeDraft(input = {}) {
       ...keptOn(t),
     })),
     timeouts: { ...defaultBackend().timeouts, ...(b.timeouts || {}) },
-  }));
+  });
   d.flows = asArray(input.flows ?? base.flows).map((f) => ({
     id: f.id || newId('flow'),
     name: f.name || f.id || 'flow',
@@ -450,8 +466,13 @@ export function validateDraft(draft) {
   // an api that adopts routes of the gateway may have no resource, nor backend, of its own
   const adopts = d.adoptedRoutes.ids.length > 0;
   if (!d.backends.length && !(adopts && !d.resources.length)) errors.push({ path: 'backends', message: 'at least one backend is required' });
+  // the backends of an api are of its type: HTTP backends for an http api, plugins of an extension for
+  // the others
+  const kind = API_TYPES.includes(d.type) ? d.type : 'http';
   d.backends.forEach((b, i) => {
-    if (!b.targets.length) errors.push({ path: `backends[${i}].targets`, message: `backend "${b.name}" has no target` });
+    if (b.kind !== kind) errors.push({ path: `backends[${i}].kind`, message: `backend "${b.name}" is a ${b.kind} backend: the backends of a ${kind} api are ${kind} backends` });
+    else if (b.kind === 'http' && !b.targets.length) errors.push({ path: `backends[${i}].targets`, message: `backend "${b.name}" has no target` });
+    else if (b.kind !== 'http') typedBackendProblems(b).forEach((message) => errors.push({ path: `backends[${i}]`, message }));
   });
   if (!d.resources.length && !adopts) errors.push({ path: 'resources', message: 'at least one resource is required, or an adopted route' });
   d.resources.forEach((r, i) => {
@@ -461,6 +482,13 @@ export function validateDraft(draft) {
       errors.push({ path: `resources[${i}].flowId`, message: `resource "${r.name}" points to an unknown flow` });
     if (!r.path || !r.path.startsWith('/'))
       errors.push({ path: `resources[${i}].path`, message: `resource "${r.name}" path must start with /` });
+    // the plugins of an AI inference proxy and of an event broker proxy sit on a path and add theirs
+    // under it (…/chat/completions, …/channels/<name>/events): the resource matches what is under its path
+    const served = d.backends.find((b) => b.id === r.backendId);
+    if (r.exact && ['ai', 'events'].includes(served?.kind))
+      errors.push({ path: `resources[${i}].exact`, message: `resource "${r.name}": its backend adds its own paths under ${r.path} — the resource matches its path and what is under it, not its path exactly` });
+    if (r.methods?.length && ['ai', 'events'].includes(served?.kind))
+      warnings.push({ path: `resources[${i}].methods`, code: 'typed_methods', message: `resource "${r.name}": its backend answers several methods under ${r.path} (GET and POST) — only ${r.methods.join(', ')} reach it` });
   });
   d.flows.forEach((f) =>
     f.plugins.forEach((p) => {

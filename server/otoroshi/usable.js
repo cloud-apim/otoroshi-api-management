@@ -18,6 +18,7 @@ import { db } from '../db/index.js';
 import { badRequest } from '../http/router.js';
 import { audit } from '../domain/audit.js';
 import { normalizeDraft } from '../domain/model.js';
+import { BACKEND_REFERENCES, backendReferences } from '../domain/typed-backends.js';
 import { registerTaskHandler } from '../domain/tasks.js';
 import { gatewayPlugins, oto, OWNER_MARKER, META } from './client.js';
 
@@ -318,6 +319,32 @@ export async function planReferenceProblems(workspaceId, plans) {
   return problems;
 }
 
+// the references of the backends of a draft that are plugins of an extension — providers, models, tools,
+// MCP connectors, broker connections — that a workspace may not make, as for the plugins
+export async function backendReferenceProblems(workspaceId, backends) {
+  const refs = (backends || []).flatMap((b, i) => backendReferences(b).map((r) => ({ ...r, backend: b, i })));
+  if (!refs.length) return [];
+  const usable = await selection(workspaceId);
+  const problems = [];
+  for (const r of refs) {
+    const live = await candidates(r.type).catch(() => null);
+    for (const id of r.ids) {
+      const u = usable.find((x) => x.type === r.type && x.id === id);
+      const at = `backends[${r.i}].${r.backend.kind}.${r.path}`;
+      if (!u) problems.push({ path: at, message: `backend "${r.backend.name}" references the ${r.label} ${id}, which this workspace may not use — make it usable in Workspace settings › Gateway entities` });
+      else if (u.scope !== 'shared' && live && !live.some((e) => e.id === id)) problems.push({ path: at, message: `backend "${r.backend.name}" references the ${r.label} ${id}, which the gateway no longer has` });
+    }
+  }
+  return problems;
+}
+
+// what the backends of a kind may reference, field by field: the usable entities of each type
+export async function backendOptions(workspaceId, kind) {
+  const refs = BACKEND_REFERENCES[kind];
+  if (!refs) throw badRequest(`no backend of the kind ${kind}: ${Object.keys(BACKEND_REFERENCES).join(', ')}`);
+  return Promise.all(refs.map(async (r) => ({ field: r.field, type: r.type, label: r.label, single: !!r.single, options: await usableOf(workspaceId, r.type).catch(() => []) })));
+}
+
 // the usable entities of a type, as a plan picks them: their names as the gateway says them now
 export async function usableOf(workspaceId, type) {
   const live = await candidates(type, { fresh: true }).catch(() => null);
@@ -332,11 +359,12 @@ export async function usableOf(workspaceId, type) {
 // ---------------------------------------------------------------- what references an entity
 
 // the references of a list of plugins, of plans and of adopted routes, by type: [{ type, ids }]
-function referencesOfAll({ plugins = [], plans = [], routes = [] }, catalog, known) {
+function referencesOfAll({ plugins = [], plans = [], routes = [], backends = [] }, catalog, known) {
   return [
     ...(known ? [...referencesOf(plugins, catalog, known)].map((r) => ({ type: r.type, ids: r.ref.ids })) : []),
     ...plans.flatMap(planReferences),
     ...(routes.length ? [{ type: ROUTES, ids: routes }] : []),
+    ...backends.flatMap((b) => backendReferences(b).map((r) => ({ type: r.type, ids: r.ids }))),
   ];
 }
 
@@ -355,11 +383,11 @@ export async function referencing(workspaceId, type, id) {
     where a.workspace_id = ${workspaceId} order by a.name, a.version`;
   for (const a of apis) {
     const draft = normalizeDraft(a.draft);
-    const inDraft = hits(referencesOfAll({ plugins: draftPlugins(a.draft), plans: draft.plans, routes: draft.adoptedRoutes.ids }, catalog, known));
+    const inDraft = hits(referencesOfAll({ plugins: draftPlugins(a.draft), plans: draft.plans, routes: draft.adoptedRoutes.ids, backends: draft.backends }, catalog, known));
     const d = a.deployed;
     const deployedPlugins = d ? [...draftPlugins(d.draft || {}), ...Object.values(d.policyGroups || {}).flatMap((g) => g.plugins || [])] : [];
     const deployedDraft = normalizeDraft(d?.draft || {});
-    const inDeployed = !!d && hits(referencesOfAll({ plugins: deployedPlugins, plans: deployedDraft.plans, routes: deployedDraft.adoptedRoutes.ids }, catalog, known));
+    const inDeployed = !!d && hits(referencesOfAll({ plugins: deployedPlugins, plans: deployedDraft.plans, routes: deployedDraft.adoptedRoutes.ids, backends: deployedDraft.backends }, catalog, known));
     if (inDraft || inDeployed) out.push({ kind: 'api', id: a.id, name: a.name, version: a.version, draft: inDraft, deployed: inDeployed });
   }
   for (const g of await db`select id, name, draft from policy_groups where workspace_id = ${workspaceId} order by name`) {
@@ -440,13 +468,13 @@ export async function setExcludedKinds(ctx, workspace, types) {
 // The entities that plugins and plans reference, made usable in a workspace — those the gateway has:
 // what already runs on the gateway, an API adopted from it, the drafts of an installation that
 // upgrades. Idempotent. [{ type, id, name }] made usable now
-export async function makeUsable(workspaceId, { plugins = [], plans = [], routes = [] }, { by = null } = {}) {
-  if (!plugins.some((p) => p?.plugin && p.config && typeof p.config === 'object' && Object.keys(p.config).length) && !plans.some((p) => planReferences(p).length) && !routes.length) return [];
+export async function makeUsable(workspaceId, { plugins = [], plans = [], routes = [], backends = [] }, { by = null } = {}) {
+  if (!plugins.some((p) => p?.plugin && p.config && typeof p.config === 'object' && Object.keys(p.config).length) && !plans.some((p) => planReferences(p).length) && !routes.length && !backends.some((b) => backendReferences(b).length)) return [];
   const catalog = await gatewayPlugins();
   const known = await gatewayTypes();
   if (!catalog.length || !known?.size) throw new Error('the gateway does not answer: its plugins and its kinds are needed');
   const made = [];
-  for (const { type, ids } of referencesOfAll({ plugins, plans, routes }, catalog, known)) {
+  for (const { type, ids } of referencesOfAll({ plugins, plans, routes, backends }, catalog, known)) {
     if (!known.has(type)) continue;
     const live = await candidates(type);
     if (!live) throw new Error('the gateway does not answer: its entities are needed');

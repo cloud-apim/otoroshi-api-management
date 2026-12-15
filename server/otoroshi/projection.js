@@ -7,6 +7,7 @@ import { normalizeDraft } from '../domain/model.js';
 import { certificateKey, readCertificate } from '../domain/pki.js';
 import { DERIVED_PATHS, META, OWNER_MARKER } from './client.js';
 import { withKept } from './kept.js';
+import { backendPlugin } from '../domain/typed-backends.js';
 
 const MAX = 10000000; // what Otoroshi uses as "no limit" in a quota
 const DAY = 86400000;
@@ -62,12 +63,46 @@ export function backendBase(b) {
 }
 
 function backendJson(b) {
+  if (b.kind && b.kind !== 'http') return typedBackendJson(b);
   const { name, backend } = withKept(backendBase(b), b.kept);
   return { id: b.id, name, backend: { targets: b.targets.map((t, i) => withKept(targetBase(t, i), t.kept)), ...backend }, client: `client_${b.id}` };
 }
 
 function clientJson(b) {
+  if (b.kind && b.kind !== 'http') return { id: `client_${b.id}`, name: `client of ${b.name}`, client: typedBackendBase(b).client };
   return { id: `client_${b.id}`, name: `client of ${b.name}`, client: withKept(backendBase(b), b.kept).client };
+}
+
+// A backend that is a plugin of an extension answers the calls itself: the gateway still wants an HTTP
+// backend on the route, which it never calls (as the Events Studio makes them). Its timeouts are the
+// ones of the answers of the plugin — a completion streamed, events consumed over SSE or a websocket
+const UNCALLED = { hostname: 'request.otoroshi.io', port: 443, tls: true, weight: 1 };
+const TYPED_TIMEOUTS = { ai: 600000, mcp: 600000, events: 86400000 };
+export function typedBackendBase(b) {
+  const long = TYPED_TIMEOUTS[b.kind] || 600000;
+  // one attempt: the gateway makes none with no retry at all
+  const base = backendBase({ name: b.name, retries: 1, timeouts: { callMs: long, connectionMs: 10000, idleMs: long } });
+  return { ...base, client: { ...base.client, call_and_stream_timeout: long } };
+}
+
+function typedBackendJson(b) {
+  const { name, backend } = typedBackendBase(b);
+  return { id: b.id, name, backend: { targets: [targetBase(UNCALLED, 0)], ...backend }, client: `client_${b.id}` };
+}
+
+// the routes of a backend that is a plugin get a flow of their own: the flow of the resource, then
+// the plugin
+export const typedFlowId = (r) => `${r.flowId || 'no_flow'}__${r.backendId}`;
+function typedFlows(draft) {
+  const typed = new Map(draft.backends.filter((b) => b.kind && b.kind !== 'http').map((b) => [b.id, b]));
+  const out = new Map();
+  for (const r of draft.resources) {
+    const b = typed.get(r.backendId);
+    if (!b || out.has(typedFlowId(r))) continue;
+    const f = draft.flows.find((x) => x.id === r.flowId);
+    out.set(typedFlowId(r), { id: typedFlowId(r), name: `${f?.name || 'no flow'} › ${b.name}`, plugins: [...(f?.plugins || []), backendPlugin(b)] });
+  }
+  return { typed, flows: [...out.values()] };
 }
 
 // a policy group reference is expanded inline, from the version the snapshot froze
@@ -579,12 +614,14 @@ export function buildOtoroshiApi(snapshot, { snapshotId, snapshotNumber, lifecyc
   const api = snapshot.api;
   const draft = withResources(normalizeDraft(snapshot.draft), snapshot.sharedResources);
   draft.__apiId = api.id;
+  const { typed, flows: pluginFlows } = typedFlows(draft);
+  const flowOf = (f) => flowJson(f, snapshot.policyGroups, { correlationId: draft.settings.correlationId !== false });
   return {
     ...withKept(apiBase(api, draft, { snapshotId, snapshotNumber, lifecycle }), draft.kept, API_OWNED),
     plans: draft.plans.map((p) => planJson(p, draft)),
-    routes: draft.resources.map(routeJson),
+    routes: draft.resources.map((r) => routeJson(typed.has(r.backendId) ? { ...r, flowId: typedFlowId(r) } : r)),
     backends: draft.backends.map(backendJson),
-    flows: draft.flows.map((f) => flowJson(f, snapshot.policyGroups, { correlationId: draft.settings.correlationId !== false })),
+    flows: [...draft.flows.map(flowOf), ...pluginFlows.map(flowOf)],
     clients_backend_config: draft.backends.map(clientJson),
   };
 }

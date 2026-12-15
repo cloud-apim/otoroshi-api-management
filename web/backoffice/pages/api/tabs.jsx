@@ -300,9 +300,11 @@ export function ResourcesTab({ api, draft, setDraft, readOnly }) {
           <h3 className="grow">{tr('Resources')}</h3>
           {!readOnly && (
             <div className="row gap-8">
-              <button className="btn sm" onClick={() => setDesigning(true)}>
-                <Icon name="doc" /> {tr('From an OpenAPI…')}
-              </button>
+              {(!draft.type || draft.type === 'http') && (
+                <button className="btn sm" onClick={() => setDesigning(true)}>
+                  <Icon name="doc" /> {tr('From an OpenAPI…')}
+                </button>
+              )}
               <button className="btn sm" onClick={() => setEditing({ id: rid('res'), name: '', description: '', path: '/', methods: [], exact: false, stripPath: true, backendId: draft.backends[0]?.id, flowId: draft.flows[0]?.id || null, enabled: true })}>
                 <Icon name="plus" /> {tr('Add resource')}
               </button>

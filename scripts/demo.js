@@ -6,6 +6,8 @@
 //  - the texts of the default portal, in English and French
 //  - the Otoroshi data exporter that feeds the ingester
 //  - routes another team wrote for the APIs only, adoptable in the default workspace (Otoroshi 18.3)
+//  - scripts/demo-typed.js: an api of each type the extensions of the gateway serve, on what a platform
+//    team made there
 //  - a (fake) Stripe account linked to the default workspace, for its paid plans
 //  - then scripts/demo-activity.js: the gateway caught up, an event-driven api, a dictionary, a shared
 //    resource, the catalogue of the portal, and activity for every dashboard
@@ -177,6 +179,9 @@ if (entities.gateway && !(await call('GET', '/workspaces/default/shared-resource
     console.warn(`default   shared entity: ${e.message}`);
   }
 }
+
+// the apis of the extensions of the gateway: an AI inference proxy, an MCP server, an event broker proxy
+await import('./demo-typed.js');
 
 // what the screens show beyond the apis: an event-driven api, a dictionary, a shared resource, the
 // catalogue of the portal, and activity for every dashboard

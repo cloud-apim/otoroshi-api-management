@@ -1,0 +1,92 @@
+#!/usr/bin/env bun
+// The apis of the extensions of the gateway, for the demo (imported by scripts/demo.js), idempotently:
+// what a platform team made on the gateway — an AI provider, a tool and the MCP virtual server that
+// serves it, a Redis connection — usable in the default workspace, and an api of each type on them,
+// published and deployed. Only the types the gateway serves.
+
+const URL = (process.env.APIM_URL || 'http://localhost:9000').replace(/\/$/, '');
+const TOKEN = process.env.APIM_TOKEN || 'apim-admin-token';
+const OTOROSHI = (process.env.OTOROSHI_DEMO_URL || 'http://localhost:8080').replace(/\/$/, '');
+const WS = 'default';
+
+async function call(method, path, body) {
+  const res = await fetch(`${URL}/api${path}`, { method, headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' }, body: body !== undefined ? JSON.stringify(body) : undefined });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(`${method} ${path}: ${res.status} ${data?.error || ''} ${data?.details?.errors?.map((e) => e.message).join(', ') || ''}`);
+  return data;
+}
+const otoroshi = async (method, path, body) => {
+  const res = await fetch(`${OTOROSHI}${path}`, {
+    method,
+    headers: { host: 'otoroshi-api.oto.tools', authorization: `Basic ${btoa('apim-admin-client:apim-admin-secret')}`, 'content-type': 'application/json' },
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+  return res.ok ? res.json().catch(() => null) : null;
+};
+
+const AI = '/apis/ai-gateway.extensions.cloud-apim.com/v1';
+const EB = '/apis/event-brokers.extensions.cloud-apim.com/v1';
+const served = Object.fromEntries((await call('GET', '/gateway/api-types')).map((t) => [t.type, t.available === true]));
+
+// an entity of the platform team on the gateway, from the template of its kind
+async function entity(path, id, template, patch) {
+  if (await otoroshi('GET', `${path}/${id}`)) return false;
+  const base = await otoroshi('GET', `${path}/${template}`);
+  if (!base) return false;
+  await otoroshi('POST', path, { ...base, ...patch(base), id });
+  return true;
+}
+
+const usable = [];
+if (served.ai) {
+  if (await entity(`${AI}/providers`, 'demo_assistant_provider', '_template', (b) => ({ name: 'Assistant models', description: 'the models of the assistant, written by the platform team — try it with "mock_response" in the body', connection: { ...b.connection, token: 'not-a-real-key' }, options: { ...b.options, model: 'gpt-4o-mini' } })))
+    console.log('gateway   AI provider Assistant models');
+  usable.push({ type: 'ai-gateway.extensions.cloud-apim.com/providers', id: 'demo_assistant_provider' });
+}
+if (served.mcp) {
+  const forecast = "'inline module';\nexports.tool_call = function(args_str) { const args = JSON.parse(args_str); return JSON.stringify({ city: args.city, forecast: 'sunny', temperature: 21 }); };";
+  if (await entity(`${AI}/tool-functions`, 'demo_tool_forecast', '_template', () => ({ name: 'forecast', description: 'the weather forecast of a city', parameters: { city: { type: 'string', description: 'the city' } }, required: ['city'], backend: { kind: 'QuickJs', options: { jsPath: forecast } } })))
+    console.log('gateway   tool function forecast');
+  if (await entity(`${AI}/mcp-virtual-servers`, 'demo_platform_tools', '_template', (b) => ({ name: 'Platform tools', description: 'the tools of the platform team', config: { ...(b.config || {}), refs: ['demo_tool_forecast'], emit_audit_events: true } })))
+    console.log('gateway   MCP virtual server Platform tools');
+  usable.push({ type: 'ai-gateway.extensions.cloud-apim.com/mcp-virtual-servers', id: 'demo_platform_tools' });
+}
+if (served.events) {
+  if (await entity(`${EB}/event-broker-connections`, 'demo_redis', '_template?broker=redis', (b) => ({ name: 'Shop Redis', description: 'the Redis of the shop', settings: { ...b.settings, uri: 'redis://redis:6379', mode: 'streams' } })))
+    console.log('gateway   broker connection Shop Redis');
+  usable.push({ type: 'event-brokers.extensions.cloud-apim.com/event-broker-connections', id: 'demo_redis' });
+}
+if (usable.length) {
+  const now = await call('GET', `/workspaces/${WS}/gateway-entities`);
+  const missing = usable.filter((u) => !now.usable.some((x) => x.type === u.type && x.id === u.id));
+  if (missing.length) {
+    const items = now.usable.filter((u) => u.scope === 'workspace').map((u) => ({ type: u.type, id: u.id }));
+    await call('PUT', `/workspaces/${WS}/gateway-entities`, { items: [...items, ...missing] });
+    console.log(`default   ${missing.length} entities of the platform team usable by its apis`);
+  }
+}
+
+// an api of a type on them: its backend, a plan of API keys, published and deployed
+async function typedApi(type, { name, description, domain, contextPath, backend, tags }) {
+  const all = await call('GET', `/workspaces/${WS}/apis?type=${type}`);
+  if (all.some((a) => a.name === name)) return;
+  const created = await call('POST', `/workspaces/${WS}/apis`, { name, description, type, domain, contextPath, tags, withDefaultPlan: true });
+  const { draft } = await call('GET', `/workspaces/${WS}/apis/${created.id}`);
+  draft.backends[0] = { ...draft.backends[0], name: 'platform', [type]: { ...draft.backends[0][type], ...backend } };
+  await call('PUT', `/workspaces/${WS}/apis/${created.id}/draft`, draft);
+  await call('POST', `/workspaces/${WS}/apis/${created.id}/publish`, { comment: 'on the gateway of the platform team', deploy: true });
+  console.log(`default   ${name}, an api of the type ${type}, deployed`);
+}
+if (served.ai)
+  await typedApi('ai', { name: 'Assistant', description: 'An OpenAI-compatible API: chat, completions, models — the models of the platform', domain: 'assistant.oto.tools', contextPath: '/v1', tags: ['ai'], backend: { providers: ['demo_assistant_provider'] } });
+if (served.mcp)
+  await typedApi('mcp', { name: 'Platform tools', description: 'The tools of the platform, for your agents: an MCP server', domain: 'tools.oto.tools', contextPath: '/', tags: ['mcp'], backend: { server: 'demo_platform_tools' } });
+if (served.events)
+  await typedApi('events', {
+    name: 'Shop events',
+    description: 'The orders of the shop as they happen: publish, consume, stream',
+    domain: 'events.oto.tools',
+    contextPath: '/v1',
+    tags: ['events'],
+    backend: { channels: [{ name: 'orders', description: 'the orders of the shop', enabled: true, operations: ['publish', 'subscribe'], connection: 'demo_redis', options: { stream: 'shop-orders' }, allowedTopics: [] }] },
+  });

@@ -1,0 +1,230 @@
+// The backends of the apis whose type is not http, through the gateway: what the platform team made on
+// it — an AI provider, a tool function, a broker connection — made usable in a workspace, an api of each
+// type whose backend picks it, deployed and called with the API key of a subscription:
+//  - an AI inference proxy: the models, a chat completion (answered by the mock of the LLM extension);
+//  - an MCP server, a virtual server of the gateway: its tools listed, one called;
+//  - an event broker proxy: its channels, an event published to Redis and consumed.
+// A backend that references what the workspace may not use is refused.
+//
+// Needs the docker stack (mise run up) with the LLM and Event Brokers extensions on the gateway
+// (OTOROSHI_EXTENSIONS) and its Redis.
+
+import { describe, test, expect, beforeAll, afterAll, setDefaultTimeout } from 'bun:test';
+
+setDefaultTimeout(120000);
+
+const { config } = await import('../server/config.js');
+config.port = parseInt(process.env.APIM_TEST_PORT || '9117', 10);
+config.workers.enabled = false;
+config.adminToken = 'typed-backends-token';
+
+const { start } = await import('../server/main.js');
+const { oto } = await import('../server/otoroshi/client.js');
+
+const RUN = Date.now().toString(36);
+const WS = `typed-${RUN}`;
+const ROOT = `http://localhost:${config.port}`;
+const GATEWAY = process.env.OTOROSHI_GATEWAY || 'http://localhost:8080';
+const AI = '/apis/ai-gateway.extensions.cloud-apim.com/v1';
+const EB = '/apis/event-brokers.extensions.cloud-apim.com/v1';
+const ids = { provider: `provider_${RUN}`, tool: `tool_${RUN}`, server: `mcp_server_${RUN}`, connection: `connection_${RUN}` };
+let server;
+
+async function call(method, path, body) {
+  const res = await fetch(`${ROOT}/api${path}`, { method, headers: { authorization: 'Bearer typed-backends-token', 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  return { status: res.status, body: await res.json().catch(() => null) };
+}
+async function ok(method, path, body) {
+  const r = await call(method, path, body);
+  if (r.status >= 300) throw new Error(`${method} ${path} -> ${r.status} ${JSON.stringify(r.body)}`);
+  return r.body;
+}
+async function until(fn, ms = 45000) {
+  for (const end = Date.now() + ms; Date.now() < end; ) {
+    const v = await fn().catch(() => null);
+    if (v) return v;
+    await Bun.sleep(500);
+  }
+  return null;
+}
+
+server = await start();
+const types = await ok('GET', '/gateway/api-types');
+const served = (type) => types.find((t) => t.type === type)?.available === true;
+const apis = {};
+
+// an api of a type, its backend set, a plan of API keys, deployed; the bearer of a subscription
+async function deployed(type, name, backend, path) {
+  const created = await ok('POST', `/workspaces/${WS}/apis`, { name: `${name} ${RUN}`, type, domain: `${name.toLowerCase()}-${RUN}.oto.tools`, contextPath: '/v1' });
+  const draft = (await ok('GET', `/workspaces/${WS}/apis/${created.id}`)).draft;
+  draft.backends[0][type] = { ...draft.backends[0][type], ...backend };
+  draft.plans = [{ id: `plan_${type}_${RUN}`, name: 'Default', status: 'published', auth: { kind: 'apikey', config: {} } }];
+  const saved = await ok('PUT', `/workspaces/${WS}/apis/${created.id}/draft`, draft);
+  expect(saved.validation.errors).toEqual([]);
+  await ok('POST', `/workspaces/${WS}/apis/${created.id}/publish`, { comment: 'typed', deploy: true });
+  const sub = await ok('POST', `/workspaces/${WS}/subscriptions`, { api_id: created.id, plan_id: `plan_${type}_${RUN}`, application_id: ids.app });
+  const bearer = (await ok('GET', `/workspaces/${WS}/subscriptions/${sub.id}`)).credentials[0].bearer;
+  return { id: created.id, domain: `${name.toLowerCase()}-${RUN}.oto.tools`, bearer, path, draft: saved.draft };
+}
+const gw = (a, path, { method = 'GET', body, headers = {}, bearer = a.bearer } = {}) =>
+  fetch(`${GATEWAY}/v1${path}`, {
+    method,
+    headers: { host: a.domain, ...(bearer ? { authorization: `Bearer ${bearer}` } : {}), ...(body !== undefined ? { 'content-type': 'application/json' } : {}), ...headers },
+    body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body),
+  });
+
+beforeAll(async () => {
+  if (served('ai') || served('mcp')) {
+    const provider = await oto.getEntity(`${AI}/providers`, '_template');
+    await oto.upsertEntity(`${AI}/providers`, { ...provider, id: ids.provider, name: `Team provider ${RUN}`, connection: { ...provider.connection, token: 'not-a-real-key' }, options: { ...provider.options, model: 'gpt-4o-mini' } });
+    const tool = await oto.getEntity(`${AI}/tool-functions`, '_template');
+    await oto.upsertEntity(`${AI}/tool-functions`, {
+      ...tool,
+      id: ids.tool,
+      name: `greet_${RUN}`,
+      description: 'greets a person',
+      parameters: { name: { type: 'string', description: 'who to greet' } },
+      required: ['name'],
+      backend: { kind: 'QuickJs', options: { jsPath: "'inline module';\nexports.tool_call = function(args_str) { const args = JSON.parse(args_str); return 'hello ' + args.name; };" } },
+    });
+    // the MCP server the platform team made of it: the API exposes it as it is
+    const server = await oto.getEntity(`${AI}/mcp-virtual-servers`, '_template');
+    await oto.upsertEntity(`${AI}/mcp-virtual-servers`, { ...server, id: ids.server, name: `Team tools ${RUN}`, config: { ...(server.config || {}), refs: [ids.tool], emit_audit_events: true } });
+  }
+  if (served('events')) {
+    const connection = await oto.getEntity(`${EB}/event-broker-connections`, '_template?broker=redis');
+    await oto.upsertEntity(`${EB}/event-broker-connections`, { ...connection, id: ids.connection, name: `Team redis ${RUN}`, settings: { ...connection.settings, uri: 'redis://redis:6379', mode: 'streams' } });
+  }
+  await ok('POST', '/workspaces', { name: `Typed ${RUN}`, slug: WS });
+  const team = await ok('POST', `/workspaces/${WS}/teams`, { name: `Consumers ${RUN}` });
+  ids.app = (await ok('POST', `/workspaces/${WS}/applications`, { name: `Consumer ${RUN}`, team_id: team.id })).id;
+});
+
+afterAll(async () => {
+  try {
+    const left = (await call('GET', `/workspaces/${WS}/apis`)).body;
+    for (const a of Array.isArray(left) ? left : []) await call('DELETE', `/workspaces/${WS}/apis/${a.id}`);
+    await call('DELETE', `/workspaces/${WS}`);
+    await oto.deleteEntity(`${AI}/providers`, ids.provider).catch(() => null);
+    await oto.deleteEntity(`${AI}/mcp-virtual-servers`, ids.server).catch(() => null);
+    await oto.deleteEntity(`${AI}/tool-functions`, ids.tool).catch(() => null);
+    await oto.deleteEntity(`${EB}/event-broker-connections`, ids.connection).catch(() => null);
+  } catch (e) {
+    console.error('cleanup', e.message);
+  }
+  server?.stop(true);
+});
+
+describe('the backends of the apis of the extensions', () => {
+  test.skipIf(!served('ai'))('a backend references what the workspace may use only; made usable, it is offered', async () => {
+    const created = await ok('POST', `/workspaces/${WS}/apis`, { name: `Refused ${RUN}`, type: 'ai', domain: `refused-${RUN}.oto.tools` });
+    const draft = (await ok('GET', `/workspaces/${WS}/apis/${created.id}`)).draft;
+    // a new api of the type: one backend of its kind, one resource that calls it
+    expect(draft.backends.map((b) => b.kind)).toEqual(['ai']);
+    expect(draft.resources.map((r) => [r.path, r.backendId])).toEqual([['/', draft.backends[0].id]]);
+    draft.backends[0].ai.providers = [ids.provider];
+    const refused = await ok('POST', `/workspaces/${WS}/apis/${created.id}/validate`, draft);
+    expect(refused.errors.map((e) => e.message).join(' ')).toContain('which this workspace may not use');
+    await ok('PUT', `/workspaces/${WS}/gateway-entities`, {
+      items: [
+        { type: 'ai-gateway.extensions.cloud-apim.com/providers', id: ids.provider },
+        { type: 'ai-gateway.extensions.cloud-apim.com/mcp-virtual-servers', id: ids.server },
+        ...(served('events') ? [{ type: 'event-brokers.extensions.cloud-apim.com/event-broker-connections', id: ids.connection }] : []),
+      ],
+    });
+    const offered = await ok('GET', `/workspaces/${WS}/backend-references/ai`);
+    expect(offered.find((r) => r.field === 'providers').options.map((o) => o.id)).toEqual([ids.provider]);
+    expect((await ok('POST', `/workspaces/${WS}/apis/${created.id}/validate`, draft)).errors).toEqual([]);
+    // a backend that serves nothing is refused
+    draft.backends[0].ai.providers = [];
+    expect((await ok('POST', `/workspaces/${WS}/apis/${created.id}/validate`, draft)).errors.map((e) => e.message).join(' ')).toContain('serves no model');
+    await ok('DELETE', `/workspaces/${WS}/apis/${created.id}`);
+  });
+
+  test.skipIf(!served('ai'))('an AI inference proxy: its models and a chat completion, with the API key of a subscription', async () => {
+    apis.ai = await deployed('ai', 'Inference', { providers: [ids.provider] });
+    // a completion the mock of the extension answers: no call to the provider
+    const completion = { model: 'gpt-4o-mini', messages: [{ role: 'user', content: 'hi' }], mock_response: 'hello from the mock' };
+    const answered = await until(async () => {
+      const r = await gw(apis.ai, '/chat/completions', { method: 'POST', body: completion });
+      return r.status === 200 ? r.json() : null;
+    });
+    expect(answered?.choices?.[0]?.message?.content).toBe('hello from the mock');
+    // the plans of the api apply: no key, no call
+    expect((await gw(apis.ai, '/chat/completions', { method: 'POST', body: completion, bearer: null })).status).toBeGreaterThanOrEqual(400);
+  });
+
+  test.skipIf(!served('mcp'))('an MCP server: its tools listed and one called, with the API key of a subscription', async () => {
+    apis.mcp = await deployed('mcp', 'Tools', { server: ids.server });
+    // a session of the streamable HTTP transport: initialized, then its id on every request
+    let session = null;
+    const rpc = (method, params, id) =>
+      gw(apis.mcp, '/mcp', {
+        method: 'POST',
+        body: { jsonrpc: '2.0', ...(id ? { id } : {}), method, ...(params ? { params } : {}) },
+        headers: { accept: 'application/json, text/event-stream', 'mcp-protocol-version': '2025-11-25', ...(session ? { 'mcp-session-id': session } : {}) },
+      });
+    const read = async (r) => {
+      const text = await r.text();
+      const data = text.trim().startsWith('{') ? text : text.split('\n').filter((l) => l.startsWith('data:')).map((l) => l.slice(5)).pop();
+      return JSON.parse(data);
+    };
+    const initialized = await until(async () => {
+      const r = await rpc('initialize', { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'test', version: '1.0.0' } }, 1);
+      if (r.status !== 200) return null;
+      session = r.headers.get('mcp-session-id');
+      return read(r);
+    });
+    expect(initialized?.result?.protocolVersion).toBeTruthy();
+    await rpc('notifications/initialized');
+    const listed = await read(await rpc('tools/list', {}, 2));
+    expect(listed.result.tools.map((t) => t.name)).toContain(`greet_${RUN}`);
+    const called = await read(await rpc('tools/call', { name: `greet_${RUN}`, arguments: { name: 'Ada' } }, 3));
+    expect(JSON.stringify(called.result.content)).toContain('hello Ada');
+    expect((await gw(apis.mcp, '/mcp', { method: 'POST', body: { jsonrpc: '2.0', id: 3, method: 'tools/list' }, bearer: null })).status).toBeGreaterThanOrEqual(400);
+  });
+
+  test.skipIf(!served('events'))('an event broker proxy: its channels, an event published to Redis and consumed', async () => {
+    apis.events = await deployed('events', 'Orders', { channels: [{ name: 'orders', description: 'the orders of the shop', enabled: true, operations: ['publish', 'subscribe'], connection: ids.connection, options: { stream: `orders-${RUN}` }, allowedTopics: [] }] });
+    const channels = await until(async () => {
+      const r = await gw(apis.events, '/channels');
+      return r.status === 200 ? r.json() : null;
+    });
+    expect(channels.channels.map((c) => [c.name, c.operations])).toEqual([['orders', ['publish', 'subscribe']]]);
+    // a consumer reading the channel as it comes (ndjson), then the event published: the first line it reads
+    const abort = new AbortController();
+    const consumer = await fetch(`${GATEWAY}/v1/channels/orders/events`, { headers: { host: apis.events.domain, authorization: `Bearer ${apis.events.bearer}` }, signal: abort.signal });
+    expect(consumer.status).toBe(200);
+    const first = (async () => {
+      const reader = consumer.body.getReader();
+      let buffer = '';
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) return null;
+        buffer += new TextDecoder().decode(value);
+        const line = buffer.split('\n').find((l) => l.trim());
+        if (line && buffer.includes('\n')) return JSON.parse(line);
+      }
+    })();
+    await Bun.sleep(1000);
+    const published = await gw(apis.events, '/channels/orders/events', { method: 'POST', body: { order: 42 } });
+    expect(published.status).toBe(200);
+    expect((await published.text()).split('\n').filter(Boolean).map((l) => JSON.parse(l).published)).toEqual([true]);
+    const event = await Promise.race([first, Bun.sleep(15000).then(() => null)]);
+    abort.abort();
+    expect(event?.data).toEqual({ order: 42 });
+    expect((await gw(apis.events, '/channels', { bearer: null })).status).toBeGreaterThanOrEqual(400);
+  });
+
+  test.skipIf(!served('ai'))('in sync with the gateway: the plugin of the backend at the end of the flow of its route', async () => {
+    const { checkApi } = await import('../server/otoroshi/drift.js');
+    const api = await ok('GET', `/workspaces/${WS}/apis/${apis.ai.id}`);
+    const report = await checkApi({ id: api.id, workspace_id: api.workspace_id, lifecycle: 'published' });
+    expect(report.status).toBe('in_sync');
+    const entity = await oto.getApi(apis.ai.id);
+    const route = entity.routes[0];
+    const flow = entity.flows.find((f) => f.id === route.flow_ref);
+    expect(flow.plugins.map((p) => p.plugin.split('.').pop())).toContain('OpenAiCompatApi');
+    expect(flow.plugins.find((p) => p.plugin.endsWith('OpenAiCompatApi')).config.language_model_refs).toEqual([ids.provider]);
+  });
+});

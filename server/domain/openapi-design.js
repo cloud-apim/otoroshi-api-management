@@ -146,7 +146,7 @@ export function designFromOpenapi(draft, spec, input) {
     warnings.push({ code: 'context_path_stripped', message: 'the context path is stripped for the resources the draft has already: their backends no longer receive it' });
 
   // the backend: the one of the draft with this target and root, or a new one
-  let backend = before.backends.find((b) => b.targets.length === 1 && sameTarget(b.targets[0], target) && contextPathOf(b.root) === root);
+  let backend = before.backends.find((b) => b.kind === 'http' && b.targets.length === 1 && sameTarget(b.targets[0], target) && contextPathOf(b.root) === root);
   const backendCreated = !backend;
   if (!backend) {
     const name = slug(summary.title) || slug(target.hostname) || 'backend';

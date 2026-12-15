@@ -273,6 +273,9 @@ export async function validateWithMetadata(workspaceId, draft, { apiId = null } 
   for (const f of normalized.flows) v.errors.push(...(await referenceProblems(workspaceId, f.plugins, { path: `flows[${f.name}]`, label: `flow "${f.name}"` })));
   // and what its plans reference: their verifier, auth module, key pair, CAs
   v.errors.push(...(await planReferenceProblems(workspaceId, normalized.plans)));
+  // and what its backends that are plugins of an extension reference: providers, tools, connections
+  const { backendReferenceProblems } = await import('../otoroshi/usable.js');
+  v.errors.push(...(await backendReferenceProblems(workspaceId, normalized.backends.filter((b) => b.kind !== 'http'))));
   // served on a domain of the workspace, or not published
   const patterns = await apiDomainsOf(workspaceId);
   const domain = normalizeDraft(draft).entrypoint.domain;

@@ -8,6 +8,7 @@ import { PageHead } from '../../layout.jsx';
 import { OverviewTab, ResourcesTab, BackendsTab, FlowsTab, SettingsTab } from './tabs.jsx';
 import { AdoptedRoutesTab } from './AdoptedRoutes.jsx';
 import { TypeBadge } from '../../api-type.jsx';
+import { TypedBackendsTab } from './TypedBackends.jsx';
 import { PlansTab } from './Plans.jsx';
 import { AsyncApiTab, DocsTab, OpenApiTab } from './Docs.jsx';
 import { DeploymentTab } from './Deployment.jsx';
@@ -257,7 +258,7 @@ function ApiEditor({ api, tab, item, reload }) {
       {tab === 'overview' && <OverviewTab {...ctx} />}
       {tab === 'resources' && <ResourcesTab {...ctx} />}
       {tab === 'adopted' && <AdoptedRoutesTab {...ctx} />}
-      {tab === 'backends' && <BackendsTab {...ctx} />}
+      {tab === 'backends' && (draft.type && draft.type !== 'http' ? <TypedBackendsTab {...ctx} /> : <BackendsTab {...ctx} />)}
       {tab === 'flows' && <FlowsTab {...ctx} />}
       {tab === 'plans' && <PlansTab {...ctx} />}
       {tab === 'documentation' && <DocsTab {...ctx} />}

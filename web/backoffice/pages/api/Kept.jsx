@@ -23,7 +23,7 @@ function keptOf(draft) {
   draft.resources.forEach((r, i) => add('resource', r.name, ['resources', i], r));
   draft.backends.forEach((b, i) => {
     add('backend', b.name, ['backends', i], b);
-    b.targets.forEach((t, j) => add('target', `${b.name} › ${t.hostname}`, ['backends', i, 'targets', j], t));
+    (b.targets || []).forEach((t, j) => add('target', `${b.name} › ${t.hostname}`, ['backends', i, 'targets', j], t));
   });
   draft.flows.forEach((f, i) => f.plugins.forEach((p, j) => add('plugin', `${f.name} › ${String(p.plugin || '').split('.').at(-1)}`, ['flows', i, 'plugins', j], p)));
   draft.plans.forEach((p, i) => add('plan', p.name, ['plans', i], p));

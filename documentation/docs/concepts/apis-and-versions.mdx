@@ -48,6 +48,30 @@ them, and says which extension a type it cannot serve needs. A draft or a deploy
 gateway no longer serves is warned (`extension_missing`). The console and the catalogue of the portal
 show the type of an API, and filter on it.
 
+### The backends of the AI, MCP and event broker APIs
+
+The gateway answers the calls of these APIs itself: each backend is a plugin of an extension.
+**Design › Backends** has a form for each type. What a backend picks are the entities a platform team
+made on the gateway, usable in the workspace (Workspace settings › Gateway entities), or the shared
+entities of the workspace; the validation refuses any other.
+
+| Type | A backend is | Its plugin |
+|---|---|---|
+| AI inference | its **providers** — the chat, completions, responses and models endpoints; a call picks one with the model `<provider>/<model>`, the first one otherwise — and its other models: embeddings, images, audio, moderation, OCR; optionally the model, the provider, the tokens and the cost of each call in headers of its response | `OpenAiCompatApi` |
+| MCP server | an **MCP virtual server** of the gateway: its tools, its MCP connectors, its resources and prompts, its scopes and whether its calls are audited are its own | `McpRespEndpoint` |
+| Event broker | its **channels**: a name, the operations it offers (publish, subscribe, request), its broker connection, its options (the topic, the queue or the stream, the group of the consumers…, expressions of the gateway allowed), the topics a caller may name | `EventsGateway` |
+
+A new API of these types has one backend and one resource that calls it. The plugins of the AI and
+event broker backends sit on the path of their resource and add theirs under it — `/v1` serves
+`/v1/models`, `/v1/chat/completions`; `/channels/<name>/events` for a channel —: their resources match
+what is under their path, never their path exactly, and answer every method. The MCP backend is one
+endpoint, `/mcp` by default.
+
+The projection writes the plugin at the end of the flow of the routes that call the backend — the
+policies of the flow run before it —, and an HTTP backend the gateway requires on a route and never
+calls, with timeouts long enough for a completion streamed or events consumed over Server-Sent Events.
+The plans, the subscriptions and their keys are the same as for any API.
+
 ## From an OpenAPI specification
 
 **API › Design › Resources › From an OpenAPI…** designs the draft from its specification:
