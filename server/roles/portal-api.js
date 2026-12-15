@@ -16,6 +16,7 @@ import { normalizeDraft, parseSpec } from '../domain/model.js';
 import { GATEWAY_SCHEMES, withGatewaySecurity } from '../domain/gateway-security.js';
 import { aiOpenapi, eventsAsyncapi, typedEndpoints } from '../domain/typed-docs.js';
 import { gatewaySettings, oto } from '../otoroshi/client.js';
+import { open as openSecret } from '../domain/secrets.js';
 import YAML from 'yaml';
 import { listFields } from '../domain/metadata.js';
 import { isFixed } from '../domain/field-rules.js';
@@ -189,8 +190,9 @@ async function myApplicationIds(ctx) {
 // ---------------------------------------------------------------- portal & auth
 
 function publicPortal(portal = {}) {
-  const { oidc, ...rest } = portal;
-  return { ...rest, sso: oidc?.enabled ? { label: oidc.label || 'single sign-on' } : null };
+  const { oidc, playground, ...rest } = portal;
+  // whether the portal has an LLM to chat with the tools of an MCP server: never its url nor its key
+  return { ...rest, sso: oidc?.enabled ? { label: oidc.label || 'single sign-on' } : null, playground: playground?.url ? { model: playground.model || null } : null };
 }
 
 r.get('/portal', async ({ ctx, query }) => {
@@ -457,6 +459,46 @@ const mySub = async (ctx, id) => {
   await applications.requireSeeApplication(ctx, app);
   return sub;
 };
+
+// The chat of the portal, to try an MCP server with its tools: a completion of the LLM of the
+// playground (Developer portal › Settings), its key added by the product, nothing kept — the
+// conversation lives in the browser, which calls the tools of the server itself, through the gateway,
+// with the subscription chosen. For a consumer signed in, with an active subscription to the api.
+const PLAYGROUND_FIELDS = ['messages', 'tools', 'tool_choice', 'temperature', 'max_tokens'];
+r.post('/apis/:api/playground/chat', async ({ ctx, params, body }) => {
+  requireUser(ctx);
+  const entry = await findEntry(ctx, params.api);
+  const conf = ctx.workspace.portal?.playground;
+  if (!conf?.url) throw notFound('this portal has no LLM for its chat');
+  const sub = await mySub(ctx, body?.subscription_id);
+  if (sub.api_id !== entry.row.id) throw badRequest('this subscription is not to this api');
+  if (sub.status !== 'active') throw badRequest('this subscription is not active');
+  if (!Array.isArray(body.messages) || !body.messages.length || body.messages.length > 200) throw badRequest('messages: the conversation, 1 to 200 messages');
+  const payload = Object.fromEntries(PLAYGROUND_FIELDS.filter((k) => body[k] !== undefined).map((k) => [k, body[k]]));
+  if (conf.model) payload.model = conf.model;
+  payload.stream = false;
+  const text = JSON.stringify(payload);
+  if (text.length > 1024 * 1024) throw badRequest('the conversation is larger than 1 MB: start a new one');
+  // an endpoint the gateway serves — an AI api of the installation — is reached at the gateway, with its host
+  const target = new URL(`${conf.url}/chat/completions`);
+  const served = (await db`select 1 from apis where draft->'entrypoint'->>'domain' = ${target.hostname} limit 1`).length > 0;
+  const gw = served ? await gatewaySettings() : null;
+  const url = served ? `${gw.url}${target.pathname}${target.search}` : target.href;
+  const headers = { 'content-type': 'application/json', accept: 'application/json', ...(conf.apiKey ? { authorization: `Bearer ${openSecret(conf.apiKey)}` } : {}), ...(served ? { host: target.host } : {}) };
+  const started = performance.now();
+  let res;
+  try {
+    res = await fetch(url, { method: 'POST', headers, body: text, signal: AbortSignal.timeout(120000) });
+  } catch (e) {
+    throw badRequest(`the LLM of the playground does not answer: ${e.message}`);
+  }
+  const answer = await res.text();
+  let json = null;
+  try {
+    json = JSON.parse(answer);
+  } catch {}
+  return { status: res.status, durationMs: Math.round(performance.now() - started), body: json ?? answer.slice(0, 64 * 1024) };
+});
 
 // the consumer's own subscriptions to an api, the ones it can call with: what the composer offers
 r.get('/apis/:api/my-subscriptions', async ({ ctx, params }) => {

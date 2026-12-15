@@ -25,7 +25,8 @@ PostgreSQL, a demo backend and the product, in Docker. To run the product, see t
 mise trust && mise install
 mise run install    # the dependencies of the product and of the documentation
 mise run up         # builds the uis; starts postgres :5442, otoroshi :8080, an echo backend, a
-                    # development OIDC provider, a catalog source and the product :9000; waits for them
+                    # development OIDC provider, a catalog source, a Redis, a fake OpenAI server and the
+                    # product :9000; waits for them
 mise run demo       # demo apis, the gitops and showcase workspaces, the data exporter, activity
 ```
 
@@ -53,6 +54,12 @@ the APIs you create are reachable as `http://<domain>:8080`.
   and catches up a gateway that lost what was deployed. A new jar or new extensions:
   `OTOROSHI_JAR=… OTOROSHI_EXTENSIONS=… mise exec -- docker compose up -d otoroshi`.
 - **The extensions of the gateway** come from a directory: [Install › The Otoroshi cluster](./install.mdx#the-otoroshi-cluster).
+- **The APIs of the extensions** have what they call in the stack: a Redis for the channels of the
+  event broker APIs (`redis://redis:6379`), and a **fake OpenAI-compatible server**
+  (`docker/fake-openai.js`, `http://fake-openai:8080/v1` in the compose network,
+  http://localhost:8091/v1 from the host) — no model behind it, no call outside: it repeats what it is
+  told, calls the tool a message names when it is offered tools, then says what the tool answered.
+  The demo makes it the provider of the AI API *Assistant* and the LLM of the chat of the portal.
 
 :::tip Why the product runs inside Docker
 The data exporter of Otoroshi must reach the ingester: inside the compose network it reaches

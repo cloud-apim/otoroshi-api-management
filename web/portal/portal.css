@@ -157,3 +157,12 @@ a.pt-announce:hover { border-color: var(--accent-border); box-shadow: var(--shad
 .pt-tool { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); font: inherit; cursor: pointer; }
 .pt-tool:hover { background: var(--hover); }
 .pt-tool.on { border-color: var(--accent-border); background: var(--accent-subtle); }
+
+/* the chat of the portal, to try an AI inference API or an MCP server */
+.pt-chat-messages { display: flex; flex-direction: column; gap: 10px; max-height: 520px; overflow-y: auto; padding: 4px 2px; }
+.pt-chat-msg { max-width: 85%; padding: 8px 12px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface); }
+.pt-chat-msg.user { align-self: flex-end; background: var(--accent-subtle); border-color: var(--accent-border); }
+.pt-chat-msg.error { border-color: var(--negative); background: var(--negative-bg); color: var(--negative-text); }
+.pt-chat-text { white-space: pre-wrap; word-break: break-word; }
+.pt-chat-who { margin-bottom: 2px; }
+.pt-chat-tool { align-self: flex-start; max-width: 85%; padding: 6px 10px; border: 1px dashed var(--border-strong); border-radius: var(--radius-sm); }

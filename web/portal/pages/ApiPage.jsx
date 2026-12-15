@@ -11,6 +11,7 @@ import { Reviews } from './Reviews.jsx';
 import { Announcements } from './Announcements.jsx';
 import { Events } from './AsyncApi.jsx';
 import { Mcp } from './Mcp.jsx';
+import { Chat } from './Chat.jsx';
 import { Stars } from '../../shared/stars.jsx';
 import { RequestComposer } from '../../shared/composer.jsx';
 
@@ -51,6 +52,8 @@ function ApiView({ a, tab, page }) {
     // the reference of an api with its specification lets one try it (Scalar); the composer otherwise
     ...(a.has_openapi ? [{ id: 'reference', label: t('api.tab.reference'), to: `${base}/reference` }] : !a.type || a.type === 'http' ? [{ id: 'try', label: t('api.tab.try'), to: `${base}/try` }] : []),
     ...(a.type === 'mcp' ? [{ id: 'mcp', label: t('api.tab.mcp'), to: `${base}/mcp` }] : []),
+    // a small chat, in the browser, for an AI inference API and an MCP server
+    ...(['ai', 'mcp'].includes(a.type) && (a.endpoints || []).length ? [{ id: 'chat', label: t('api.tab.chat'), to: `${base}/chat` }] : []),
     ...(a.has_asyncapi ? [{ id: 'events', label: t('api.tab.events'), to: `${base}/events` }] : []),
     { id: 'plans', label: t('api.tab.plans'), to: `${base}/plans`, count: a.plans.length },
     ...(a.rating !== undefined ? [{ id: 'reviews', label: t('api.tab.reviews'), to: `${base}/reviews`, count: a.rating?.count || 0 }] : []),
@@ -143,6 +146,7 @@ function ApiView({ a, tab, page }) {
         {tab === 'announcements' && <Announcements a={a} id={page} />}
         {tab === 'events' && <Events a={a} />}
         {tab === 'mcp' && <Mcp a={a} />}
+        {tab === 'chat' && <Chat a={a} />}
       </div>
     </>
   );

@@ -2698,5 +2698,10 @@
   "an MCP virtual server of the gateway, served beside the models with the same API keys": "un MCP virtual server de la gateway, servi à côté des modèles avec les mêmes clés d'API",
   "tools on …/mcp": "outils sur …/mcp",
   "decision models": "modèles de décision",
-  "presets": "presets"
+  "presets": "presets",
+  "LLM of the chat": "LLM du chat",
+  "the OpenAI-compatible endpoint the chat of the portal talks to, to try an MCP server with its tools: its base url, its model, its key — the key stays in the product, the conversations in the browser of the consumers. An AI API of the workspace will do. None: no chat for the MCP servers": "l'endpoint compatible OpenAI auquel parle le chat du portail, pour essayer un serveur MCP avec ses outils : son url de base, son modèle, sa clé — la clé reste dans le produit, les conversations dans le navigateur des consommateurs. Une API IA du workspace fait l'affaire. Aucun : pas de chat pour les serveurs MCP",
+  "base url": "url de base",
+  "model (its default otherwise)": "modèle (celui par défaut sinon)",
+  "model": "modèle"
 }

@@ -37,10 +37,18 @@ async function entity(path, id, template, patch) {
   return true;
 }
 
+// the fake OpenAI-compatible server of the stack (docker/fake-openai.js): no model, no call outside
+const FAKE_OPENAI = process.env.APIM_DEMO_FAKE_OPENAI || 'http://fake-openai:8080/v1';
 const usable = [];
 if (served.ai) {
-  if (await entity(`${AI}/providers`, 'demo_assistant_provider', '_template', (b) => ({ name: 'Assistant models', description: 'the models of the assistant, written by the platform team — try it with "mock_response" in the body', connection: { ...b.connection, token: 'not-a-real-key' }, options: { ...b.options, model: 'gpt-4o-mini' } })))
-    console.log('gateway   AI provider Assistant models');
+  const provider = { name: 'Assistant models', description: 'the models of the assistant, written by the platform team: the fake OpenAI server of the development stack', model: 'fake-gpt' };
+  const existing = await otoroshi('GET', `${AI}/providers/demo_assistant_provider`);
+  if (await entity(`${AI}/providers`, 'demo_assistant_provider', '_template', (b) => ({ name: provider.name, description: provider.description, connection: { ...b.connection, base_url: FAKE_OPENAI, token: 'not-a-real-key' }, options: { ...b.options, model: provider.model } })))
+    console.log('gateway   AI provider Assistant models, on the fake OpenAI server');
+  else if (existing && existing.connection?.base_url !== FAKE_OPENAI) {
+    await otoroshi('POST', `${AI}/providers/demo_assistant_provider`, { ...existing, description: provider.description, connection: { ...existing.connection, base_url: FAKE_OPENAI }, options: { ...existing.options, model: provider.model } });
+    console.log('gateway   AI provider Assistant models, moved to the fake OpenAI server');
+  }
   usable.push({ type: 'ai-gateway.extensions.cloud-apim.com/providers', id: 'demo_assistant_provider' });
 }
 if (served.mcp) {
@@ -90,3 +98,10 @@ if (served.events)
     tags: ['events'],
     backend: { channels: [{ name: 'orders', description: 'the orders of the shop', enabled: true, operations: ['publish', 'subscribe'], connection: 'demo_redis', options: { stream: 'shop-orders' }, allowedTopics: [] }] },
   });
+
+// the LLM of the chat of the portal, to try the MCP servers with their tools: the fake OpenAI server
+const ws = await call('GET', `/workspaces/${WS}`);
+if (served.mcp && !ws.portal?.playground?.url) {
+  await call('PUT', `/workspaces/${WS}`, { portal: { playground: { url: FAKE_OPENAI, model: 'fake-gpt', apiKey: 'not-a-real-key' } } });
+  console.log('default   the chat of the portal on the fake OpenAI server');
+}

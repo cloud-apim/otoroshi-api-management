@@ -316,3 +316,94 @@ describe('on the portal: a reference for each type, tried with a subscription', 
     expect(heard.body.split('\n').filter(Boolean).map((l) => JSON.parse(l).data)).toEqual([{ order: 7 }]);
   });
 });
+
+describe('the chat of the portal: an MCP server tried with the LLM of the portal', () => {
+  const { existsSync } = require('node:fs');
+  const CHROMIUM = process.env.CHROMIUM || '/usr/bin/chromium';
+  const UI = existsSync(CHROMIUM) && existsSync(new URL('../dist/portal/index.html', import.meta.url).pathname);
+  const CHATTER = { email: `typed-chatter-${RUN}@example.com`, password: `typed-chatter-${RUN}`, name: 'Typed chatter' };
+  // a stand-in for the LLM of the portal: asks for the first tool offered, then says what it answered
+  const seen = [];
+  let llm;
+  let sub;
+  beforeAll(async () => {
+    llm = Bun.serve({
+      port: 0,
+      async fetch(req) {
+        const body = await req.json();
+        seen.push({ path: new URL(req.url).pathname, authorization: req.headers.get('authorization'), body });
+        const last = body.messages.at(-1);
+        const message =
+          last.role === 'tool'
+            ? { role: 'assistant', content: `The tool says: ${last.content}` }
+            : body.tools?.length
+              ? { role: 'assistant', content: null, tool_calls: [{ id: 'call_1', type: 'function', function: { name: body.tools[0].function.name, arguments: JSON.stringify({ name: 'Ada' }) } }] }
+              : { role: 'assistant', content: 'no tool to call' };
+        return Response.json({ id: 'c', object: 'chat.completion', model: body.model, choices: [{ index: 0, message, finish_reason: 'stop' }] });
+      },
+    });
+    if (!apis.mcp) return;
+    const user = await ok('POST', '/users', CHATTER);
+    await ok('POST', `/workspaces/${WS}/members`, { user_id: user.id, role: 'consumer' });
+  });
+  afterAll(() => llm?.stop(true));
+
+  test('the LLM of the portal: its key sealed, never shown, never given to the portal', async () => {
+    await ok('PUT', `/workspaces/${WS}`, { portal: { playground: { url: `http://localhost:${llm.port}/v1/`, model: 'stand-in', apiKey: 'sk-playground' } } });
+    const ws = await ok('GET', `/workspaces/${WS}`);
+    expect(ws.portal.playground).toMatchObject({ url: `http://localhost:${llm.port}/v1`, model: 'stand-in' });
+    expect(ws.portal.playground.apiKey).not.toContain('playground');
+    // saved again as the console shows it, masked: the key is kept
+    await ok('PUT', `/workspaces/${WS}`, { portal: { playground: ws.portal.playground } });
+    const portal = await (await fetch(`${ROOT}/${WS}/front/api/portal`)).json();
+    expect(portal.portal.playground).toEqual({ model: 'stand-in' });
+    expect(JSON.stringify(portal)).not.toContain(`${llm.port}`);
+  });
+
+  test.skipIf(!served('mcp'))('a completion through the portal: for a consumer with an active subscription only, the key added by the product', async () => {
+    const res = await fetch(`${ROOT}/${WS}/front/api/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: CHATTER.email, password: CHATTER.password }) });
+    const cookie = res.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
+    const post = async (path, body, withCookie = true) => {
+      const r = await fetch(`${ROOT}/${WS}/front/api${path}`, { method: 'POST', headers: { ...(withCookie ? { cookie } : {}), 'content-type': 'application/json' }, body: JSON.stringify(body) });
+      return { status: r.status, body: await r.json().catch(() => null) };
+    };
+    const app = (await post('/applications', { name: `Chatter app ${RUN}` })).body;
+    sub = (await post('/subscriptions', { api_id: apis.mcp.id, plan_id: `plan_mcp_${RUN}`, application_id: app.id })).body.id;
+    const messages = [{ role: 'user', content: 'greet Ada' }];
+    expect((await post(`/apis/${apis.mcp.id}/playground/chat`, { subscription_id: sub, messages }, false)).status).toBe(401);
+    const answer = (await post(`/apis/${apis.mcp.id}/playground/chat`, { subscription_id: sub, messages, tools: [{ type: 'function', function: { name: 'greet', parameters: {} } }], mock: 'not forwarded' })).body;
+    expect(answer.status).toBe(200);
+    expect(answer.body.choices[0].message.tool_calls[0].function.name).toBe('greet');
+    const last = seen.at(-1);
+    expect(last).toMatchObject({ path: '/v1/chat/completions', authorization: 'Bearer sk-playground' });
+    expect(Object.keys(last.body).sort()).toEqual(['messages', 'model', 'stream', 'tools']);
+    expect(last.body.model).toBe('stand-in');
+  });
+
+  test.skipIf(!served('mcp') || !UI)('in a browser: the LLM asks for a tool, the browser calls it on the server with the subscription, the answer says what it gave', async () => {
+    // the key of the subscription on the gateway, once it is projected
+    const key = (await ok('GET', `/workspaces/${WS}/subscriptions/${sub}`)).credentials[0].bearer;
+    expect(await until(async () => (await gw(apis.mcp, '/mcp', { method: 'POST', body: { jsonrpc: '2.0', id: 1, method: 'ping' }, bearer: key, headers: { accept: 'application/json, text/event-stream' } })).status !== 401)).toBe(true);
+    const puppeteer = (await import('puppeteer-core')).default;
+    const browser = await puppeteer.launch({ executablePath: CHROMIUM, args: ['--no-sandbox'] });
+    try {
+      const page = await browser.newPage();
+      await page.goto(`${ROOT}/${WS}/`, { waitUntil: 'networkidle2' });
+      await page.evaluate(async (who) => fetch(location.pathname.replace(/\/$/, '') + '/front/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(who) }), { email: CHATTER.email, password: CHATTER.password });
+      await page.goto(`${ROOT}/${WS}/apis/${apis.mcp.id}/chat?with=${sub}`, { waitUntil: 'networkidle2' });
+      await page.waitForSelector('textarea[aria-label]');
+      // nothing to send yet: the button says so
+      const sendDisabled = () => page.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.innerText.trim() === 'Send')?.disabled);
+      expect(await sendDisabled()).toBe(true);
+      await page.type('textarea[aria-label]', 'greet Ada');
+      expect(await sendDisabled()).toBe(false);
+      await page.keyboard.press('Enter');
+      await page.waitForFunction(() => document.body.innerText.includes('The tool says:'), { timeout: 30000 });
+      const text = await page.evaluate(() => document.querySelector('.pt-chat-messages').innerText);
+      expect(text).toContain(`greet_${RUN}`);
+      expect(text).toContain('The tool says: hello Ada');
+    } finally {
+      await browser.close();
+    }
+  });
+});

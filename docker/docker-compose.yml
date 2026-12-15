@@ -71,6 +71,17 @@ services:
     ports:
       - "6390:6379"
 
+  # a fake OpenAI-compatible server: the provider of the AI apis of the demo and the LLM of the chat of
+  # the portal, without any model nor call outside (docker/fake-openai.js)
+  fake-openai:
+    image: oven/bun:1.3.11
+    working_dir: /app
+    command: ["bun", "docker/fake-openai.js"]
+    volumes:
+      - ./fake-openai.js:/app/docker/fake-openai.js:ro
+    ports:
+      - "8091:8080"
+
   oidc:
     image: ghcr.io/navikt/mock-oauth2-server:2.1.10
     environment:
