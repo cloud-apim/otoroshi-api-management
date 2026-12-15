@@ -107,7 +107,7 @@ function Hero() {
               </Link>
             </div>
           </div>
-          <img className={styles.heroLogo} src={require('@site/static/img/logo.svg').default} alt="" />
+          <img className={styles.heroLogo} src={require('@site/static/img/mascot.webp').default} alt="" />
         </div>
       </div>
     </header>

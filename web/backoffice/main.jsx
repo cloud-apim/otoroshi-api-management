@@ -30,6 +30,7 @@ import { PolicyGroupsPage, PolicyGroupPage } from './pages/PolicyGroups.jsx';
 import { DictionariesPage, DictionaryPage } from './pages/Dictionaries.jsx';
 import { SharedResourcesPage, SharedResourcePage } from './pages/SharedResources.jsx';
 import { tr, Tr } from '../shared/i18n.jsx';
+import brandIcon from '../shared/brand/icon.png';
 
 initTheme();
 
@@ -54,7 +55,7 @@ function PortalsOnly({ user, portals, onSignedOut }) {
       <div className="card" style={{ maxWidth: 460 }}>
         <div className="card-body col gap-16">
           <div className="brand" style={{ padding: 0 }}>
-            <div className="brand-mark">{tr('O')}</div>
+            <img className="brand-mark" src={brandIcon} alt="" />
             <div>
               <div className="brand-name">{tr('API Management')}</div>
               <div className="brand-sub">{tr('for Otoroshi')}</div>
@@ -116,7 +117,7 @@ function Login({ onLogged }) {
       <form className="card" onSubmit={submit}>
         <div className="card-body col gap-16">
           <div className="brand" style={{ padding: 0 }}>
-            <div className="brand-mark">{tr('O')}</div>
+            <img className="brand-mark" src={brandIcon} alt="" />
             <div>
               <div className="brand-name">{tr('API Management')}</div>
               <div className="brand-sub">{tr('for Otoroshi')}</div>

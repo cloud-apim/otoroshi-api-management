@@ -7,7 +7,7 @@ const repo = 'https://github.com/cloud-apim/otoroshi-api-management';
 const config = {
   title: 'Otoroshi API Management',
   tagline: 'The API management console and developer portal for Otoroshi',
-  favicon: 'img/favicon.svg',
+  favicon: 'img/favicon.png',
 
   url: 'https://cloud-apim.github.io',
   // the path of GitHub Pages; DOCS_BASE_URL=/ for the archive of a release, served from its root
@@ -66,7 +66,7 @@ const config = {
   themeConfig:
     /** @type {import('@docusaurus/preset-classic').ThemeConfig} */
     ({
-      image: 'img/logo.svg',
+      image: 'img/social-card.jpg',
       colorMode: {
         defaultMode: 'dark',
         disableSwitch: false,
@@ -76,7 +76,7 @@ const config = {
         title: 'API Management',
         logo: {
           alt: 'Otoroshi API Management',
-          src: 'img/logo.svg',
+          src: 'img/logo.png',
         },
         items: [
           {

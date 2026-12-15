@@ -7,6 +7,7 @@ import { fmtRelative } from '../shared/lib.js';
 import { api, useSession, wsApi } from './context.jsx';
 import { chooseLanguage, language, LANGUAGES, tr, Tr } from '../shared/i18n.jsx';
 import { DOCS_URL, PRODUCT_NAME, PRODUCT_URL } from '../shared/links.js';
+import brandIcon from '../shared/brand/icon.png';
 
 function NavLink({ to, icon, children, exact = false, count, countTitle, also = [] }) {
   const { path } = useRouter();
@@ -380,7 +381,7 @@ export function Layout({ children }) {
       <aside className="sidebar" aria-label={tr('main navigation')}>
         {/* the brand leads home: the home of the current workspace */}
         <Link to={ws ? (viewer ? `/ws/${ws}/observability` : `/ws/${ws}`) : '/'} className="brand" aria-label={tr('home')}>
-          <div className="brand-mark">{tr('O')}</div>
+          <img className="brand-mark" src={brandIcon} alt="" />
           <div>
             <div className="brand-name">{tr('API Management')}</div>
             <div className="brand-sub">{tr('Otoroshi')}</div>

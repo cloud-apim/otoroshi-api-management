@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="documentation/static/img/mascot-title.png" width="280" alt="Otoroshi API Management" />
+</p>
+
 <h1 align="center">Otoroshi API Management</h1>
 
 <p align="center">
