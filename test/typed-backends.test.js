@@ -417,7 +417,21 @@ describe('on the portal: a reference for each type, tried with a subscription', 
     const csv = await (await fetch(`${ROOT}/api/workspaces/${WS}/reports/usage?from=${today}&to=${tomorrow}&by=api&format=csv`, { headers: { authorization: 'Bearer typed-backends-token' } })).text();
     expect(csv.split('\r\n')[0]).toContain('AI cost (USD),AI emissions (kgCO2eq),AI energy (kWh),AI water (L),Tool calls,Events published,Events consumed');
 
-    // on the portal: the consumer's own subscriptions
+    // on the portal: the consumer's own subscriptions. What their AI calls cost is the producer's
+    // purchase price: not given to them, unless the portal says so
+    const spend = async () => (await portal('GET', `/analytics/typed?api=${apis.ai.id}`)).body;
+    const hidden = await spend();
+    expect(hidden.spend).toBe(false);
+    expect(hidden.totals.tokens).toBeGreaterThanOrEqual(50);
+    expect(hidden.totals.gwp_kgco2eq).toBeGreaterThanOrEqual(0.001);
+    const amounts = (o) => Object.keys(o).filter((k) => /cost|priced|projected/.test(k));
+    expect([hidden.totals, ...hidden.series, ...hidden.byModel, ...hidden.bySubscription].flatMap(amounts)).toEqual([]);
+    await ok('PUT', `/workspaces/${WS}`, { portal: { aiSpend: true } });
+    const shown = await spend();
+    expect(shown.spend).toBe(true);
+    expect(shown.byModel.find((m) => m.key === `openai / ${model}`)).toMatchObject({ cost_usd: 0.0005, cost_per_1k_tokens_usd: 0.01 });
+    await ok('PUT', `/workspaces/${WS}`, { portal: { aiSpend: false } });
+    expect((await spend()).spend).toBe(false);
     const mine = (await portal('GET', `/analytics/typed?api=${apis.events.id}`)).body;
     expect(mine.byChannel.find((c) => c.key === `refunds-${RUN}`).consumed).toBe(5);
     expect((await portal('GET', `/analytics/typed?api=${apis.mcp.id}`)).body.totals.tool_calls).toBeGreaterThanOrEqual(3);

@@ -220,12 +220,21 @@ async function eventsUsage({ workspaceId, apiId, subscriptionIds }, { start, end
   };
 }
 
+// the figures of an AI api without what its calls cost: for a portal that does not show the spend to the
+// consumers — their tokens and their footprint stay
+const SPEND = ['cost_usd', 'priced', 'unpriced', 'cost_per_call_usd', 'cost_per_1k_tokens_usd', 'projected_month_usd'];
+export function withoutSpend(d) {
+  if (d.type !== 'ai') return d;
+  const strip = (o) => Object.fromEntries(Object.entries(o).filter(([k]) => !SPEND.includes(k)));
+  return { ...d, spend: false, totals: strip(d.totals), series: d.series.map(strip), byModel: d.byModel.map(strip), bySubscription: d.bySubscription.map(strip) };
+}
+
 export async function typedUsage({ workspaceId, apiId = null, type, subscriptionIds = null, from, to }) {
   const { start, end, unit } = rangeOf({ from, to });
   const ctx = { start, end, unit, buckets: bucketsOf(start, end, unit) };
   const range = { from: start.toISOString(), to: end.toISOString(), bucket: unit };
   const input = { workspaceId, apiId, subscriptionIds };
-  if (type === 'ai') return { type, range, ...(await aiUsage(input, ctx)) };
+  if (type === 'ai') return { type, range, spend: true, ...(await aiUsage(input, ctx)) };
   if (type === 'mcp') return { type, range, ...(await mcpUsage(input, ctx)) };
   if (type === 'events') return { type, range, ...(await eventsUsage(input, ctx)) };
   return { type, range, totals: {}, series: [] };

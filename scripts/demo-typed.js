@@ -108,6 +108,12 @@ if (served.mcp && !ws.portal?.playground?.url) {
   console.log('default   the chat of the portal on the fake OpenAI server');
 }
 
+// the portal shows its consumers what their AI calls cost (hidden unless a workspace says so)
+if (served.ai && ws.portal?.aiSpend === undefined) {
+  await call('PUT', `/workspaces/${WS}`, { portal: { aiSpend: true } });
+  console.log('default   the portal shows the consumers the spend of their AI calls');
+}
+
 // the plan of the AI API gives each subscription an AI budget: tokens a day
 if (served.ai) {
   const assistant = (await call('GET', `/workspaces/${WS}/apis?type=ai`)).find((a) => a.name === 'Assistant');

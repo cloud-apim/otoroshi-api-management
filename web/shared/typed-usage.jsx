@@ -72,29 +72,38 @@ function Panel({ title, hint, children }) {
 function AiUsage({ d, showSubscriptions }) {
   const t = d.totals;
   const bucket = d.range?.bucket || 'hour';
-  // a range without a known price is ranked by its tokens
-  const priced = t.cost_usd > 0;
+  // the spend, unless the portal does not give it to its consumers (spend: false); a range without a
+  // known price is ranked by its tokens
+  const showSpend = d.spend !== false;
+  const priced = showSpend && t.cost_usd > 0;
   const rank = (x) => ({
     label: x.label || x.key,
     value: priced ? x.cost_usd : x.tokens,
-    sub: [tr('{0} tokens', [fmtNumber(x.tokens)]), x.cost_per_1k_tokens_usd !== null ? tr('{0} / 1k tokens', [fmtUsd(x.cost_per_1k_tokens_usd)]) : null, x.gwp_kgco2eq ? fmtCo2(x.gwp_kgco2eq) : null].filter(Boolean).join(' · '),
+    sub: [tr('{0} tokens', [fmtNumber(x.tokens)]), priced && x.cost_per_1k_tokens_usd != null ? tr('{0} / 1k tokens', [fmtUsd(x.cost_per_1k_tokens_usd)]) : null, x.gwp_kgco2eq ? fmtCo2(x.gwp_kgco2eq) : null].filter(Boolean).join(' · '),
   });
   return (
     <div className="col gap-16">
-      <div className="grid-4">
-        <StatTile
-          label={tr('Spend')}
-          value={fmtUsd(t.cost_usd)}
-          hint={t.priced ? tr('{0} a completion · {1} / 1k tokens', [fmtUsd(t.cost_per_call_usd), fmtUsd(t.cost_per_1k_tokens_usd)]) : tr('as the LLM extension prices the models')}
-        />
-        <StatTile
-          label={tr('Spend a month, at this pace')}
-          value={fmtUsd(t.projected_month_usd)}
-          hint={t.unpriced ? tr('{0} completions of a model without a known price', [fmtNumber(t.unpriced)]) : tr('the spend of the range, over 30 days')}
-        />
-        <StatTile label={tr('Completions')} value={fmtNumber(t.calls)} hint={tr('{0} failed · {1} on average', [fmtNumber(t.failed), fmtMs(t.avg_ms)])} />
-        <StatTile label={tr('Tokens')} value={fmtNumber(t.tokens)} hint={tr('{0} in · {1} out', [fmtNumber(t.input_tokens), fmtNumber(t.output_tokens)])} />
-      </div>
+      {showSpend ? (
+        <div className="grid-4">
+          <StatTile
+            label={tr('Spend')}
+            value={fmtUsd(t.cost_usd)}
+            hint={t.priced ? tr('{0} a completion · {1} / 1k tokens', [fmtUsd(t.cost_per_call_usd), fmtUsd(t.cost_per_1k_tokens_usd)]) : tr('as the LLM extension prices the models')}
+          />
+          <StatTile
+            label={tr('Spend a month, at this pace')}
+            value={fmtUsd(t.projected_month_usd)}
+            hint={t.unpriced ? tr('{0} completions of a model without a known price', [fmtNumber(t.unpriced)]) : tr('the spend of the range, over 30 days')}
+          />
+          <StatTile label={tr('Completions')} value={fmtNumber(t.calls)} hint={tr('{0} failed · {1} on average', [fmtNumber(t.failed), fmtMs(t.avg_ms)])} />
+          <StatTile label={tr('Tokens')} value={fmtNumber(t.tokens)} hint={tr('{0} in · {1} out', [fmtNumber(t.input_tokens), fmtNumber(t.output_tokens)])} />
+        </div>
+      ) : (
+        <div className="grid-2">
+          <StatTile label={tr('Completions')} value={fmtNumber(t.calls)} hint={tr('{0} failed · {1} on average', [fmtNumber(t.failed), fmtMs(t.avg_ms)])} />
+          <StatTile label={tr('Tokens')} value={fmtNumber(t.tokens)} hint={tr('{0} in · {1} out', [fmtNumber(t.input_tokens), fmtNumber(t.output_tokens)])} />
+        </div>
+      )}
       <div className={priced ? 'grid-2' : 'col'}>
         {priced && (
           <Panel title={tr('Spend')}>
@@ -150,9 +159,11 @@ function AiUsage({ d, showSubscriptions }) {
       </>
       )}
       <p className="faint small">
-        {tr(
-          'The spend is what the LLM extension counts for each call: the price of its model, or the cost its provider reports. The footprint is its estimate, with the EcoLogits methodology — the middle of its range: a model it has no data on weighs nothing here.'
-        )}
+        {showSpend
+          ? tr(
+              'The spend is what the LLM extension counts for each call: the price of its model, or the cost its provider reports. The footprint is its estimate, with the EcoLogits methodology — the middle of its range: a model it has no data on weighs nothing here.'
+            )
+          : tr('The footprint is the estimate of the LLM extension, with the EcoLogits methodology — the middle of its range: a model it has no data on weighs nothing here.')}
       </p>
     </div>
   );

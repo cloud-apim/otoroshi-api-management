@@ -231,6 +231,9 @@ export async function updateWorkspace(ctx, ws, patch) {
       portal.usageHistoryDays = days;
     }
   }
+  // what the AI calls of the consumers cost, shown to them on the portal or not: the purchase price of the
+  // producer, hidden unless the workspace says so
+  if (patch.portal && 'aiSpend' in patch.portal) portal.aiSpend = patch.portal.aiSpend === true;
   if (patch.portal && 'playground' in patch.portal) {
     const playground = playgroundOf(patch.portal.playground, ws.portal?.playground);
     if (playground) portal.playground = playground;

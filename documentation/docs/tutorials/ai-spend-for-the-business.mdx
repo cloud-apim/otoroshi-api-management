@@ -81,8 +81,14 @@ The next calls have a cost and a footprint; the earlier ones stay as they were c
 ## 5. What a consumer sees
 
 A consumer reads the same figures for their own subscriptions, on the portal: **Usage**, the AI API
-chosen — what they spent, in the dollars their [AI budget](../extension-apis/ai-inference.mdx#its-plans-the-ai-budget)
-counts, and their footprint.
+chosen — their completions, their tokens and their footprint. What they spent, in the dollars their
+[AI budget](../extension-apis/ai-inference.mdx#its-plans-the-ai-budget) counts, only if the portal shows
+it: the spend is your purchase price, hidden unless **Developer portal › Settings › AI spend** is on (it
+is in the demo).
+
+| Where | Field | Value |
+|---|---|---|
+| **Developer portal › Settings** | AI spend | *Show the consumers what their AI calls cost*, on or off |
 
 ![The usage of an AI API, on the portal](/img/screens/portal-usage-ai.png)
 

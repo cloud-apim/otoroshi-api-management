@@ -794,8 +794,10 @@ r.get('/analytics/typed', async ({ ctx, query }) => {
   const apps = await myApplicationIds(ctx);
   const mine = apps.length ? (await db`select id from subscriptions where workspace_id = ${ctx.workspace.id} and api_id = ${entry.row.id} and application_id = any(${`{${apps.join(',')}}`}::text[])`).map((r) => r.id) : [];
   const subscriptionId = await mySubscriptionFilter(ctx, query);
-  const { typedUsage } = await import('../domain/typed-analytics.js');
-  return typedUsage({ workspaceId: ctx.workspace.id, apiId: entry.row.id, type, subscriptionIds: subscriptionId ? [subscriptionId].filter((s) => mine.includes(s)) : mine.length ? mine : ['__none__'], from: await sinceHistory(ctx, query.get('from')), to: query.get('to') });
+  const { typedUsage, withoutSpend } = await import('../domain/typed-analytics.js');
+  const d = await typedUsage({ workspaceId: ctx.workspace.id, apiId: entry.row.id, type, subscriptionIds: subscriptionId ? [subscriptionId].filter((s) => mine.includes(s)) : mine.length ? mine : ['__none__'], from: await sinceHistory(ctx, query.get('from')), to: query.get('to') });
+  // what the calls cost is the producer's purchase price: given to the consumers when the portal says so
+  return ctx.workspace.portal?.aiSpend === true ? d : withoutSpend(d);
 });
 
 // ---------------------------------------------------------------- messages

@@ -581,7 +581,7 @@ async function consoleTour(page) {
   if (typed.mcp) {
     await go(page, `${W}/portal/settings`);
     await scrollTo(page, 'LLM of the chat');
-    await shot(page, 'console-portal-chat-llm', 'Developer portal — the LLM of its chat: an OpenAI-compatible endpoint, its model, its key sealed and never given to the portal', { full: false });
+    await shot(page, 'console-portal-chat-llm', 'Developer portal — the LLM of its chat (an OpenAI-compatible endpoint, its key sealed and never given to the portal), and whether the consumers see what their AI calls cost', { full: false });
   }
   await go(page, `${D}/versions/1`);
   await editors(page);

@@ -411,7 +411,7 @@ function PortalCategories({ categories, onChange, L, ro }) {
 }
 
 // the settings of the portal that are not its design: they apply at once, never by version
-const LIVE = ['languages', 'defaultLanguage', 'selfSignup', 'localLogin', 'oidc', 'discovery', 'categories', 'usageHistoryDays', 'joining', 'playground'];
+const LIVE = ['languages', 'defaultLanguage', 'selfSignup', 'localLogin', 'oidc', 'discovery', 'categories', 'usageHistoryDays', 'joining', 'playground', 'aiSpend'];
 
 function LiveSettings() {
   const { wapi, ws, session, isAdmin } = useWs();
@@ -478,6 +478,12 @@ function LiveSettings() {
               <Input value={p.playground?.model} onChange={(v) => set('playground')({ ...p.playground, model: v })} mono placeholder={tr('model (its default otherwise)')} aria-label={tr('model')} />
               <Input value={p.playground?.apiKey} onChange={(v) => set('playground')({ ...p.playground, apiKey: v })} mono type="password" placeholder={tr('API key')} aria-label={tr('API key')} />
             </div>
+          </Setting>
+          <Setting
+            label={tr('AI spend')}
+            help={tr('what the AI calls of the consumers cost, as the LLM extension prices them — your purchase price: on the usage of their AI APIs, or only their tokens and their footprint. A budget in dollars of a plan stays shown: it is a term of the plan')}
+          >
+            <Switch checked={p.aiSpend === true} onChange={set('aiSpend')} label={tr('Show the consumers what their AI calls cost')} />
           </Setting>
           <Setting label={tr('Usage history')} help={tr('how far back the consumers see the usage of their applications, in days: 90 when empty, at most as long as the rollups are kept (Gateway › Ingestion)')}>
             <NumberInput value={p.usageHistoryDays} onChange={set('usageHistoryDays')} placeholder="90" min={1} style={{ width: 140 }} aria-label={tr('Usage history')} />

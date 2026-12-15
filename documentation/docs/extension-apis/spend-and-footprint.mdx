@@ -89,9 +89,16 @@ otoroshi-apim analytics typed default assistant --from 2026-11-01 --to 2026-12-0
 
 ## On the portal
 
-A consumer sees what their own subscriptions spent and weighed: **Usage**, the AI API chosen — the same
-figures, for their subscriptions only. The spend is the one their [AI budget](./ai-inference.mdx#its-plans-the-ai-budget)
-is counted in.
+A consumer sees what their own subscriptions did: **Usage**, the AI API chosen — the same figures, for
+their subscriptions only.
+
+**What their calls cost is shown only if the portal says so** — **Developer portal › Settings › AI
+spend**, off by default: the spend is the producer's purchase price. Off, the product does not give it
+to the portal at all — neither the spend nor its ratios (per completion, per thousand tokens, at this
+pace for a month), nor which completions were priced —: the consumers see their completions, their
+tokens and their footprint, ranked by tokens. On, they see their spend too, in the dollars their
+[AI budget](./ai-inference.mdx#its-plans-the-ai-budget) counts. A plan whose budget is in dollars shows
+it either way, with what each subscription spent of it: it is a term of the plan.
 
 ![The usage of an AI API, on the portal](/img/screens/portal-usage-ai.png)
 

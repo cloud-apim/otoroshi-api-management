@@ -449,7 +449,7 @@
   },
   {
     "file": "console-portal-chat-llm.png",
-    "title": "Developer portal — the LLM of its chat: an OpenAI-compatible endpoint, its model, its key sealed and never given to the portal"
+    "title": "Developer portal — the LLM of its chat (an OpenAI-compatible endpoint, its key sealed and never given to the portal), and whether the consumers see what their AI calls cost"
   },
   {
     "file": "console-portal-version.png",
