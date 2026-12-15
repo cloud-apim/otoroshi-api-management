@@ -34,7 +34,7 @@ are there when the gateway has the extension.
 | `JwtVerifier` | `security.otoroshi.io` | Derived | from a jwt plan that describes how its tokens are validated (`apim_jwt_<api>_<plan>`); a plan may reference an existing verifier instead: consumed |
 | `AuthModule` | `security.otoroshi.io` | Derived | from an oauth2-remote plan that describes its authorization server (`apim_auth_<api>_<plan>`); a plan may reference an existing module instead, and the console route of the setup may sit behind one: consumed |
 | `Certificate` | `pki.otoroshi.io` | Derived | the trusted CAs of the mtls plans (`apim_ca_…`), the client certificates of the applications while they hold an mtls subscription (`apim_appcert_…`); the key pairs that sign the tokens of oauth2-local plans and the certificates of the hosts served over https are consumed |
-| `Route` | `proxy.otoroshi.io` | Made by the setup | the routes of the console and of the portals (`apim_setup_console`, `apim_setup_portals`); the routes of an api are inside its Api, not Route entities |
+| `Route` | `proxy.otoroshi.io` | Made by the setup | the routes of the console and of the portals (`apim_setup_console`, `apim_setup_portals`); the routes of an api are inside its Api, not Route entities; the routes other teams wrote for the APIs only (`api_only`) are consumed: an api adopts them by their ids, never writes them |
 | `DataExporter` | `events.otoroshi.io` | Made by the setup | the exporter of the events to the ingester, `apim_ingester_exporter`; the other exporters are the operator's |
 | `Apikey` | `apim.otoroshi.io` | Minted by Otoroshi | minted by Otoroshi for the subscriptions and the consumers of the plans: the product reads them (credentials, drift, quotas), rotates a secret on demand; the key of the product itself, `apim_product_admin`, is made by the setup |
 | `GlobalConfig` | `config.otoroshi.io` | Consumed | read: the TLS settings (client authentication of mtls plans, trusted CAs) and the env of the local vault; the setup sets the TLS client authentication when asked; the product writes its own part of the env, `apim.dictionaries` (the dictionaries), nothing else |
@@ -42,10 +42,18 @@ are there when the gateway has the extension.
 | `WasmPlugin` | `plugins.otoroshi.io` | Consumed | a wasm plugin a flow of an api uses, referenced in its configuration |
 | `Workflow` | `plugins.otoroshi.io` | Consumed | a workflow a flow of an api calls, referenced in its configuration |
 | `CorazaConfig` | `coraza-waf.extensions.otoroshi.io` | Consumed | a firewall configuration a flow of an api references (threat protection) |
-| `AiProvider` | `ai-gateway.extensions.cloud-apim.com` | Consumed | referenced in the configuration of a plugin of a flow of an api (an AI or MCP api), never written |
+| `AiProvider` | `ai-gateway.extensions.cloud-apim.com` | Consumed | a provider of a backend of an AI inference api (`OpenAiCompatApi`), referenced, never written |
 | `McpConnector` | `ai-gateway.extensions.cloud-apim.com` | Consumed | referenced in the configuration of a plugin of a flow of an api (an AI or MCP api), never written |
-| `McpVirtualServer` | `ai-gateway.extensions.cloud-apim.com` | Consumed | referenced in the configuration of a plugin of a flow of an api (an AI or MCP api), never written |
+| `McpVirtualServer` | `ai-gateway.extensions.cloud-apim.com` | Consumed | the server an MCP api exposes (`McpRespEndpoint`), or an AI inference api serves on …/mcp, referenced, never written |
 | `A2AServer` | `ai-gateway.extensions.cloud-apim.com` | Consumed | referenced in the configuration of a plugin of a flow of an api (an AI or MCP api), never written |
+| `EmbeddingModel` | `ai-gateway.extensions.cloud-apim.com` | Consumed | an embedding model of a backend of an AI inference api (`OpenAiCompatApi`), referenced, never written |
+| `ImageModel` | `ai-gateway.extensions.cloud-apim.com` | Consumed | an image model of a backend of an AI inference api, referenced, never written |
+| `AudioModel` | `ai-gateway.extensions.cloud-apim.com` | Consumed | an audio model of a backend of an AI inference api, referenced, never written |
+| `ModerationModel` | `ai-gateway.extensions.cloud-apim.com` | Consumed | a moderation model of a backend of an AI inference api, referenced, never written |
+| `OcrModel` | `ai-gateway.extensions.cloud-apim.com` | Consumed | an OCR model of a backend of an AI inference api, referenced, never written |
+| `DecisionModel` | `ai-gateway.extensions.cloud-apim.com` | Consumed | a decision model of a backend of an AI inference api, referenced, never written |
+| `PromptContext` | `ai-gateway.extensions.cloud-apim.com` | Consumed | a preset of a backend of an AI inference api, referenced, never written |
+| `EventBrokerConnection` | `event-brokers.extensions.cloud-apim.com` | Consumed | the broker connection of a channel of an event broker api (`EventsGateway`), referenced, never written |
 | `ThreatPolicy` | `waf.extensions.cloud-apim.com` | Consumed | a threat policy a plan with threat protection references: how a score turns into an action; read to say when it records only, or can challenge a caller |
 | `BotPolicy` | `waf.extensions.cloud-apim.com` | Consumed | a bot policy a plan with threat protection references |
 | `WafConfig` | `waf.extensions.cloud-apim.com` | Consumed | a firewall configuration a plan with threat protection references |
@@ -69,22 +77,19 @@ are there when the gateway has the extension.
 | `UserAlert` | `analytics.otoroshi.io` | Not used | — |
 | `RemoteCatalog` | `catalogs.otoroshi.io` | Not used | the remote catalogs of the product are its own: they write drafts, not Apis |
 | `GreenScore` | `green-score.extensions.otoroshi.io` | Not used | — |
-| `PromptContext` | `ai-gateway.extensions.cloud-apim.com` | Not used | — |
 | `Prompt` | `ai-gateway.extensions.cloud-apim.com` | Not used | — |
 | `PromptTemplate` | `ai-gateway.extensions.cloud-apim.com` | Not used | — |
 | `ToolFunction` | `ai-gateway.extensions.cloud-apim.com` | Not used | — |
-| `EmbeddingModel` | `ai-gateway.extensions.cloud-apim.com` | Not used | — |
 | `EmbeddingStore` | `ai-gateway.extensions.cloud-apim.com` | Not used | — |
-| `ModerationModel` | `ai-gateway.extensions.cloud-apim.com` | Not used | — |
-| `DecisionModel` | `ai-gateway.extensions.cloud-apim.com` | Not used | — |
-| `AudioModel` | `ai-gateway.extensions.cloud-apim.com` | Not used | — |
-| `OcrModel` | `ai-gateway.extensions.cloud-apim.com` | Not used | — |
 | `SearchEngine` | `ai-gateway.extensions.cloud-apim.com` | Not used | — |
-| `ImageModel` | `ai-gateway.extensions.cloud-apim.com` | Not used | — |
 | `VideoModel` | `ai-gateway.extensions.cloud-apim.com` | Not used | — |
 | `PersistentMemory` | `ai-gateway.extensions.cloud-apim.com` | Not used | — |
 | `AiBudget` | `ai-gateway.extensions.cloud-apim.com` | Not used | the token and AI budget plans are out of the MVP for now |
 | `A2AConnector` | `ai-gateway.extensions.cloud-apim.com` | Not used | — |
+| `McpStudioWorkspace` | `ai-gateway.extensions.cloud-apim.com` | Not used | the workspaces of the MCP studio of the extension |
+| `McpApp` | `ai-gateway.extensions.cloud-apim.com` | Not used | — |
+| `McpPublication` | `ai-gateway.extensions.cloud-apim.com` | Not used | — |
+| `EventBrokerWebhook` | `event-brokers.extensions.cloud-apim.com` | Not used | the webhooks of the brokers: the operator's |
 | `WafRuleset` | `waf.extensions.cloud-apim.com` | Not used | the rules of a firewall configuration: the operator's, in Threat Studio |
 | `ChallengeProvider` | `waf.extensions.cloud-apim.com` | Not used | the challenges of a threat policy |
 | `HoneypotPolicy` | `waf.extensions.cloud-apim.com` | Not used | — |

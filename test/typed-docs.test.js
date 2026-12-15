@@ -16,22 +16,24 @@ describe('the documents of the apis of the extensions', () => {
     expect(typedEndpoints(d, BASE)).toEqual([]);
   });
 
-  test('an AI inference proxy: the endpoints of the kinds of models it serves, on its base url', () => {
+  test('an AI inference proxy: every endpoint of its plugin, on its base url; the ones without their models said', () => {
     const d = defaultDraft({ type: 'ai' });
     d.backends[0].ai.providers = ['p'];
     const spec = aiOpenapi(d, api, BASE);
     expect(spec.servers).toEqual([{ url: BASE, description: 'Otoroshi gateway' }]);
-    // the text formats of the providers, and the discovery
-    expect(Object.keys(spec.paths)).toEqual(['/chat/completions', '/responses', '/messages', '/messages/count_tokens', '/models', '/providers', '/model-capabilities']);
-    expect(spec.tags.map((t) => t.name)).toEqual(['Text', 'Discovery']);
-    // the endpoints of the other models, of its presets, of its tools
+    expect(Object.keys(spec.paths).sort()).toEqual(
+      ['/chat/completions', '/responses', '/open-responses', '/oai-responses', '/messages', '/messages/count_tokens', '/embeddings', '/images/generations', '/images/edits', '/audio/speech', '/audio/transcriptions', '/audio/translations', '/moderations', '/ocr', '/systemone', '/decisions', '/mcp', '/models', '/contexts', '/providers', '/model-capabilities'].sort()
+    );
+    expect(spec.tags.map((t) => t.name)).toEqual(['Text', 'Embeddings', 'Images', 'Audio', 'Moderation', 'Documents', 'Decisions', 'Tools', 'Discovery']);
+    // the providers serve the text formats; no embedding model yet: said
+    expect(spec.paths['/chat/completions'].post.description).not.toContain('answers 404');
+    expect(spec.paths['/embeddings'].post.description).toContain('This API has no embedding model yet');
     d.backends[0].ai.embeddingModels = ['e'];
-    d.backends[0].ai.imageModels = ['i'];
-    d.backends[0].ai.mcpServer = 'srv';
-    const more = Object.keys(aiOpenapi(d, api, BASE).paths);
-    expect(more).toEqual(expect.arrayContaining(['/embeddings', '/images/generations', '/images/edits', '/mcp']));
-    expect(more).not.toContain('/audio/speech');
-    expect(aiOpenapi(d, api, BASE).paths['/images/edits'].post.requestBody.content['multipart/form-data']).toBeTruthy();
+    expect(aiOpenapi(d, api, BASE).paths['/embeddings'].post.description).not.toContain('answers 404');
+    // multipart where the plugin takes files, both bodies for the OCR
+    expect(Object.keys(spec.paths['/images/edits'].post.requestBody.content)).toEqual(['multipart/form-data']);
+    expect(Object.keys(spec.paths['/ocr'].post.requestBody.content)).toEqual(['application/json', 'multipart/form-data']);
+    expect(spec.paths['/models'].get.parameters.map((p) => p.name)).toEqual(['enriched', 'kind', 'endpoint', 'has_cost', 'raw']);
     expect(spec.info).toMatchObject({ title: 'Typed', version: '2.0.0' });
   });
 

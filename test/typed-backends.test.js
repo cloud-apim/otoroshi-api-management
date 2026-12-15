@@ -264,7 +264,8 @@ describe('on the portal: a reference for each type, tried with a subscription', 
     expect(view).toMatchObject({ type: 'ai', has_openapi: true });
     expect(view.endpoints.map((e) => [e.kind, e.url])).toEqual([['ai', `${view.base_url}`]]);
     const spec = (await portal('GET', `/apis/${apis.ai.id}/openapi`)).body;
-    expect(Object.keys(spec.paths)).toEqual(['/chat/completions', '/responses', '/messages', '/messages/count_tokens', '/models', '/providers', '/model-capabilities']);
+    expect(Object.keys(spec.paths)).toHaveLength(21);
+    expect(spec.paths['/chat/completions'].post.description).not.toContain('answers 404');
     expect(spec.servers[0].url).toBe(view.endpoints[0].url);
     expect(Object.keys(spec.components.securitySchemes)).toContain('gateway-api-key');
     // the key of the subscription on the gateway, once it is projected
