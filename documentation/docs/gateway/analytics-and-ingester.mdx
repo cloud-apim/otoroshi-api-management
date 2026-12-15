@@ -68,11 +68,21 @@ named, not copied (it would carry its secret); the address of the caller and the
 pseudonymised like the calls'. An MCP audit names the tool of a `tools/call`; the other messages of
 the protocol — `initialize`, `tools/list` — are kept, not counted as tool calls.
 
+With them, what a call cost and weighed, as the extension reports it: its **cost** — the price of its
+model in the extension's price table, or the cost its provider reports; a model the extension knows no
+price of has none, and is counted *unpriced* —, its **environmental footprint** as the extension
+estimates it with the [EcoLogits](https://ecologits.ai) methodology — greenhouse gases (kgCO2eq, the
+part of making the hardware apart), energy (kWh), water (L); the middle of each range —, its duration,
+and whether it failed (for an MCP call, an error of the protocol or of the tool). A self-hosted model,
+or an alias, is priced and estimated as the model its provider names in its metadata
+(`costs-tracking-model`, `eco-impacts-model`, and `…-provider`).
+
 ### Event traffic
 
 The Event Brokers extension does not report each event: every 30 seconds, it reports what moved for
 a key through a channel (`EventBrokerTrafficReport`) — the events published, those that could not be,
-the events consumed, their bytes, how they went (`http`, `ndjson`, `sse`, `websocket`…). Reports are
+the events consumed and acknowledged to the broker, their bytes, the batches published and the time the
+broker took for them, how they went (`http`, `ndjson`, `sse`, `websocket`…). Reports are
 aggregates already: they are added to their hour on arrival, attributed to the API of their route and
 to the subscription of their key, by channel. Nothing of the events themselves is kept.
 
@@ -224,12 +234,19 @@ made to the backend directly does not go through the gateway, and is counted now
   the caller.
 - **The figures of an API of an extension**, under its dashboards (**Operate › Analytics** of the API),
   over the same range:
-  - an **AI inference API**: its completions, the tokens in and out over time, their cost as the
-    providers price it; by model (its provider) and by subscription;
-  - an **MCP server**: its tool calls over time — `initialize` and `tools/list` are not —, by tool
-    and by subscription;
-  - an **event broker proxy**: the events published (and those that could not be) and consumed over
-    time, their data; by channel and by subscription.
+  - an **AI inference API**: what it cost — its spend, per completion, per thousand tokens, and at
+    this pace for a month; the completions of a model without a known price —, its completions (failed,
+    average time) and tokens in and out; the spend and the tokens over time; spend by model (its
+    provider) and by subscription, with their tokens, their cost per thousand tokens and their
+    emissions. Its **environmental footprint**: emissions, of which making the hardware, energy, water,
+    emissions per thousand tokens, and the emissions over time — running the models and making the
+    hardware, stacked;
+  - an **MCP server**: its tool calls over time — `initialize` and `tools/list` are not — and their
+    failures (an error of the protocol or of the tool), the failure rate, the average time of a call; by
+    tool and by subscription;
+  - an **event broker proxy**: the events published, refused and consumed over time, the failure rate
+    of the publications, the events acknowledged to the broker, the time it took to publish a batch (on
+    average, the slowest), their data; by channel, by access mode and by subscription.
 
   By the hour up to three days, by the day beyond. In the admin API:
   `GET …/workspaces/<ws>/analytics/typed?api=<api>&from=&to=&subscription=`.

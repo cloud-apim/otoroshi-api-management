@@ -141,12 +141,15 @@ async function aiCounts({ workspaceId, from, to, split, apiId, subscriptionId })
   return adb`select ${bucketOf(split)} as bucket, api_id, subscription_id,
       coalesce(sum(events) filter (where type = 'LLMUsageAudit'), 0)::float8 as ai_events,
       coalesce(sum(events) filter (where type = 'McpAudit' and tool is not null), 0)::float8 as tool_calls,
-      sum(input_tokens)::float8 as input_tokens, sum(output_tokens)::float8 as output_tokens, sum(cost_micro_usd)::float8 as cost_micro_usd
+      sum(input_tokens)::float8 as input_tokens, sum(output_tokens)::float8 as output_tokens, sum(cost_micro_usd)::float8 as cost_micro_usd,
+      sum(energy_kwh)::float8 as energy_kwh, sum(gwp_kgco2eq)::float8 as gwp_kgco2eq, sum(water_l)::float8 as water_l
     from (
-      select hour as at, nullif(api_id, '') as api_id, nullif(subscription_id, '') as subscription_id, type, nullif(tool, '') as tool, events, input_tokens, output_tokens, cost_micro_usd
+      select hour as at, nullif(api_id, '') as api_id, nullif(subscription_id, '') as subscription_id, type, nullif(tool, '') as tool, events, input_tokens, output_tokens, cost_micro_usd,
+        energy_kwh, gwp_kgco2eq, water_l
       from ai_rollups where hour >= ${from} and hour < ${to} and ${where}
       union all
-      select at, api_id, subscription_id, type, nullif(tool, ''), 1, coalesce(input_tokens, 0), coalesce(output_tokens, 0), coalesce(cost_micro_usd, 0)
+      select at, api_id, subscription_id, type, nullif(tool, ''), 1, coalesce(input_tokens, 0), coalesce(output_tokens, 0), coalesce(cost_micro_usd, 0),
+        coalesce(energy_kwh, 0), coalesce(gwp_kgco2eq, 0), coalesce(water_l, 0)
       from ai_usage where id > ${rolled} and at >= ${from} and at < ${to} and ${where}
     ) u group by 1, 2, 3`;
 }
@@ -185,7 +188,7 @@ async function catalogue(workspaceId) {
   };
 }
 
-const NUMBERS = ['calls', 'success', 'served', 'client_errors', 'server_errors', 'bytes_in', 'bytes_out', 'duration_sum', 'billed', 'ai_events', 'tool_calls', 'input_tokens', 'output_tokens', 'cost_micro_usd', 'events_published', 'events_consumed'];
+const NUMBERS = ['calls', 'success', 'served', 'client_errors', 'server_errors', 'bytes_in', 'bytes_out', 'duration_sum', 'billed', 'ai_events', 'tool_calls', 'input_tokens', 'output_tokens', 'cost_micro_usd', 'energy_kwh', 'gwp_kgco2eq', 'water_l', 'events_published', 'events_consumed'];
 const zero = () => ({ ...Object.fromEntries(NUMBERS.map((k) => [k, 0])), amounts: {} });
 const add = (into, row) => {
   for (const k of NUMBERS) into[k] += Number(row[k] || 0);
@@ -354,6 +357,9 @@ export async function usageReport({ workspaceId, range, by = 'api', split = 'non
       input_tokens: totals.input_tokens,
       output_tokens: totals.output_tokens,
       cost_usd: round(totals.cost_micro_usd / 1e6),
+      energy_kwh: round(totals.energy_kwh, 9),
+      gwp_kgco2eq: round(totals.gwp_kgco2eq, 9),
+      water_l: round(totals.water_l, 9),
       amounts: rounded(totals.amounts),
       ...(previous ? { previous_calls: rows.reduce((s, r) => s + r.previous.calls, 0), previous_billed: rows.reduce((s, r) => s + r.previous.billed, 0) } : {}),
       ...(buckets.length ? { buckets: Object.fromEntries(buckets.map((b) => [b, rows.reduce((s, r) => s + r.buckets[b].calls, 0)])) } : {}),
@@ -398,6 +404,9 @@ export function table(report) {
           { header: 'Input tokens', format: 'int', value: (r) => r.input_tokens },
           { header: 'Output tokens', format: 'int', value: (r) => r.output_tokens },
           { header: 'AI cost (USD)', format: 'decimal', value: (r) => r.cost_usd },
+          { header: 'AI emissions (kgCO2eq)', format: 'decimal', value: (r) => r.gwp_kgco2eq },
+          { header: 'AI energy (kWh)', format: 'decimal', value: (r) => r.energy_kwh },
+          { header: 'AI water (L)', format: 'decimal', value: (r) => r.water_l },
         ]
       : []),
     ...(report.mcp ? [{ header: 'Tool calls', format: 'int', value: (r) => r.tool_calls }] : []),

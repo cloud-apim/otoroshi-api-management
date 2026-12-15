@@ -43,11 +43,13 @@ const usable = [];
 if (served.ai) {
   const provider = { name: 'Assistant models', description: 'the models of the assistant, written by the platform team: the fake OpenAI server of the development stack', model: 'fake-gpt' };
   const existing = await otoroshi('GET', `${AI}/providers/demo_assistant_provider`);
-  if (await entity(`${AI}/providers`, 'demo_assistant_provider', '_template', (b) => ({ name: provider.name, description: provider.description, connection: { ...b.connection, base_url: FAKE_OPENAI, token: 'not-a-real-key' }, options: { ...b.options, model: provider.model } })))
+  // priced and estimated as the model it stands for: its spend and its footprint are those of a real one
+  const AS = { 'costs-tracking-model': 'gpt-4o-mini', 'eco-impacts-model': 'gpt-4o-mini' };
+  if (await entity(`${AI}/providers`, 'demo_assistant_provider', '_template', (b) => ({ name: provider.name, description: provider.description, metadata: { ...(b.metadata || {}), ...AS }, connection: { ...b.connection, base_url: FAKE_OPENAI, token: 'not-a-real-key' }, options: { ...b.options, model: provider.model } })))
     console.log('gateway   AI provider Assistant models, on the fake OpenAI server');
-  else if (existing && existing.connection?.base_url !== FAKE_OPENAI) {
-    await otoroshi('POST', `${AI}/providers/demo_assistant_provider`, { ...existing, description: provider.description, connection: { ...existing.connection, base_url: FAKE_OPENAI }, options: { ...existing.options, model: provider.model } });
-    console.log('gateway   AI provider Assistant models, moved to the fake OpenAI server');
+  else if (existing && (existing.connection?.base_url !== FAKE_OPENAI || existing.metadata?.['costs-tracking-model'] !== AS['costs-tracking-model'])) {
+    await otoroshi('POST', `${AI}/providers/demo_assistant_provider`, { ...existing, description: provider.description, metadata: { ...(existing.metadata || {}), ...AS }, connection: { ...existing.connection, base_url: FAKE_OPENAI }, options: { ...existing.options, model: provider.model } });
+    console.log('gateway   AI provider Assistant models, on the fake OpenAI server, priced as gpt-4o-mini');
   }
   usable.push({ type: 'ai-gateway.extensions.cloud-apim.com/providers', id: 'demo_assistant_provider' });
 }

@@ -328,7 +328,10 @@ describe('on the portal: a reference for each type, tried with a subscription', 
     const model = `model-${RUN}`;
     const tool = (name) => `${name}_${RUN}`;
     const audit = (id, key, apiId, extra) => ({ '@type': 'AuditEvent', '@id': id, '@timestamp': Date.now(), apikey: { clientId: key }, route: { id: `route_${RUN}`, metadata: { 'Otoroshi-Api-Ref': apiId } }, ...extra });
-    const mcpCall = (id, method, name) => audit(id, mcp, apis.mcp.id, { audit: 'McpAudit', mcp_method: method, mcp_request_payload: { method, params: name ? { name, arguments: { secret: 'x' } } : {} } });
+    const mcpCall = (id, method, name, extra = {}) =>
+      audit(id, mcp, apis.mcp.id, { audit: 'McpAudit', status: 'success', duration: 10, mcp_method: method, mcp_request_payload: { method, params: name ? { name, arguments: { secret: 'x' } } : {} }, ...extra });
+    // an impact of the extension: a range, its middle kept
+    const range = (avg, unit) => ({ value: { min: avg / 2, max: avg * 1.5, avg }, unit });
     const traffic = (id, channel, counts) => ({
       '@type': 'EventBrokerTrafficReport',
       '@id': id,
@@ -346,13 +349,24 @@ describe('on the portal: a reference for each type, tried with a subscription', 
       ...counts,
     });
     const body = [
-      audit(`llm-${RUN}`, ai, apis.ai.id, { audit: 'LLMUsageAudit', provider_kind: 'openai', model, usage: { prompt_tokens: 40, generation_tokens: 10 }, costs: { total_cost: 0.0005, currency: 'dollar' } }),
+      audit(`llm-${RUN}`, ai, apis.ai.id, {
+        audit: 'LLMUsageAudit',
+        provider_kind: 'openai',
+        model,
+        call_duration: 120,
+        usage: { prompt_tokens: 40, generation_tokens: 10 },
+        costs: { input_cost: 0.0002, output_cost: 0.0003, total_cost: 0.0005, currency: 'dollar' },
+        impacts: { energy: range(0.002, 'kWh'), gwp: range(0.001, 'kgCO2eq'), wcf: range(0.01, 'L'), embodied: { gwp: range(0.0002, 'kgCO2eq') } },
+      }),
+      // a model the extension knows no price of
+      audit(`llm-2-${RUN}`, ai, apis.ai.id, { audit: 'LLMUsageAudit', provider_kind: 'openai', model: `${model}-unpriced`, call_duration: 80, usage: { prompt_tokens: 10, generation_tokens: 10 } }),
       mcpCall(`mcp-1-${RUN}`, 'tools/call', tool('forecast')),
-      mcpCall(`mcp-2-${RUN}`, 'tools/call', tool('forecast')),
+      // a tool that answered an error
+      mcpCall(`mcp-2-${RUN}`, 'tools/call', tool('forecast'), { duration: 30, mcp_response: { isError: true, content: [] } }),
       mcpCall(`mcp-3-${RUN}`, 'tools/call', tool('search')),
       mcpCall(`mcp-4-${RUN}`, 'tools/list'),
-      traffic(`tr-1-${RUN}`, `orders-${RUN}`, { published: 3, consumed: 2, bytes_in: 60, bytes_out: 40 }),
-      traffic(`tr-2-${RUN}`, `orders-${RUN}`, { published: 1, publish_failed: 1, bytes_in: 20 }),
+      traffic(`tr-1-${RUN}`, `orders-${RUN}`, { published: 3, consumed: 2, acked: 2, bytes_in: 60, bytes_out: 40, publish: { batches: 2, ms_sum: 30, ms_max: 20 } }),
+      traffic(`tr-2-${RUN}`, `orders-${RUN}`, { published: 1, publish_failed: 1, bytes_in: 20, publish: { batches: 1, ms_sum: 50, ms_max: 50 } }),
       traffic(`tr-3-${RUN}`, `refunds-${RUN}`, { consumed: 5, bytes_out: 100 }),
     ];
     const res = await fetch(`${ROOT}/ingest`, { method: 'POST', headers: { authorization: `Bearer ${config.ingest.token}` }, body: body.map((e) => JSON.stringify(e)).join('\n') });
@@ -362,18 +376,30 @@ describe('on the portal: a reference for each type, tried with a subscription', 
     const typed = (type) => ok('GET', `/workspaces/${WS}/analytics/typed?api=${apis[type].id}`);
     const a = await typed('ai');
     expect(a.type).toBe('ai');
-    expect(a.byModel.find((m) => m.key === `openai / ${model}`)).toMatchObject({ calls: 1, input_tokens: 40, output_tokens: 10, cost_usd: 0.0005 });
+    // what it cost, what it weighed: the middle of the ranges of the extension
+    const priced = a.byModel.find((m) => m.key === `openai / ${model}`);
+    expect(priced).toMatchObject({ calls: 1, input_tokens: 40, output_tokens: 10, tokens: 50, cost_usd: 0.0005, priced: 1, cost_per_call_usd: 0.0005, cost_per_1k_tokens_usd: 0.01, avg_ms: 120 });
+    expect([priced.energy_kwh, priced.gwp_kgco2eq, priced.gwp_embodied_kgco2eq, priced.water_l, priced.gwp_per_1k_tokens_g]).toEqual([0.002, 0.001, 0.0002, 0.01, 20]);
+    expect(a.byModel.find((m) => m.key === `openai / ${model}-unpriced`)).toMatchObject({ calls: 1, priced: 0, cost_usd: 0, cost_per_call_usd: null });
+    expect(a.totals.unpriced).toBeGreaterThanOrEqual(1);
+    expect(a.totals.projected_month_usd).toBeGreaterThanOrEqual(0.0005 * 30);
+    const series = a.series.reduce((s, p) => ({ cost: s.cost + p.cost_usd, embodied: s.embodied + p.gwp_embodied_g }), { cost: 0, embodied: 0 });
+    expect(series.cost).toBeGreaterThanOrEqual(0.0005);
+    expect(series.embodied).toBeGreaterThanOrEqual(0.2);
     expect(a.bySubscription.find((s) => s.key === subs.ai).label).toBe(`Reader app ${RUN}`);
     const m = await typed('mcp');
-    expect(m.byTool.filter((t) => [tool('forecast'), tool('search')].includes(t.key)).map((t) => [t.key, t.tool_calls])).toEqual([
-      [tool('forecast'), 2],
-      [tool('search'), 1],
+    expect(m.byTool.filter((t) => [tool('forecast'), tool('search')].includes(t.key)).map((t) => [t.key, t.tool_calls, t.failed, t.avg_ms])).toEqual([
+      [tool('forecast'), 2, 1, 20],
+      [tool('search'), 1, 0, 10],
     ]);
     const e = await typed('events');
     expect(e.byChannel.filter((c) => c.key.endsWith(RUN)).map((c) => [c.key, c.published, c.publish_failed, c.consumed])).toEqual([
       [`orders-${RUN}`, 4, 1, 2],
       [`refunds-${RUN}`, 0, 0, 5],
     ]);
+    // the failure rate of the publications, the time the broker took for a batch
+    expect(e.byChannel.find((c) => c.key === `orders-${RUN}`)).toMatchObject({ acked: 2, failure_rate: 0.2, publish_avg_ms: 27, publish_ms_max: 50 });
+    expect(e.byAccess.find((x) => x.key === 'http').published).toBeGreaterThanOrEqual(4);
     expect(e.bySubscription.find((s) => s.key === subs.events)).toMatchObject({ label: `Reader app ${RUN}` });
     expect(e.series.length).toBeGreaterThan(20);
 
@@ -386,8 +412,10 @@ describe('on the portal: a reference for each type, tried with a subscription', 
     expect(row('events').events_published).toBeGreaterThanOrEqual(4);
     expect(row('mcp').tool_calls).toBeGreaterThanOrEqual(3);
     expect(row('ai').input_tokens).toBeGreaterThanOrEqual(40);
+    expect(row('ai').gwp_kgco2eq).toBeGreaterThanOrEqual(0.001);
+    expect(row('ai').cost_usd).toBeGreaterThanOrEqual(0.0005);
     const csv = await (await fetch(`${ROOT}/api/workspaces/${WS}/reports/usage?from=${today}&to=${tomorrow}&by=api&format=csv`, { headers: { authorization: 'Bearer typed-backends-token' } })).text();
-    expect(csv.split('\r\n')[0]).toContain('Tool calls,Events published,Events consumed');
+    expect(csv.split('\r\n')[0]).toContain('AI cost (USD),AI emissions (kgCO2eq),AI energy (kWh),AI water (L),Tool calls,Events published,Events consumed');
 
     // on the portal: the consumer's own subscriptions
     const mine = (await portal('GET', `/analytics/typed?api=${apis.events.id}`)).body;

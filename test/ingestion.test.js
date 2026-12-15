@@ -206,6 +206,12 @@ describe('the retention', () => {
         values (${new Date(day.getTime() + h * 3600e3)}, ${wsId}, ${apiId}, '', '', '', 'compact', 'http', ${published}, ${consumed}, ${published * 10})`;
     await events(3, 4, 1);
     await events(15, 6, 2);
+    // the AI usage of a model, its spend and its footprint by the hour
+    const ai = (h, n, cost, gwp) =>
+      adb`insert into ai_rollups (hour, workspace_id, api_id, subscription_id, type, provider, model, tool, events, input_tokens, output_tokens, cost_micro_usd, priced, failed, duration_sum, energy_kwh, gwp_kgco2eq, gwp_embodied_kgco2eq, water_l)
+        values (${new Date(day.getTime() + h * 3600e3)}, ${wsId}, ${apiId}, '', 'LLMUsageAudit', 'openai', 'compact', '', ${n}, 10, 5, ${cost}, ${n}, 1, 100, 0.5, ${gwp}, 0.1, 2)`;
+    await ai(4, 2, 300, 0.25);
+    await ai(11, 3, 200, 0.5);
     // a range that starts at noon of that day: read from its first whole day, by the day
     const filter = `/workspaces/${WS}/analytics?api=${apiId}&from=${new Date(day.getTime() + 12 * 3600e3).toISOString()}&to=${new Date(day.getTime() + 2 * DAY).toISOString()}`;
     const before = await ok('GET', filter);
@@ -224,6 +230,10 @@ describe('the retention', () => {
     expect(after.series.reduce((s, r) => s + r.calls, 0)).toBe(10);
     const compacted = await adb`select hour, published, consumed, bytes_in from event_rollups where api_id = ${apiId} and channel = 'compact'`;
     expect(compacted.map((r) => [new Date(r.hour).getTime(), Number(r.published), Number(r.consumed), Number(r.bytes_in)])).toEqual([[day.getTime(), 10, 3, 100]]);
+    const usage = await adb`select hour, events, cost_micro_usd, priced, failed, duration_sum, energy_kwh, gwp_kgco2eq, gwp_embodied_kgco2eq, water_l from ai_rollups where api_id = ${apiId} and model = 'compact'`;
+    expect(usage.map((r) => [new Date(r.hour).getTime(), ...['events', 'cost_micro_usd', 'priced', 'failed', 'duration_sum', 'energy_kwh', 'gwp_kgco2eq', 'gwp_embodied_kgco2eq', 'water_l'].map((k) => Number(r[k]))])).toEqual([
+      [day.getTime(), 5, 500, 5, 2, 200, 1, 0.75, 0.2, 4],
+    ]);
 
     // a late hourly row in that day is compacted at the next run, added to the day
     await hourly(20, 4, 0, { 3: 4 });

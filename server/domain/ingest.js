@@ -114,6 +114,13 @@ function aiPayload(e) {
   };
 }
 const AI_TYPES = ['LLMUsageAudit', 'McpAudit'];
+const num = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Math.round(Number(v)));
+// an impact of the extension: { value: { min, max, avg }, unit } (a bare number in older versions)
+const impact = (x) => {
+  const v = x?.value;
+  const n = v && typeof v === 'object' ? (v.avg ?? (Number.isFinite(Number(v.min)) && Number.isFinite(Number(v.max)) ? (Number(v.min) + Number(v.max)) / 2 : null)) : v;
+  return n === null || n === undefined || !Number.isFinite(Number(n)) ? null : Number(n);
+};
 
 export async function ingest(events) {
   await refreshCache();
@@ -194,6 +201,14 @@ export async function ingest(events) {
         input_tokens: usage.prompt_tokens ?? usage.input_tokens ?? null,
         output_tokens: usage.generation_tokens ?? usage.completion_tokens ?? usage.output_tokens ?? null,
         cost_micro_usd: cost === null || cost === undefined || !Number.isFinite(Number(cost)) ? null : Math.round(Number(cost) * 1e6),
+        duration_ms: num(e.call_duration ?? e.duration),
+        // an LLM call in error; an MCP call: an error of the protocol, or of the tool it called
+        failed: type === 'McpAudit' ? e.status === 'error' || !!e.mcp_response?.error || e.mcp_response?.isError === true || e.mcp_response?.result?.isError === true : e.error !== undefined ? !!e.error : null,
+        // the impacts the extension estimates (EcoLogits): the middle of their range
+        energy_kwh: impact(e.impacts?.energy),
+        gwp_kgco2eq: impact(e.impacts?.gwp),
+        gwp_embodied_kgco2eq: impact(e.impacts?.embodied?.gwp),
+        water_l: impact(e.impacts?.wcf),
         payload: lighten(p, aiPayload(e)),
       });
     } else if (type === 'EventBrokerTrafficReport') {
@@ -219,6 +234,11 @@ export async function ingest(events) {
           consumed: Number(e.consumed) || 0,
           bytes_in: Number(e.bytes_in) || 0,
           bytes_out: Number(e.bytes_out) || 0,
+          acked: Number(e.acked) || 0,
+          publish_batches: Number(e.publish?.batches) || 0,
+          publish_ms_sum: Math.round(Number(e.publish?.ms_sum) || 0),
+          publish_ms_max: Math.round(Number(e.publish?.ms_max) || 0),
+          subscriptions_opened: Number(e.subscriptions?.opened) || 0,
         });
     } else if (type === 'CloudApimSecurityEvent') {
       // the event names the api of the route; the plan comes from the key that called, when one did
@@ -259,7 +279,10 @@ export async function ingest(events) {
   for (const t of traffic)
     await adb`insert into event_rollups ${adb(t)} on conflict (hour, workspace_id, api_id, plan_id, subscription_id, application_id, channel, access) do update set
       published = event_rollups.published + excluded.published, publish_failed = event_rollups.publish_failed + excluded.publish_failed,
-      consumed = event_rollups.consumed + excluded.consumed, bytes_in = event_rollups.bytes_in + excluded.bytes_in, bytes_out = event_rollups.bytes_out + excluded.bytes_out`;
+      consumed = event_rollups.consumed + excluded.consumed, bytes_in = event_rollups.bytes_in + excluded.bytes_in, bytes_out = event_rollups.bytes_out + excluded.bytes_out,
+      acked = event_rollups.acked + excluded.acked, publish_batches = event_rollups.publish_batches + excluded.publish_batches,
+      publish_ms_sum = event_rollups.publish_ms_sum + excluded.publish_ms_sum, publish_ms_max = greatest(event_rollups.publish_ms_max, excluded.publish_ms_max),
+      subscriptions_opened = event_rollups.subscriptions_opened + excluded.subscriptions_opened`;
   if (raws.length) await adb`insert into raw_events ${adb(raws)}`;
   observeEvents({ received: events.length, calls, ai, security });
   return { received: events.length, calls: calls.length, ai: ai.length, security: security.length, traffic: traffic.length, raw: raws.length };

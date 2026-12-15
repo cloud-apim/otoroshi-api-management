@@ -1098,4 +1098,40 @@ create index event_rollups_ws_hour on event_rollups (workspace_id, hour);
 create index event_rollups_hourly on event_rollups (hour) where date_trunc('day', hour at time zone 'UTC') <> (hour at time zone 'UTC');
 `,
   },
+  {
+    version: '0008_ai_footprint',
+    sql: `
+-- what an AI call cost and weighed, as the LLM extension reports it: its cost was already kept; whether
+-- it was priced (a model the extension knows no price of has no cost), its environmental impacts as the
+-- extension estimates them (EcoLogits, the middle of its range: energy, greenhouse gases — the part of
+-- the hardware apart —, water), its duration and whether it failed (for an MCP call, an error of the
+-- protocol or of the tool). Null when the audit did not say
+alter table ai_usage
+  add column duration_ms bigint,
+  add column failed boolean,
+  add column energy_kwh double precision,
+  add column gwp_kgco2eq double precision,
+  add column gwp_embodied_kgco2eq double precision,
+  add column water_l double precision;
+alter table ai_rollups
+  add column priced bigint not null default 0,
+  add column failed bigint not null default 0,
+  add column duration_sum bigint not null default 0,
+  add column energy_kwh double precision not null default 0,
+  add column gwp_kgco2eq double precision not null default 0,
+  add column gwp_embodied_kgco2eq double precision not null default 0,
+  add column water_l double precision not null default 0;
+-- the rollups made before: a cost above zero was priced
+update ai_rollups set priced = events where cost_micro_usd > 0;
+-- what the traffic reports of the events say beyond their counts: the events acknowledged to the broker,
+-- the batches published and the time the broker took for them (its sum and the slowest), the
+-- subscriptions opened
+alter table event_rollups
+  add column acked bigint not null default 0,
+  add column publish_batches bigint not null default 0,
+  add column publish_ms_sum bigint not null default 0,
+  add column publish_ms_max bigint not null default 0,
+  add column subscriptions_opened bigint not null default 0;
+`,
+  },
 ];

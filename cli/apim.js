@@ -363,7 +363,13 @@ async function main() {
         ...(r.previous ? [['change', (x) => (x.change === null || x.change === undefined ? '' : `${x.change >= 0 ? '+' : ''}${Math.round(x.change * 1000) / 10}%`)]] : []),
         ['errors', (x) => x.errors],
         ['billed', (x) => x.billed],
-        ...(r.ai ? [['tokens', (x) => (x.input_tokens || 0) + (x.output_tokens || 0)]] : []),
+        ...(r.ai
+          ? [
+              ['tokens', (x) => (x.input_tokens || 0) + (x.output_tokens || 0)],
+              ['AI cost $', (x) => Number(x.cost_usd || 0).toFixed(4)],
+              ['gCO2eq', (x) => Number((x.gwp_kgco2eq || 0) * 1000).toFixed(2)],
+            ]
+          : []),
         ...(r.mcp ? [['tool calls', (x) => x.tool_calls || 0]] : []),
         ...(r.events ? [['published', (x) => x.events_published || 0], ['consumed', (x) => x.events_consumed || 0]] : []),
         ...r.currencies.map((c) => [c, (x) => (x.amounts?.[c] ?? 0).toFixed(2)]),
@@ -376,9 +382,27 @@ async function main() {
       const r = await call('GET', `${ws(a1)}/analytics/typed?${q}`);
       if (OUTPUT !== 'table') return print(r);
       console.log(`${r.type}, ${r.range.from.slice(0, 16)} to ${r.range.to.slice(0, 16)} (UTC): ${Object.entries(r.totals).map(([k, v]) => `${k} ${v}`).join(', ')}`);
-      if (r.type === 'ai') return print(r.byModel, [['model', 'key'], ['completions', 'calls'], ['tokens in', 'input_tokens'], ['tokens out', 'output_tokens'], ['cost (USD)', (x) => x.cost_usd.toFixed(4)]]);
-      if (r.type === 'mcp') return print(r.byTool, [['tool', 'key'], ['tool calls', 'tool_calls']]);
-      if (r.type === 'events') return print(r.byChannel, [['channel', 'key'], ['published', 'published'], ['not published', 'publish_failed'], ['consumed', 'consumed']]);
+      if (r.type === 'ai')
+        return print(r.byModel, [
+          ['model', 'key'],
+          ['completions', 'calls'],
+          ['tokens in', 'input_tokens'],
+          ['tokens out', 'output_tokens'],
+          ['cost (USD)', (x) => x.cost_usd.toFixed(4)],
+          ['$ / 1k tokens', (x) => (x.cost_per_1k_tokens_usd === null ? '' : x.cost_per_1k_tokens_usd.toFixed(6))],
+          ['gCO2eq', (x) => (x.gwp_kgco2eq * 1000).toFixed(3)],
+          ['Wh', (x) => (x.energy_kwh * 1000).toFixed(3)],
+        ]);
+      if (r.type === 'mcp') return print(r.byTool, [['tool', 'key'], ['tool calls', 'tool_calls'], ['failed', 'failed'], ['avg ms', (x) => x.avg_ms ?? '']]);
+      if (r.type === 'events')
+        return print(r.byChannel, [
+          ['channel', 'key'],
+          ['published', 'published'],
+          ['refused', 'publish_failed'],
+          ['consumed', 'consumed'],
+          ['acked', 'acked'],
+          ['publish ms', (x) => x.publish_avg_ms ?? ''],
+        ]);
       return;
     }
     case 'gateway': {

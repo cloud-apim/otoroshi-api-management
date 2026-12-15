@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, useQuery } from '../../shared/router.jsx';
 import { Badge, Callout, Empty, Icon, Loader, Select, Switch, useLoad } from '../../shared/ui.jsx';
 import { StatTile } from '../../shared/charts.jsx';
+import { fmtCo2, fmtEnergy, fmtUsd, fmtWater } from '../../shared/typed-usage.jsx';
 import { ListToolbar, Pager, useLocalPaging } from '../../shared/lists.jsx';
 import { locale } from '../../shared/lib.js';
 import { useWs } from '../context.jsx';
@@ -194,7 +195,8 @@ function Report({ r, slug }) {
       {/* what the apis of the extensions did, by their own figures */}
       {(r.ai || r.mcp || r.events) && (
         <div className="grid-4">
-          {r.ai && <StatTile label={tr('AI tokens')} value={count(t.input_tokens + t.output_tokens)} hint={tr('{0} completions · {1}', [count(t.ai_events), `$${(t.cost_usd || 0).toFixed(4)}`])} />}
+          {r.ai && <StatTile label={tr('AI spend')} value={fmtUsd(t.cost_usd)} hint={tr('{0} completions · {1} tokens', [count(t.ai_events), count(t.input_tokens + t.output_tokens)])} />}
+          {r.ai && <StatTile label={tr('AI emissions')} value={fmtCo2(t.gwp_kgco2eq)} hint={tr('{0} · {1} of water', [fmtEnergy(t.energy_kwh), fmtWater(t.water_l)])} />}
           {r.mcp && <StatTile label={tr('Tool calls')} value={count(t.tool_calls)} hint={tr('of the MCP servers')} />}
           {r.events && <StatTile label={tr('Events published')} value={count(t.events_published)} hint={tr('{0} consumed', [count(t.events_consumed)])} />}
         </div>
@@ -214,6 +216,8 @@ function Report({ r, slug }) {
                   <th className="num">{tr('Errors')}</th>
                   <th className="num">{tr('Billed calls')}</th>
                   {r.ai && <th className="num">{tr('AI tokens')}</th>}
+                  {r.ai && <th className="num">{tr('AI spend')}</th>}
+                  {r.ai && <th className="num">{tr('AI emissions')}</th>}
                   {r.mcp && <th className="num">{tr('Tool calls')}</th>}
                   {r.events && <th className="num">{tr('Events')}</th>}
                   {r.currencies.map((c) => (
@@ -242,6 +246,8 @@ function Report({ r, slug }) {
                     </td>
                     <td className="num">{count(x.billed)}</td>
                     {r.ai && <td className="num">{count(x.input_tokens + x.output_tokens)}</td>}
+                    {r.ai && <td className="num">{x.ai_events ? fmtUsd(x.cost_usd) : '—'}</td>}
+                    {r.ai && <td className="num">{x.ai_events ? fmtCo2(x.gwp_kgco2eq) : '—'}</td>}
                     {r.mcp && <td className="num">{count(x.tool_calls)}</td>}
                     {r.events && (
                       <td className="num" title={tr('{0} published · {1} consumed', [count(x.events_published), count(x.events_consumed)])}>

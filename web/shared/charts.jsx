@@ -14,8 +14,10 @@ const colorOf = (series, i) => series[i]?.color || SERIES[i] || OTHER_COLOR;
 
 // the graduations of a value axis: a step of 1, 2 or 5 times a power of ten, five of them at most,
 // so that every graduation is a round number
+// the axis of a chart: up to 1 at least, or up to its largest value for a chart of small amounts
+// (a cost in dollars, grams of CO2) — a chart of nothing goes up to 1
 function niceTicks(v) {
-  const top = Math.max(1, v);
+  const top = v > 0 ? v : 1;
   const p = Math.pow(10, Math.floor(Math.log10(top / 5)));
   const step = [1, 2, 5, 10].map((m) => m * p).find((st) => Math.ceil(top / st) <= 5);
   const k = Math.ceil(top / step);
@@ -48,7 +50,7 @@ function useWidth() {
   return [ref, w];
 }
 
-export function TimeSeries({ data = [], series, bucket = 'hour', height = 220, formatValue = (v) => fmtNumber(v) }) {
+export function TimeSeries({ data = [], series, bucket = 'hour', height = 220, formatValue = (v) => fmtNumber(v), minMax = 1, formatTick = null }) {
   const ref = useRef(null);
   const [wrapRef, W] = useWidth();
   const [hover, setHover] = useState(null);
@@ -58,7 +60,8 @@ export function TimeSeries({ data = [], series, bucket = 'hour', height = 220, f
   const iw = W - pad.l - pad.r;
   const ih = H - pad.t - pad.b;
   const points = useMemo(() => data.map((d) => ({ ...d, ts: new Date(d.t).getTime() })), [data]);
-  const { max, ticks } = niceTicks(Math.max(1, ...points.flatMap((p) => series.map((s) => Number(p[s.key]) || 0))));
+  const { max, ticks } = niceTicks(Math.max(minMax, ...points.flatMap((p) => series.map((s) => Number(p[s.key]) || 0))));
+  const tick = formatTick || (minMax < 1 ? formatValue : fmtNumber);
   const minT = points.length ? points[0].ts : 0;
   const maxT = points.length ? points[points.length - 1].ts : 1;
   const x = (ts) => pad.l + (maxT === minT ? iw / 2 : ((ts - minT) / (maxT - minT)) * iw);
@@ -81,9 +84,10 @@ export function TimeSeries({ data = [], series, bucket = 'hour', height = 220, f
   const hp = hover !== null ? points[hover] : null;
   return (
     <div className="col gap-6">
-      {series.length > 1 && (
-        <div className="row gap-16 small muted" aria-label={tr('legend')}>
-          {series.map((s, i) => (
+      {/* a legend for two series or more (the title names a single one); the table, always */}
+      <div className="row gap-16 small muted" aria-label={tr('legend')}>
+        {series.length > 1 &&
+          series.map((s, i) => (
             <span key={s.key} className="row gap-6">
               <svg width="16" height="4" aria-hidden="true">
                 <line x1="0" y1="2" x2="16" y2="2" stroke={colorOf(series, i)} strokeWidth="2" strokeLinecap="round" />
@@ -91,12 +95,11 @@ export function TimeSeries({ data = [], series, bucket = 'hour', height = 220, f
               {s.label}
             </span>
           ))}
-          <span className="spacer" />
-          <button className="btn ghost xs" onClick={() => setShowTable(!showTable)}>
-            {showTable ? tr('Chart') : tr('Table')}
-          </button>
-        </div>
-      )}
+        <span className="spacer" />
+        <button className="btn ghost xs" onClick={() => setShowTable(!showTable)}>
+          {showTable ? tr('Chart') : tr('Table')}
+        </button>
+      </div>
       {showTable ? (
         <div className="table-wrap" style={{ maxHeight: height + 40, overflow: 'auto' }}>
           <table className="table small" style={{ fontVariantNumeric: 'tabular-nums' }}>
@@ -141,7 +144,7 @@ export function TimeSeries({ data = [], series, bucket = 'hour', height = 220, f
               <g key={t}>
                 <line x1={pad.l} x2={W - pad.r} y1={y(t)} y2={y(t)} stroke="var(--chart-grid)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
                 <text x={pad.l - 8} y={y(t) + 4} textAnchor="end" fontSize="11" fill="var(--faint)" style={{ fontVariantNumeric: 'tabular-nums' }}>
-                  {fmtNumber(t)}
+                  {tick(t)}
                 </text>
               </g>
             ))}
@@ -247,7 +250,8 @@ export function TimeSeries({ data = [], series, bucket = 'hour', height = 220, f
 // a ranked list of bars, ten per page (the bars keep the scale of the whole list)
 export function BarList({ items = [], formatValue = (v) => fmtNumber(v), empty = tr('No data'), pageSize = 10 }) {
   const [page, setPage] = useState(1);
-  const max = Math.max(1, ...items.map((i) => i.value || 0));
+  // the longest bar is the largest value, however small (dollars of a few calls)
+  const max = Math.max(...items.map((i) => i.value || 0)) || 1;
   const pages = Math.max(1, Math.ceil(items.length / pageSize));
   const current = Math.min(page, pages);
   const shown = items.slice((current - 1) * pageSize, current * pageSize);
@@ -311,7 +315,8 @@ export function Sparkline({ values = [], width = 120, height = 28 }) {
 function LegendRow({ series, showTable, setShowTable, swatch = 'line' }) {
   return (
     <div className="row wrap gap-16 small muted" aria-label={tr('legend')}>
-      {series.map((s, i) => (
+      {series.length > 1 &&
+        series.map((s, i) => (
         <span key={s.key} className="row gap-6">
           <svg width={swatch === 'line' ? 16 : 10} height={swatch === 'line' ? 4 : 10} aria-hidden="true">
             {swatch === 'line' ? (
@@ -365,7 +370,7 @@ function SeriesTable({ points, series, formatValue, height }) {
 // A split that changes over time: one column per bucket, its parts stacked from the baseline, a 2px
 // surface gap between them, the end away from the baseline rounded. One tooltip per column lists
 // every part; the legend names them, the table view lists them.
-export function StackedColumns({ data = [], series, bucket = 'hour', height = 220, formatValue = (v) => fmtNumber(v) }) {
+export function StackedColumns({ data = [], series, bucket = 'hour', height = 220, formatValue = (v) => fmtNumber(v), minMax = 1, formatTick = null }) {
   const ref = useRef(null);
   const [wrapRef, W] = useWidth();
   const [hover, setHover] = useState(null);
@@ -376,7 +381,8 @@ export function StackedColumns({ data = [], series, bucket = 'hour', height = 22
   const ih = H - pad.t - pad.b;
   const points = useMemo(() => data.map((d) => ({ ...d, ts: new Date(d.t).getTime() })), [data]);
   const total = (p) => series.reduce((n, s) => n + (Number(p[s.key]) || 0), 0);
-  const { max, ticks } = niceTicks(Math.max(1, ...points.map(total)));
+  const { max, ticks } = niceTicks(Math.max(minMax, ...points.map(total)));
+  const tick = formatTick || (minMax < 1 ? formatValue : fmtNumber);
   const n = Math.max(1, points.length);
   const slot = iw / n;
   const bw = Math.max(2, Math.min(28, slot * 0.7));
@@ -393,7 +399,7 @@ export function StackedColumns({ data = [], series, bucket = 'hour', height = 22
   const hp = hover !== null ? points[hover] : null;
   return (
     <div className="col gap-6">
-      {series.length > 1 && <LegendRow series={series} showTable={showTable} setShowTable={setShowTable} swatch="block" />}
+      <LegendRow series={series} showTable={showTable} setShowTable={setShowTable} swatch="block" />
       {showTable ? (
         <SeriesTable points={points} series={series} formatValue={formatValue} height={height} />
       ) : (
@@ -413,7 +419,7 @@ export function StackedColumns({ data = [], series, bucket = 'hour', height = 22
               <g key={t}>
                 <line x1={pad.l} x2={W - pad.r} y1={y(t)} y2={y(t)} stroke="var(--chart-grid)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
                 <text x={pad.l - 8} y={y(t) + 4} textAnchor="end" fontSize="11" fill="var(--faint)" style={{ fontVariantNumeric: 'tabular-nums' }}>
-                  {fmtNumber(t)}
+                  {tick(t)}
                 </text>
               </g>
             ))}
