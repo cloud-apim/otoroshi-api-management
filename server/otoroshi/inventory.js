@@ -77,7 +77,7 @@ export const INVENTORY = [
   { kind: 'SearchEngine', group: 'ai-gateway.extensions.cloud-apim.com', treatment: 'unused', how: '' },
   { kind: 'VideoModel', group: 'ai-gateway.extensions.cloud-apim.com', treatment: 'unused', how: '' },
   { kind: 'PersistentMemory', group: 'ai-gateway.extensions.cloud-apim.com', treatment: 'unused', how: '' },
-  { kind: 'AiBudget', group: 'ai-gateway.extensions.cloud-apim.com', treatment: 'unused', how: 'the token and AI budget plans are out of the MVP for now' },
+  { kind: 'AiBudget', group: 'ai-gateway.extensions.cloud-apim.com', treatment: 'derived', how: 'from a plan of an AI inference api that describes its budget (`apim_budget_<api>_<plan>`, each subscription counting apart); a plan may reference an existing budget instead: consumed' },
   { kind: 'A2AConnector', group: 'ai-gateway.extensions.cloud-apim.com', treatment: 'unused', how: '' },
   { kind: 'McpStudioWorkspace', group: 'ai-gateway.extensions.cloud-apim.com', treatment: 'unused', how: 'the workspaces of the MCP studio of the extension' },
   { kind: 'McpApp', group: 'ai-gateway.extensions.cloud-apim.com', treatment: 'unused', how: '' },
