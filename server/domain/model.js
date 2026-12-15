@@ -33,6 +33,12 @@ export const SELECTABLE_KINDS = ['keyless', 'jwt', 'mtls', 'oauth2-remote'];
 // published or deprecated (deprecated: no new subscription, the consumers keep calling)
 export const SERVED_STATUSES = ['published', 'deprecated'];
 
+// The type of an api says how its routes are set up on the gateway: http — an HTTP backend, whatever
+// it speaks (REST, gRPC, GraphQL, websocket…) —, or a backend that is a plugin of an extension of the
+// gateway: an AI inference proxy, an MCP server, an event broker proxy (otoroshi/api-types.js). Chosen
+// when the api is created, it does not change.
+export const API_TYPES = ['http', 'ai', 'mcp', 'events'];
+
 export const PLAN_STATUSES = ['staging', 'published', 'deprecated', 'closed'];
 export const VISIBILITIES = ['public', 'authenticated', 'restricted'];
 
@@ -275,10 +281,11 @@ export function defaultPlan(overrides = {}) {
   };
 }
 
-export function defaultDraft({ domain, contextPath } = {}) {
+export function defaultDraft({ type, domain, contextPath } = {}) {
   const backend = defaultBackend();
   const flow = defaultFlow();
   return {
+    type: API_TYPES.includes(type) ? type : 'http',
     // stripContextPath: the backends receive the path without the context path — the public prefix
     // of the api, which they do not know about
     entrypoint: { domain: domain || 'api.oto.tools', contextPath: contextPath ?? '/', stripContextPath: false },
@@ -360,6 +367,7 @@ export function normalizeDraft(input = {}) {
   d.entrypoint = { ...base.entrypoint, ...(input.entrypoint || {}) };
   if (!d.entrypoint.contextPath) d.entrypoint.contextPath = '/';
   if (!d.entrypoint.contextPath.startsWith('/')) d.entrypoint.contextPath = '/' + d.entrypoint.contextPath;
+  d.type = API_TYPES.includes(input.type) ? input.type : input.type ? String(input.type) : 'http';
   d.entrypoint.stripContextPath = d.entrypoint.stripContextPath === true;
   d.adoptedRoutes = normalizeAdoptedRoutes(input.adoptedRoutes);
   d.backends = asArray(input.backends ?? base.backends).map((b) => ({
@@ -433,6 +441,7 @@ export function validateDraft(draft) {
   const warnings = [];
   const d = normalizeDraft(draft);
   if (!d.entrypoint.domain) errors.push({ path: 'entrypoint.domain', message: 'a domain is required' });
+  if (!API_TYPES.includes(d.type)) errors.push({ path: 'type', message: `unknown type of api ${d.type}: ${API_TYPES.join(', ')}` });
   // the metadata fields of its subscriptions, the API's and each plan's
   for (const m of fieldProblems(d.subscriptionFields, 'the subscriptions of the api')) errors.push({ path: 'subscriptionFields', message: m });
   d.plans.forEach((p, i) => {

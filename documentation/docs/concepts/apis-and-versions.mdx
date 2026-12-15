@@ -13,6 +13,8 @@ description: The draft you edit, the immutable snapshots you publish, the deploy
 
 An API is the published, documented, subscribable unit. It carries:
 
+- a **[type](#the-type-of-an-api)**: how the gateway serves it — an HTTP backend, an AI inference
+  proxy, an MCP server, an event broker proxy;
 - an **entrypoint**: a domain and a context path (`books.oto.tools` + `/v1`) — a domain of its
   workspace, when the workspace names them ([the domains of a workspace](./workspaces-teams-users.mdx#the-domains-of-its-apis)) —,
   and whether the gateway [strips the context path](#the-context-path-stripped) before the backends;
@@ -28,6 +30,23 @@ An API is the published, documented, subscribable unit. It carries:
   event-driven API, an **AsyncAPI** specification (2.x or 3.x) — none of them reaches the gateway;
 - catalogue attributes: tags (classification, never a governance axis), visibility, owning team,
   [metadata](./metadata.mdx).
+
+## The type of an API
+
+The type of an API says how the gateway serves it. It is chosen when the API is created, and does not
+change: another type is another API.
+
+| Type | What serves it | Needs |
+|---|---|---|
+| **HTTP** | an HTTP backend, whatever it speaks — REST, gRPC, GraphQL, websocket | Otoroshi |
+| **AI inference** | an OpenAI-compatible API in front of AI providers and their models | the LLM extension of the gateway |
+| **MCP server** | an MCP server made of the tools of the gateway and of remote MCP servers | the LLM extension of the gateway |
+| **Event broker** | channels of event brokers — Kafka, RabbitMQ, Pulsar, Redis, MQTT, Artemis —, published, consumed and streamed over HTTP | the Event Brokers extension of the gateway |
+
+The product reads the plugins of the gateway to know the types it serves: **APIs › New API** offers
+them, and says which extension a type it cannot serve needs. A draft or a deployment of a type the
+gateway no longer serves is warned (`extension_missing`). The console and the catalogue of the portal
+show the type of an API, and filter on it.
 
 ## From an OpenAPI specification
 

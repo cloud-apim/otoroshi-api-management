@@ -365,6 +365,13 @@ r.get('/gateway/plugins', async ({ ctx }) => {
   return (await gatewayPlugins()).map(pluginSummary);
 });
 
+// the types of api the gateway serves: http always, the others with the extension that carries them
+r.get('/gateway/api-types', async ({ ctx }) => {
+  identity.requireUser(ctx);
+  const { apiTypes } = await import('../otoroshi/api-types.js');
+  return apiTypes();
+});
+
 // one plugin with the description of its configuration form (`config_schema` / `config_flow`,
 // the description Otoroshi's own ui renders)
 r.get('/gateway/plugins/:plugin', async ({ ctx, params }) => {
@@ -907,7 +914,7 @@ r.delete('/workspaces/:ws/teams/:team/members/:user', async ({ ctx, params }) =>
 
 r.get('/workspaces/:ws/apis', async ({ ctx, params, query }) => {
   const c = await ws(ctx, params);
-  return apis.listApis(c.workspace.id, { q: query.get('q'), teamId: query.get('team'), lifecycle: query.get('lifecycle') });
+  return apis.listApis(c.workspace.id, { q: query.get('q'), teamId: query.get('team'), lifecycle: query.get('lifecycle'), type: query.get('type') });
 });
 
 // a producer makes an api for one of its own teams only — created or adopted from the gateway

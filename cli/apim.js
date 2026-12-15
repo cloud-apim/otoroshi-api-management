@@ -70,7 +70,7 @@ ${SETUP_HELP}
   members accept <ws> <request|email> [--message m]
   members reject <ws> <request|email> [--message m] [--never]
                                        declined: they may ask again after the delay of the portal, or --never
-  apis list <ws>
+  apis list <ws> [--type http|ai|mcp|events]
   apis get <ws> <api> [--kubernetes [--namespace ns]]
                                        the declarative document of an api-version (-o yaml), for apply and the
                                        remote catalogs; --kubernetes, the same as a resource Api of the controller
@@ -450,9 +450,10 @@ async function main() {
       const api = a2;
       switch (sub) {
         case 'list':
-          return print(await call('GET', `${ws(w)}/apis`), [
+          return print(await call('GET', `${ws(w)}/apis${typeof flags.type === 'string' ? `?type=${encodeURIComponent(flags.type)}` : ''}`), [
             ['name', 'name'],
             ['version', 'version'],
+            ['type', 'type'],
             ['slug', 'slug'],
             ['lifecycle', 'lifecycle'],
             ['gateway', deployLabel],

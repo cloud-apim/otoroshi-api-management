@@ -10,6 +10,8 @@ import { PromoteModal } from './Promote.jsx';
 import { tr, Tr } from '../../shared/i18n.jsx';
 import { domainAllowed, suggestDomain } from '../../shared/domains.js';
 import { OtoroshiLink } from '../otoroshi.jsx';
+import { TypeBadge, TypeChoice } from '../api-type.jsx';
+import { API_TYPE_IDS, API_TYPE_META } from '../../shared/api-types.js';
 
 export function deploymentLabel(a) {
   const d = a.deployment;
@@ -24,7 +26,9 @@ function CreateApiModal({ onClose, onCreated }) {
   const { wapi, slug, ws } = useWs();
   const toast = useToast();
   const teams = useLoad(() => wapi.get('/teams?side=console'), [slug]);
-  const [form, setForm] = useState({ name: '', version: '1.0.0', description: '', team_id: '', domain: '', contextPath: '/', tags: [] });
+  // the types the gateway serves, with the extensions they need
+  const types = useLoad(() => api.get('/gateway/api-types').catch(() => null), []);
+  const [form, setForm] = useState({ type: 'http', name: '', version: '1.0.0', description: '', team_id: '', domain: '', contextPath: '/', tags: [] });
   const set = (k) => (v) => setForm((f) => ({ ...f, [k]: v }));
   // the domains of the workspace, when it names them: the suggestion under the first, another refused
   const domains = ws.api_domains || [];
@@ -57,6 +61,9 @@ function CreateApiModal({ onClose, onCreated }) {
       <p className="muted small">
         {tr('An API is a version. The product creates it end to end — routes, frontends and backends — and nothing reaches the gateway before you publish and deploy.')}
       </p>
+      <Field label={tr('Type')} hint={tr('how the gateway serves it — chosen now, it does not change')}>
+        <TypeChoice value={form.type} onChange={set('type')} types={types.data} />
+      </Field>
       <div className="grid-2">
         <Field label={tr('Name')}>
           <Input value={form.name} onChange={set('name')} autoFocus placeholder={tr('Payments')} />
@@ -164,7 +171,9 @@ export function ApisPage() {
   const { navigate } = useRouter();
   const paging = usePaging({ size: 25 });
   const q = paging.q;
-  const state = useLoad(() => wapi.get(`/apis${q ? `?q=${encodeURIComponent(q)}` : ''}`), [slug, q]);
+  const [params, setParams] = useQuery();
+  const type = params.get('type') || '';
+  const state = useLoad(() => wapi.get(`/apis?${new URLSearchParams({ ...(q ? { q } : {}), ...(type ? { type } : {}) })}`), [slug, q, type]);
   const toReview = useLoad(() => wapi.get('/subscriptions?status=pending'), [slug]).data?.length || 0;
   const shown = (state.data || []).slice(paging.offset, paging.offset + paging.limit);
   const [creating, setCreating] = useState(false);
@@ -199,7 +208,15 @@ export function ApisPage() {
           </Callout>
         </div>
       )}
-      <ListToolbar paging={paging} placeholder={tr('search by name, description or tag')} onReload={state.reload} loading={state.loading} />
+      <ListToolbar paging={paging} placeholder={tr('search by name, description or tag')} onReload={state.reload} loading={state.loading}>
+        <Select
+          value={type}
+          onChange={(v) => setParams({ type: v, page: null })}
+          options={[{ value: '', label: tr('All types') }, ...API_TYPE_IDS.map((t) => ({ value: t, label: tr(API_TYPE_META[t].label) }))]}
+          aria-label={tr('filter by type')}
+          style={{ width: 180 }}
+        />
+      </ListToolbar>
       <Loader state={state}>
         {(apis) =>
           apis.length ? (
@@ -226,6 +243,7 @@ export function ApisPage() {
                         </Link>{' '}
                         <span className="faint">{a.version}</span>
                         <div className="row gap-4 mt-8 wrap">
+                          <TypeBadge type={a.type} />
                           {(a.tags || []).map((t) => (
                             <span key={t} className="tag">
                               {t}

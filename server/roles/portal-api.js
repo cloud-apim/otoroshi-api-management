@@ -138,6 +138,7 @@ async function apiView(entry, { full = false, sig = null } = {}) {
     snapshot: row.number,
     published_at: row.published_at,
     plans_count: draft.plans.filter((p) => p.status === 'published').length,
+    type: draft.type,
     has_openapi: !!draft.openapi.content?.trim(),
     has_asyncapi: !!parseSpec(draft.asyncapi.content)?.asyncapi,
     ...(sig ? placementOf(row, sig) : {}),

@@ -2638,5 +2638,18 @@
   "Answers on": "Répond sur",
   "adopt {0}": "adopter {0}",
   "No route to adopt": "Aucune route à adopter",
-  "A workspace adopts the routes its administrators make usable — the ones their team wrote for the APIs only (api_only):": "Un workspace adopte les routes que ses administrateurs rendent utilisables — celles que leur équipe a écrites pour les API seulement (api_only) :"
+  "A workspace adopts the routes its administrators make usable — the ones their team wrote for the APIs only (api_only):": "Un workspace adopte les routes que ses administrateurs rendent utilisables — celles que leur équipe a écrites pour les API seulement (api_only) :",
+  "how the gateway serves it — chosen now, it does not change": "comment la gateway la sert — choisi maintenant, il ne change plus",
+  "All types": "Tous les types",
+  "filter by type": "filtrer par type",
+  "Type of API": "Type d'API",
+  "the gateway has no {0}": "absente de la gateway : {0}",
+  "HTTP": "HTTP",
+  "AI inference": "Inférence IA",
+  "MCP server": "Serveur MCP",
+  "Event broker": "Event broker",
+  "an HTTP backend: REST, gRPC, GraphQL, websocket…": "un backend HTTP : REST, gRPC, GraphQL, websocket…",
+  "an OpenAI-compatible API in front of AI providers and their models": "une API compatible OpenAI devant des providers IA et leurs modèles",
+  "an MCP server: tools of the gateway, remote MCP servers": "un serveur MCP : des outils de la gateway, des serveurs MCP distants",
+  "channels of event brokers: publish, consume, stream over HTTP": "des canaux d'event brokers : publier, consommer, streamer en HTTP"
 }

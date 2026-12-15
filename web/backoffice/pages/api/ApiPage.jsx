@@ -7,6 +7,7 @@ import { useWs } from '../../context.jsx';
 import { PageHead } from '../../layout.jsx';
 import { OverviewTab, ResourcesTab, BackendsTab, FlowsTab, SettingsTab } from './tabs.jsx';
 import { AdoptedRoutesTab } from './AdoptedRoutes.jsx';
+import { TypeBadge } from '../../api-type.jsx';
 import { PlansTab } from './Plans.jsx';
 import { AsyncApiTab, DocsTab, OpenApiTab } from './Docs.jsx';
 import { DeploymentTab } from './Deployment.jsx';
@@ -203,6 +204,7 @@ function ApiEditor({ api, tab, item, reload }) {
               <span className="badge">{api.version}</span>
             )}
             <StatusBadge status={api.lifecycle} />
+            <TypeBadge type={draft.type} />
             {api.managed_by && <Badge kind="info"><Tr text={'managed by {0}'} args={[api.managed_by]} /></Badge>}
           </span>
         }

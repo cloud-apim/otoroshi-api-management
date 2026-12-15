@@ -120,3 +120,10 @@ span.asset-thumb { display: inline-grid; place-items: center; color: var(--faint
 .announce-card h3 { font-size: 14.5px; margin: 0; }
 .announce-preview { max-height: 7.5em; overflow: hidden; position: relative; }
 .announce-preview::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2.5em; background: linear-gradient(to bottom, transparent, var(--surface)); }
+
+/* the type of an api, chosen when it is created */
+.type-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.type-choice { text-align: left; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); cursor: pointer; font: inherit; }
+.type-choice:hover:not(:disabled) { background: var(--hover); }
+.type-choice.on { border-color: var(--accent-border); background: var(--accent-subtle); }
+.type-choice:disabled { opacity: 0.55; cursor: not-allowed; }

@@ -390,3 +390,12 @@ describe('the metadata fields of the subscriptions', () => {
   });
 });
 
+
+describe('the type of an api', () => {
+  test('http by default, kept in the draft; one the product does not know is an error', () => {
+    expect(normalizeDraft({}).type).toBe('http');
+    expect(normalizeDraft({ type: 'mcp' }).type).toBe('mcp');
+    expect(validateDraft(normalizeDraft({ type: 'ai' })).errors.map((e) => e.path)).not.toContain('type');
+    expect(validateDraft({ type: 'soap' }).errors).toContainEqual(expect.objectContaining({ path: 'type' }));
+  });
+});

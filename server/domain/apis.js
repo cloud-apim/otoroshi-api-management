@@ -8,11 +8,12 @@ import { badRequest, conflict, forbidden, notFound } from '../http/router.js';
 import { audit } from './audit.js';
 import { notifySubscribers } from './notifications.js';
 import { diff } from './diff.js';
-import { defaultDraft, defaultPlan, domainAllowed, normalizeDraft, SERVED_STATUSES, suggestDomain, validateDraft, VISIBILITIES } from './model.js';
+import { API_TYPES, defaultDraft, defaultPlan, domainAllowed, normalizeDraft, SERVED_STATUSES, suggestDomain, validateDraft, VISIBILITIES } from './model.js';
 import { isTeamMember, requireConsoleTeam } from './identity.js';
 import { resolveGroups } from './policyGroups.js';
 import { resolveResources } from './resources.js';
 import { threatWarnings } from '../otoroshi/threats.js';
+import { TYPES, typeAvailable, typeWarnings } from '../otoroshi/api-types.js';
 import { checkValues, listFields, validateValues } from './metadata.js';
 
 export function apiSummary(row) {
@@ -21,7 +22,7 @@ export function apiSummary(row) {
   return rest;
 }
 
-export async function listApis(workspaceId, { q, teamId, lifecycle } = {}) {
+export async function listApis(workspaceId, { q, teamId, lifecycle, type } = {}) {
   const like = q ? `%${q.toLowerCase()}%` : null;
   return db`select a.id, a.workspace_id, a.team_id, a.slug, a.name, a.version, a.description, a.tags, a.visibility, a.acl,
       a.lifecycle, a.previous_version_id, a.managed_by, a.categories, a.featured, a.created_at, a.updated_at, a.draft_updated_at,
@@ -30,6 +31,7 @@ export async function listApis(workspaceId, { q, teamId, lifecycle } = {}) {
       (select jsonb_build_object('status', d.status, 'snapshot_id', d.snapshot_id, 'action', d.action, 'at', d.finished_at)
          from api_deployments d where d.api_id = a.id order by d.requested_at desc limit 1) as deployment,
       a.draft->'entrypoint' as entrypoint,
+      coalesce(a.draft->>'type', 'http') as type,
       jsonb_array_length(a.draft->'plans') as plans_count,
       (select count(*)::int from subscriptions s where s.api_id = a.id and s.status = 'active') as active_subscriptions,
       (select count(*)::int from subscriptions s where s.api_id = a.id and s.status = 'pending') as pending_subscriptions
@@ -38,6 +40,7 @@ export async function listApis(workspaceId, { q, teamId, lifecycle } = {}) {
       and (${like}::text is null or lower(a.name) like ${like} or lower(a.description) like ${like} or a.tags::text ilike ${like})
       and (${teamId || null}::text is null or a.team_id = ${teamId || null})
       and (${lifecycle || null}::text is null or a.lifecycle = ${lifecycle || null})
+      and (${type || null}::text is null or coalesce(a.draft->>'type', 'http') = ${type || null})
     order by a.name, a.version`;
 }
 
@@ -79,9 +82,15 @@ export async function createApi(ctx, workspaceId, input) {
   const exists = await db`select 1 from apis where workspace_id = ${workspaceId} and slug = ${slug} and version = ${version}`;
   if (exists.length) throw conflict(`api ${slug} ${version} already exists`);
   await requireConsoleTeam(workspaceId, input.team_id);
+  // its type, chosen now: one the gateway serves — a draft given (a document, an adoption) is only
+  // warned, the extension may come after it
+  const type = input.draft ? normalizeDraft(input.draft).type : input.type || 'http';
+  if (!API_TYPES.includes(type)) throw badRequest(`unknown type of api ${type}: ${API_TYPES.join(', ')}`, { path: 'type' });
+  if (!input.draft && (await typeAvailable(type)) === false) throw badRequest(`the gateway has no ${TYPES[type].extension}: it cannot serve an api of the type ${TYPES[type].label}`, { path: 'type' });
   const draft = normalizeDraft(
     input.draft ||
       defaultDraft({
+        type,
         domain: input.domain || suggestDomain(await apiDomainsOf(workspaceId), slug),
         contextPath: input.contextPath ?? `/`,
       })
@@ -125,6 +134,9 @@ export async function updateApi(ctx, api, patch) {
   if (patch.team_id && patch.team_id !== api.team_id) await requireConsoleTeam(api.workspace_id, patch.team_id);
   if (patch.metadata !== undefined) next.metadata = await checkValues(api.workspace_id, 'api', patch.metadata);
   if (patch.draft) next.draft = normalizeDraft(patch.draft);
+  // the type of an api is chosen at its creation: another one is another api
+  if (patch.draft && next.draft.type !== normalizeDraft(api.draft).type)
+    throw badRequest(`the type of an api is chosen at its creation: ${api.name} ${api.version} is ${normalizeDraft(api.draft).type}, create another api for ${next.draft.type}`, { path: 'type' });
   // a domain changed is one of the workspace's; the one it had before the list was set is kept as is
   if (patch.draft && next.draft.entrypoint.domain !== normalizeDraft(api.draft).entrypoint.domain) await requireAllowedDomain(api.workspace_id, next.draft.entrypoint.domain);
   const rows = await db`update apis set name = ${next.name}, description = ${next.description}, tags = ${next.tags},
@@ -271,6 +283,8 @@ export async function validateWithMetadata(workspaceId, draft, { apiId = null } 
     errors.forEach((e) => v.errors.push({ path: `plans[${p.name}].metadata.${e.key}`, message: `plan "${p.name}": ${e.message}` }));
   }
   v.warnings.push(...(await threatWarnings(draft).catch(() => [])));
+  // a type the gateway does not serve
+  v.warnings.push(...(await typeWarnings(draft).catch(() => [])));
   // the routes of the gateway it adopts, and what an older gateway ignores
   const { adoptionProblems, featureWarnings } = await import('../otoroshi/adopted-routes.js');
   const adoption = await adoptionProblems(workspaceId, draft, { apiId }).catch(() => ({ errors: [], warnings: [] }));

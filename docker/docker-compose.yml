@@ -25,13 +25,15 @@ services:
 
   otoroshi:
     image: eclipse-temurin:21-jre
-    # the extensions of the gateway on its classpath — the Threat Protection Suite, the LLM extension:
+    # the extensions of the gateway on its classpath — the Threat Protection Suite, the LLM extension,
+    # the event brokers extension:
     # the jars of OTOROSHI_EXTENSIONS (a directory, docker/extensions by default, empty), enabled here
     command:
       - java
       - -Xmx2g
       - -Dotoroshi.admin-extensions.configurations.cloud-apim_extensions_waf.enabled=true
       - -Dotoroshi.admin-extensions.configurations.cloud-apim_extensions_llmextension.enabled=true
+      - -Dotoroshi.admin-extensions.configurations.cloud-apim_extensions_eventbrokers.enabled=true
       - -cp
       - /otoroshi/otoroshi.jar:/otoroshi/extensions/*
       - play.core.server.ProdServerStart

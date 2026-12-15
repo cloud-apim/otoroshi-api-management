@@ -6,6 +6,18 @@ import { Pager, usePaging } from '../../shared/lists.jsx';
 import { api, usePortal } from '../context.jsx';
 import { usePortalText, useT } from '../i18n.jsx';
 import { LifecycleBadge, PageHeader } from '../common.jsx';
+import { API_TYPE_IDS, API_TYPE_META, apiTypeOf } from '../../shared/api-types.js';
+
+// the type of an api, where it is not plain HTTP
+export function TypeTag({ type }) {
+  const t = useT();
+  if (!type || type === 'http') return null;
+  return (
+    <span className="tag">
+      <Icon name={API_TYPE_META[type]?.icon || 'api'} size={12} /> {t(`type.${type}`)}
+    </span>
+  );
+}
 
 export function ApiCard({ api: a }) {
   const t = useT();
@@ -19,6 +31,7 @@ export function ApiCard({ api: a }) {
           <div className="row gap-6 wrap">
             <h3 className="ellipsis">{a.name}</h3>
             <span className="tag mono">v{a.version}</span>
+            <TypeTag type={a.type} />
             <LifecycleBadge lifecycle={a.lifecycle} />
           </div>
           <p className="muted small mt-8 pt-clamp">{a.description || '—'}</p>
@@ -69,6 +82,7 @@ export function Catalogue() {
   const q = paging.q;
   const tag = params.get('tag') || '';
   const category = params.get('category') || '';
+  const type = params.get('type') || '';
   const sort = SORTS.includes(params.get('sort')) ? params.get('sort') : 'featured';
   const { portal } = usePortal();
   const text_ = usePortalText(portal);
@@ -82,8 +96,10 @@ export function Catalogue() {
   const filtered = (state.data || []).filter((a) => {
     const s = q.toLowerCase();
     const okQ = !s || a.name.toLowerCase().includes(s) || (a.description || '').toLowerCase().includes(s) || (a.tags || []).some((x) => x.toLowerCase().includes(s));
-    return okQ && (!tag || (a.tags || []).includes(tag)) && (!category || (a.categories || []).includes(category));
+    return okQ && (!tag || (a.tags || []).includes(tag)) && (!category || (a.categories || []).includes(category)) && (!type || apiTypeOf(a) === type);
   });
+  // the types of the catalogue, offered once it has more than one
+  const types = API_TYPE_IDS.filter((x) => (state.data || []).some((a) => apiTypeOf(a) === x));
   // one card per api, its most recent version
   const latest = Object.values(
     filtered.reduce((acc, a) => {
@@ -134,6 +150,18 @@ export function Catalogue() {
           ))}
         </div>
       )}
+      {types.length > 1 && (
+        <div className="row wrap gap-6 mb-16" role="group" aria-label="types">
+          <button className={`pt-chip ${!type ? 'on' : ''}`} onClick={() => setParams({ type: null, page: null })} aria-pressed={!type}>
+            {t('catalogue.alltypes')}
+          </button>
+          {types.map((x) => (
+            <button key={x} className={`pt-chip ${type === x ? 'on' : ''}`} onClick={() => setParams({ type: type === x ? null : x, page: null })} aria-pressed={type === x}>
+              <Icon name={API_TYPE_META[x].icon} size={12} /> {t(`type.${x}`)}
+            </button>
+          ))}
+        </div>
+      )}
       {tags.length > 0 && (
         <div className="row wrap gap-6 mb-16" role="group" aria-label="tags">
           <button className={`pt-chip ${!tag ? 'on' : ''}`} onClick={() => setParams({ tag: null, page: null })} aria-pressed={!tag}>
@@ -154,7 +182,7 @@ export function Catalogue() {
             </div>
           ) : latest.length ? (
             <>
-              {!q && !tag && !category && sort === 'featured' && paging.page === 1 && latest.some((a) => a.featured) && (
+              {!q && !tag && !category && !type && sort === 'featured' && paging.page === 1 && latest.some((a) => a.featured) && (
                 <>
                   <h2 id="cat-featured" className="mb-16">
                     {t('catalogue.featured')}

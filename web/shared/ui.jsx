@@ -57,6 +57,9 @@ const paths = {
   left: 'M15 18l-6-6 6-6',
   right: 'M9 18l6-6-6-6',
   down: 'M12 5v14M19 12l-7 7-7-7',
+  spark: 'M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6',
+  plug: 'M9 2v6M15 2v6M6 8h12v3a6 6 0 0 1-12 0zM12 17v5',
+  stream: 'M3 12h3l3-8 4 16 3-8h5',
 };
 
 export function Icon({ name, size = 16, className = '', strokeWidth = 1.8 }) {
