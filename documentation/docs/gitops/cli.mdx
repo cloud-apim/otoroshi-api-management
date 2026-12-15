@@ -53,6 +53,8 @@ The same commands, three ways:
 | `gateway-entities add\|remove (<ws> \| --installation) <type> <id>` | made usable, or no longer |
 | `workspaces domains <ws> [<domain>… \| --none]` | [the domains its APIs may be served on](../concepts/workspaces-teams-users.mdx#the-domains-of-its-apis) — `api.example.com`, `*.example.com`: printed, set, or none (any domain) |
 | `workspaces shared-resources <ws> [--allow \| --forbid]` | [whether shared resources are created in it](../concepts/workspaces-teams-users.mdx#its-shared-resources): the ones it has keep working |
+| `applications create <ws> --name n [--team t] [--for-user email\|id]` | an application; for a member, made in one of their teams of the console or in their own team on the portal |
+| `subscriptions grant <ws> --api id --plan id --application id [--review] [--consumer-pays] [--note n] [--meta k=v,…]` | a subscription [granted](../concepts/applications-and-subscriptions.mdx#granted-from-the-console): active at once, a paid plan offered — or validated as a request, paid by the consumer |
 | `workspaces location <ws> [--tenant t [--teams a,b] \| --default]` | [where its entities land on the gateway](../concepts/workspaces-teams-users.mdx#its-location-on-the-gateway): a tenant and its teams, installation administrators; what is deployed moves there |
 | `members list <ws> [--console\|--portal] [--q text]` | the people of a workspace, their roles and their metadata: the members of its console (admin, producer, viewer), the users of its portal |
 | `members requests <ws> [--status pending\|accepted\|rejected\|all] [--q text]` | the people who ask to [join the portal](../developer-portal.mdx#joining-the-portal) — the ones waiting by default |

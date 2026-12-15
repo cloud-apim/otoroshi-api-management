@@ -93,6 +93,39 @@ label only. At request time the product checks that the plan is published and su
 to the requester, that the usage statement and the terms are given when asked, that a `client_id`
 is declared for token-based plans, and that the application has no open subscription to that plan.
 
+### Granted from the console
+
+A producer or an administrator **subscribes an application themselves**, for a consumer or for
+themselves — **Subscribe an application** on the subscriptions of the workspace, of an API or of an
+application, **Subscribe on their behalf** on a member of the console or a user of the portal
+(**Developer portal › Users**):
+
+- **for whom**: one of their own applications; one of a **user of the console**, or one made for them
+  in one of their teams; one of a **user of the portal**, or one made for them in their own team on
+  the portal. The application, its key and its subscription are theirs: they see them, a producer
+  reads the key masked as for any;
+- **any published plan** of the API, a plan out of self-service or not visible to the consumer
+  included — a contract;
+- **its validation**, for a plan validated by hand: skipped — active at once — or not — to review, as
+  a request would be;
+- **its payment**, for a paid plan: **offered** — active without one, nothing at Stripe — or **paid by
+  the consumer**, waiting for its payment, made from the portal;
+- **the terms** of the plan are not asked: the grant stands for them; its **request form** is filled
+  by the producer — the fields the portal asks and the producer's;
+- **the team of the application is told** — on the portal, or in the console for an application of
+  the console —, by email too when the workspace sends it (`subscription.grant`), with a word from the
+  producer. The subscription says who granted it and what they chose; the audit trail and the
+  webhooks record a `subscription.grant`.
+
+```sh
+curl -X POST -H 'Authorization: Bearer <token>' -H 'Content-Type: application/json' \
+  https://apim.example.com/api/workspaces/default/subscriptions \
+  -d '{"api_id": "api_…", "plan_id": "plan_…", "application_id": "app_…",
+       "grant": {"skip_validation": true, "payment": "offered", "note": "as agreed"}}'
+otoroshi-apim applications create default --name 'Partner app' --for-user partner@example.com
+otoroshi-apim subscriptions grant default --api api_… --plan plan_… --application app_… --note 'as agreed'
+```
+
 ## Credentials
 
 A subscription becomes an Otoroshi apikey — **only once it is effective**: a subscription waiting

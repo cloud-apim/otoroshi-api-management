@@ -881,7 +881,8 @@ r.delete('/workspaces/:ws/members/:user', async ({ ctx, params }) => {
 // and the teams they make there
 r.get('/workspaces/:ws/teams', async ({ ctx, params, query }) => {
   const c = await ws(ctx, params);
-  return identity.listTeams(c.workspace.id, null, { side: query.get('side') || null });
+  // ?user=: the teams of a user — where an application is made for them
+  return identity.listTeams(c.workspace.id, query.get('user') || null, { side: query.get('side') || null });
 });
 
 // a team made here is a team of the console; the portal's are made on the portal
@@ -1417,6 +1418,14 @@ r.post('/workspaces/:ws/apis/:api/test', async ({ ctx, params, body }) => {
   };
 });
 
+// the fields of the subscriptions of a plan — the workspace's, the api's, the plan's —: what a request
+// asks, what a producer who grants it fills
+r.get('/workspaces/:ws/apis/:api/plans/:plan/subscription-fields', async ({ ctx, params }) => {
+  const c = await ws(ctx, params);
+  const api = await apiOf(c, params);
+  return subscriptionFields.subscriptionFields(c.workspace.id, api.id, params.plan);
+});
+
 r.get('/workspaces/:ws/apis/:api/plans', async ({ ctx, params }) => {
   const c = await ws(ctx, params);
   const api = await apiOf(c, params);
@@ -1477,7 +1486,10 @@ r.post('/workspaces/:ws/adopt', async ({ ctx, params, body }) => {
 
 r.get('/workspaces/:ws/applications', async ({ ctx, params, query }) => {
   const c = await ws(ctx, params);
-  return applications.listApplications(c.workspace.id, { teamId: query.get('team') });
+  // ?user=: the applications of the teams of a user — to subscribe them on their behalf; ?side=console|portal
+  const side = query.get('side');
+  if (side && !['console', 'portal'].includes(side)) throw badRequest('side is console or portal');
+  return applications.listApplications(c.workspace.id, { teamId: query.get('team'), userId: query.get('user'), side });
 });
 r.post('/workspaces/:ws/applications', async ({ ctx, params, body }) => {
   const c = await ws(ctx, params);

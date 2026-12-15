@@ -176,6 +176,10 @@
     "title": "Subscription — request, credentials, lifecycle, transfer"
   },
   {
+    "file": "console-grant.png",
+    "title": "Subscribe an application — granted by a producer, for themselves or on behalf of a user of the console or of the portal: the validation skipped or not, a paid plan offered or paid by the consumer"
+  },
+  {
     "file": "console-api-deployment.png",
     "title": "API — deployed state, gateway drift, snapshots (rollback), history"
   },

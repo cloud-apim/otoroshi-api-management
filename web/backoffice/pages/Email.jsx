@@ -18,6 +18,7 @@ const TRANSPORTS = () => [
 // what each kind of notification says, for the people it goes to
 export const KIND_LABELS = () => ({
   'subscription.accept': tr('a request accepted'),
+  'subscription.grant': tr('a subscription granted by a producer'),
   'subscription.reject': tr('a request rejected'),
   'subscription.suspend': tr('a subscription suspended'),
   'subscription.resume': tr('a subscription resumed'),

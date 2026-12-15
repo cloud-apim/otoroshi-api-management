@@ -134,6 +134,10 @@ ${SETUP_HELP}
   dictionaries refresh <ws> <name>     read again from its source
   dictionaries delete <ws> <name>
   subscriptions list <ws> [--status s] [--api id]
+  subscriptions grant <ws> --api id --plan id --application id [--review] [--consumer-pays] [--note n] [--meta k=v,…]
+                                       a subscription granted by a producer or an administrator: active at once
+                                       (--review: validated as a request), a paid plan offered (--consumer-pays:
+                                       paid from the portal), the terms not asked; the team of the application told
   subscriptions accept|reject|suspend|resume|close <ws> <id> [--message m]
   subscriptions resync <ws> <id>       project the subscription on the gateway again
   subscriptions ending <ws> <id> <date|none>   the end date of a subscription (past: it expires; none: renewed)
@@ -141,7 +145,10 @@ ${SETUP_HELP}
   subscriptions renewal <ws> <id> accept|decline [--message m]   the review of a renewal a consumer asked for
   subscriptions usage <ws> <id>        the usage billed: the batches of calls sent to the meter of the payment provider
   subscriptions transfer <ws> <id> --plan <plan> [--api <api>]
-  applications list <ws>
+  applications list <ws> [--user email|id]   the applications of the workspace, or of the teams of a member
+  applications create <ws> --name n [--team t] [--for-user email|id]
+                                       an application; for someone else (producers and administrators): in one
+                                       of their teams of the console, or in their own team on the portal
   drift <ws>                            run drift detection and print the reports
   reports usage <ws> [--period last-month | --from 2026-10-01 --to 2026-10-31]
           [--by api|plan|application|team|subscription] [--split month|week|day] [--compare]
@@ -864,6 +871,28 @@ async function main() {
       throw new Error('dictionaries list|get|set|refresh|delete');
     }
     case 'subscriptions': {
+      if (sub === 'grant') {
+        for (const k of ['api', 'plan', 'application'])
+          if (typeof flags[k] !== 'string') throw new Error('subscriptions grant <ws> --api id --plan id --application id [--review] [--consumer-pays] [--note n] [--meta k=v,…]');
+        const metadata =
+          typeof flags.meta === 'string'
+            ? Object.fromEntries(
+                flags.meta
+                  .split(',')
+                  .map((kv) => kv.split('='))
+                  .filter(([k]) => k && k.trim())
+                  .map(([k, ...v]) => [k.trim(), v.join('=').trim()])
+              )
+            : {};
+        const s = await call('POST', `${ws(a1)}/subscriptions`, {
+          api_id: flags.api,
+          plan_id: flags.plan,
+          application_id: flags.application,
+          metadata,
+          grant: { skip_validation: !flags.review, payment: flags['consumer-pays'] ? 'consumer' : 'offered', note: typeof flags.note === 'string' ? flags.note : '' },
+        });
+        return OUTPUT !== 'table' ? print(s) : console.log(`${s.id}  ${s.status}`);
+      }
       if (sub === 'list') {
         const q = new URLSearchParams();
         if (flags.status) q.set('status', flags.status);
@@ -915,8 +944,23 @@ async function main() {
       }
       throw new Error(`unknown subscriptions subcommand ${sub}`);
     }
-    case 'applications':
-      return print(await call('GET', `${ws(a1)}/applications`), [
+    case 'applications': {
+      // a member by their id or their email
+      const userOf = async (v) => {
+        const id = /@/.test(v) ? (await call('GET', `${ws(a1)}/members`)).find((m) => m.email === v)?.id : v;
+        if (!id) throw new Error(`no member ${v} in this workspace`);
+        return id;
+      };
+      if (sub === 'create') {
+        if (typeof flags.name !== 'string') throw new Error('applications create <ws> --name n [--team t] [--for-user email|id]');
+        const body = { name: flags.name, ...(typeof flags.team === 'string' ? { team_id: flags.team } : {}) };
+        if (typeof flags['for-user'] === 'string') body.for_user = await userOf(flags['for-user']);
+        const app = await call('POST', `${ws(a1)}/applications`, body);
+        return OUTPUT !== 'table' ? print(app) : console.log(`${app.id}  ${app.name}`);
+      }
+      const q = new URLSearchParams();
+      if (typeof flags.user === 'string') q.set('user', await userOf(flags.user));
+      return print(await call('GET', `${ws(a1)}/applications?${q}`), [
         ['id', 'id'],
         ['name', 'name'],
         ['team', 'team_name'],
@@ -924,6 +968,7 @@ async function main() {
         ['keys', (r) => (r.shared_credential ? 'one for every api' : 'one per subscription')],
         ['subs', 'active_subscriptions'],
       ]);
+    }
     case 'drift': {
       await call('POST', `${ws(sub)}/drift`);
       return print(await call('GET', `${ws(sub)}/drift`), [

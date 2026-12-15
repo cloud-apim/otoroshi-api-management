@@ -10,6 +10,7 @@ import { useWs, useMetadataFields } from '../context.jsx';
 import { MetadataForm, MetadataView } from '../../shared/metadata.jsx';
 import { ListToolbar, Pager, useLocalPaging, usePaging } from '../../shared/lists.jsx';
 import { tr, Tr } from '../../shared/i18n.jsx';
+import { GrantDialog } from './Grant.jsx';
 
 const CONSOLE_ROLES = ['admin', 'producer', 'viewer'];
 const roleLabel = (role) => ({ admin: tr('administrator'), producer: tr('producer'), viewer: tr('viewer'), consumer: tr('portal user') })[role] || role;
@@ -548,6 +549,7 @@ function RequestDrawer({ id, onClose }) {
 // a member, of the console or of the portal: their answers on the way in, the member fields the
 // administrators fill
 function MemberDrawer({ id, onClose, title = tr('Member') }) {
+  const [granting, setGranting] = useState(null);
   const { wapi, slug } = useWs();
   const toast = useToast();
   const state = useLoad(() => wapi.get('/members'), [slug, id]);
@@ -567,6 +569,15 @@ function MemberDrawer({ id, onClose, title = tr('Member') }) {
                   {m.email} · {roleLabel(m.role)}
                 </div>
               </div>
+              {m.role !== 'viewer' && (
+                <div className="panel col gap-6">
+                  <div className="label">{tr('Subscriptions')}</div>
+                  <p className="faint small">{tr('A subscription granted on their behalf: for one of their applications, or one made for them. They are told.')}</p>
+                  <button className="btn sm" style={{ alignSelf: 'flex-start' }} onClick={() => setGranting({ id: m.id, side: m.role === 'consumer' ? 'portal' : 'console' })}>
+                    <Icon name="plus" /> {tr('Subscribe on their behalf')}
+                  </button>
+                </div>
+              )}
               <div className="panel col gap-6">
                 <div className="label">{tr('Metadata')}</div>
                 <p className="faint small">{tr('The fields marked for the portal are asked to the people who join it; the others are filled here.')}</p>
@@ -594,6 +605,7 @@ function MemberDrawer({ id, onClose, title = tr('Member') }) {
           );
         }}
       </Loader>
+      {granting && <GrantDialog user={granting} onClose={() => setGranting(null)} />}
     </Drawer>
   );
 }

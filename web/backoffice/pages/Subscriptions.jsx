@@ -8,14 +8,19 @@ import { MetadataForm } from '../../shared/metadata.jsx';
 import { PageHead } from '../layout.jsx';
 import { ListToolbar, Pager, useLocalPaging, usePaging } from '../../shared/lists.jsx';
 import { tr, Tr } from '../../shared/i18n.jsx';
+import { GrantDialog } from './Grant.jsx';
 import { termText } from './api/Plans.jsx';
 import { OtoroshiLink } from '../otoroshi.jsx';
 
 // a field whose value is written in hard on its definition
 const isFixed = (f) => f?.value !== undefined && f?.value !== null && f?.value !== '';
 
-export function SubscriptionsTable({ query = '', showApi = true, showApp = true, onChanged }) {
-  const { wapi } = useWs();
+// `grant`: what a subscription granted from here is for (an api, an application), shown to the producers
+// and the administrators
+export function SubscriptionsTable({ query = '', showApi = true, showApp = true, onChanged, grant = null }) {
+  const { wapi, role, session } = useWs();
+  const canGrant = !!grant && (role === 'admin' || role === 'producer' || session.user?.is_admin);
+  const [granting, setGranting] = useState(false);
   const [params, setParams] = useQuery();
   const status = params.get('status') || '';
   const open = params.get('open');
@@ -38,7 +43,23 @@ export function SubscriptionsTable({ query = '', showApi = true, showApp = true,
           aria-label={tr('filter by status')}
           style={{ width: 200 }}
         />
+        {canGrant && (
+          <button className="btn sm" onClick={() => setGranting(true)}>
+            <Icon name="plus" /> {tr('Subscribe an application')}
+          </button>
+        )}
       </ListToolbar>
+      {granting && (
+        <GrantDialog
+          apiId={grant.apiId || null}
+          application={grant.application || null}
+          onClose={() => setGranting(false)}
+          onDone={() => {
+            state.reload();
+            onChanged?.();
+          }}
+        />
+      )}
       <Loader state={state}>
         {() =>
           page.items.length ? (
@@ -314,6 +335,21 @@ export function SubscriptionDrawer({ id, onClose, onChanged }) {
                   </dd>
                 </>
               )}
+              {s.request?.granted && (
+                <>
+                  <dt>{tr('Granted')}</dt>
+                  <dd>
+                    {tr('by {0}, {1}', [s.request.granted.by || '—', fmtDate(s.request.granted.at)])}
+                    <span className="faint small">
+                      {[s.request.granted.skip_validation === false ? tr('validation not skipped') : null, s.request.granted.payment === 'offered' ? tr('offered') : s.request.granted.payment === 'consumer' ? tr('paid by the consumer') : null]
+                        .filter(Boolean)
+                        .map((x) => ` · ${x}`)
+                        .join('')}
+                    </span>
+                    {s.request.granted.note && <div className="faint small">“{s.request.granted.note}”</div>}
+                  </dd>
+                </>
+              )}
               {s.review?.decision && (
                 <>
                   <dt>{tr('Review')}</dt>
@@ -322,12 +358,12 @@ export function SubscriptionDrawer({ id, onClose, onChanged }) {
                   </dd>
                 </>
               )}
-              {s.payment?.provider && (
+              {(s.payment?.provider || s.payment?.status === 'offered') && (
                 <>
                   <dt>{tr('Payment')}</dt>
                   <dd>
                     <div className="row gap-6 wrap">
-                      <StatusBadge status={s.payment.status === 'paid' ? 'active' : s.payment.status === 'past_due' ? 'drifted' : s.payment.status === 'canceled' ? 'closed' : 'pending'} label={tr(s.payment.status || 'awaiting_payment')} />
+                      <StatusBadge status={['paid', 'offered'].includes(s.payment.status) ? 'active' : s.payment.status === 'past_due' ? 'drifted' : s.payment.status === 'canceled' ? 'closed' : 'pending'} label={tr(s.payment.status || 'awaiting_payment')} />
                       {s.payment.stripe_status && <span className="faint small">{tr('Stripe: {0}', [s.payment.stripe_status])}</span>}
                       {s.payment.current_period_end && <span className="faint small">{tr('paid until {0}', [fmtDate(s.payment.current_period_end)])}</span>}
                       {s.payment.mode === 'payment' && s.payment.status === 'paid' && <span className="faint small">{tr('paid once for its term, {0}', [fmtDate(s.payment.paid_at)])}</span>}
@@ -759,7 +795,7 @@ export function SubscriptionsPage() {
   return (
     <div className="page">
       <PageHead title={tr('Subscriptions')} sub={tr('Every request on the plans of this workspace. The approval workflow belongs to the product: Otoroshi only enforces what is accepted.')} />
-      <SubscriptionsTable />
+      <SubscriptionsTable grant={{}} />
     </div>
   );
 }

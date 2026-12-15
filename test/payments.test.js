@@ -261,6 +261,27 @@ describe('selling the paid plans of a workspace', () => {
     expect((await sub()).status).toBe('closed');
   });
 
+  test('a paid plan granted from the console: offered — active at once, no payment — or paid by the consumer from the portal', async () => {
+    const buyer = (await ok('GET', `/workspaces/${WS}/members?side=portal`)).find((m) => m.email === email);
+    const app = await ok('POST', `/workspaces/${WS}/applications`, { name: `Granted ${RUN}`, for_user: buyer.id });
+    const offered = await ok('POST', `/workspaces/${WS}/subscriptions`, { api_id: state.apiId, plan_id: `plan_gold_${RUN}`, application_id: app.id, grant: { payment: 'offered' } });
+    expect(offered.status).toBe('active');
+    expect(offered.payment).toMatchObject({ status: 'offered' });
+    expect(offered.request.granted).toMatchObject({ payment: 'offered' });
+    const creds = (await ok('GET', `/workspaces/${WS}/subscriptions/${offered.id}`)).credentials[0];
+    expect(await gatewayStatus(creds, 200)).toBe(200);
+    // paid by the consumer: waiting for its payment, as a request would
+    const other = await ok('POST', `/workspaces/${WS}/applications`, { name: `Granted to pay ${RUN}`, for_user: buyer.id });
+    const toPay = await ok('POST', `/workspaces/${WS}/subscriptions`, { api_id: state.apiId, plan_id: PLAN, application_id: other.id, grant: { payment: 'consumer' } });
+    expect(toPay.status).toBe('pending_payment');
+    expect(toPay.payment).toMatchObject({ status: 'awaiting_payment' });
+    // the consumer pays it from the portal — here closes it: a payment waiting keeps the account linked
+    expect((await portal(`/subscriptions/${toPay.id}/checkout`, { method: 'POST', body: '{}' })).status).toBe(200);
+    expect((await portal(`/subscriptions/${toPay.id}/close`, { method: 'POST', body: '{}' })).status).toBe(200);
+    // an offered one owes the account nothing
+    expect((await db`select payment->>'account' as account from subscriptions where id = ${offered.id}`)[0].account).toBeNull();
+  });
+
   test('a usage price: the calls counted from the computed path, pushed to the meter in batches, each once', async () => {
     // the portal shows the price of a call; the Checkout bills the metered price, alone
     const shown = (await (await portal(`/apis/${state.apiId}`)).json()).plans.find((p) => p.id === METERED);

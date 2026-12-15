@@ -5,7 +5,7 @@
 import { db, newId } from '../db/index.js';
 import { badRequest, conflict, forbidden, notFound } from '../http/router.js';
 import { audit } from './audit.js';
-import { findTeam, isTeamMember } from './identity.js';
+import { findTeam, findUser, isTeamMember, membership, personalTeam } from './identity.js';
 import { checkValues } from './metadata.js';
 import { readCertificate } from './pki.js';
 import { enqueue, registerTaskHandler } from './tasks.js';
@@ -91,21 +91,39 @@ registerTaskHandler('sync_application_certificates', async ({ application_id }) 
 
 export async function createApplication(ctx, workspaceId, input) {
   if (!input.name) throw badRequest('name is required');
-  if (!input.team_id) throw badRequest('team_id is required');
-  const team = await findTeam(workspaceId, input.team_id);
-  if (!team) throw badRequest('unknown team');
-  // made on the portal, the application of a team of the portal; anywhere else, of a team of the console
-  const side = ctx.via === 'portal' ? 'portal' : 'console';
-  if (team.side !== side) throw badRequest(side === 'portal' ? 'a team of the console owns no application of the portal' : 'a team of the portal: its applications are made on the portal');
-  if (!(ctx.user?.is_admin || ctx.role === 'admin') && !(await isTeamMember(team.id, ctx.user.id)))
-    throw forbidden('you are not a member of this team');
+  // made by a producer or an administrator for someone else (to subscribe it on their behalf): in one of
+  // the teams of a user of the console, in the personal team of a user of the portal — made when they
+  // have none. Theirs: they see it, its keys and its subscriptions
+  let team;
+  let forUser = null;
+  if (input.for_user) {
+    const privileged = ctx.user?.is_admin || ctx.role === 'admin' || ctx.role === 'producer';
+    if (!privileged || ctx.via === 'portal') throw forbidden('only the producers and the administrators of the workspace make an application for someone else');
+    forUser = await findUser(input.for_user);
+    const role = forUser ? await membership(workspaceId, forUser.id) : null;
+    if (!role) throw badRequest('this user is not a member of the workspace');
+    if (input.team_id) {
+      team = await findTeam(workspaceId, input.team_id);
+      if (!team || !(await isTeamMember(team.id, forUser.id))) throw badRequest(`${forUser.email} is not a member of this team`);
+    } else if (role === 'consumer') team = await personalTeam(ctx, workspaceId, forUser);
+    else throw badRequest(`choose the team of ${forUser.email} that owns the application`);
+  } else {
+    if (!input.team_id) throw badRequest('team_id is required');
+    team = await findTeam(workspaceId, input.team_id);
+    if (!team) throw badRequest('unknown team');
+    // made on the portal, the application of a team of the portal; anywhere else, of a team of the console
+    const side = ctx.via === 'portal' ? 'portal' : 'console';
+    if (team.side !== side) throw badRequest(side === 'portal' ? 'a team of the console owns no application of the portal' : 'a team of the portal: its applications are made on the portal');
+    if (!(ctx.user?.is_admin || ctx.role === 'admin') && !(await isTeamMember(team.id, ctx.user.id)))
+      throw forbidden('you are not a member of this team');
+  }
   // a consumer only fills the fields the portal shows; the producer side fills the others later
   const metadata = await checkValues(workspaceId, 'application', input.metadata || {}, { only: ctx.via === 'portal' ? (f) => f.portal : null, requireAll: ctx.via === 'portal' });
   const id = newId('app');
   const rows = await db`insert into applications (id, workspace_id, team_id, name, description, client_id, certificates, metadata, created_by, shared_credential)
     values (${id}, ${workspaceId}, ${team.id}, ${input.name}, ${input.description || ''}, ${input.client_id || null},
       ${normalizeCertificates(input.certificates)}, ${metadata}, ${ctx.user?.id || null}, ${!!input.shared_credential}) returning *`;
-  await audit(ctx, { action: 'application.create', workspaceId, entityKind: 'application', entityId: id, summary: `application ${input.name} created` });
+  await audit(ctx, { action: 'application.create', workspaceId, entityKind: 'application', entityId: id, summary: `application ${input.name} created${forUser ? ` for ${forUser.email}` : ''}` });
   return rows[0];
 }
 

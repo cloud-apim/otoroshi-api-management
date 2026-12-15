@@ -152,12 +152,19 @@ export async function clientIdTaken(apiId, planId, clientId, applicationId) {
 
 export async function requestSubscription(ctx, workspaceId, input) {
   const { api_id, plan_id, application_id } = input;
+  // granted by a producer or an administrator, for an application of their own or of someone else (of
+  // the console or of the portal): the validation of the plan skipped or not, its payment waived or the
+  // consumer's to make — their choice. The terms are not asked: the grant stands for them
+  const grant = input.grant
+    ? { skipValidation: input.grant.skip_validation !== false, payment: input.grant.payment === 'consumer' ? 'consumer' : 'offered', note: String(input.grant.note || '').trim() }
+    : null;
   const api = (await db`select * from apis where id = ${api_id} and workspace_id = ${workspaceId}`)[0];
   if (!api) throw notFound('api not found');
   if (['deprecated', 'archived'].includes(api.lifecycle)) throw badRequest(`this api is ${api.lifecycle}: new subscriptions are closed`);
   const app = (await db`select * from applications where id = ${application_id} and workspace_id = ${workspaceId}`)[0];
   if (!app) throw notFound('application not found');
   const privileged = ctx.user?.is_admin || ctx.role === 'admin' || ctx.role === 'producer';
+  if (grant && (!privileged || ctx.via === 'portal')) throw forbidden('only the producers and the administrators of the workspace grant a subscription');
   if (!privileged && !(await isTeamMember(app.team_id, ctx.user.id))) throw forbidden('you are not a member of the team owning this application');
   const { plan } = await findPlan(api, plan_id);
   if (plan.status !== 'published') throw badRequest(`plan ${plan.name} is ${plan.status}: it does not accept subscriptions`);
@@ -165,9 +172,9 @@ export async function requestSubscription(ctx, workspaceId, input) {
   if (!plan.subscribable && !privileged) throw badRequest(`plan ${plan.name} is not open to self-service subscription`);
   const tags = await userAclTags(ctx.user, workspaceId);
   if (!privileged && !aclAllows(plan.visibility, plan.acl, tags)) throw forbidden('this plan is not visible to you');
-  if (plan.usageStatement?.enabled && plan.usageStatement?.required && !(input.usage || '').trim())
+  if (!grant && plan.usageStatement?.enabled && plan.usageStatement?.required && !(input.usage || '').trim())
     throw badRequest('this plan asks you to describe your intended usage');
-  if (plan.terms?.enabled && !input.terms_accepted) throw badRequest('you must accept the terms of use of this plan');
+  if (!grant && plan.terms?.enabled && !input.terms_accepted) throw badRequest('you must accept the terms of use of this plan');
   if (['oauth2-remote', 'jwt', 'mtls'].includes(plan.auth.kind) && !app.client_id)
     throw badRequest(`a ${plan.auth.kind} plan identifies the consumer by its client_id: declare the expected client_id on the application first`);
   if (['oauth2-remote', 'jwt', 'mtls'].includes(plan.auth.kind) && (await clientIdTaken(api.id, plan.id, app.client_id, app.id)))
@@ -179,14 +186,17 @@ export async function requestSubscription(ctx, workspaceId, input) {
   // the request form of the plan: the fields of its subscriptions — the workspace's, the api's, the
   // plan's — asked to the requester; the ones written in hard are the plan's, nobody gives them
   const fields = await subscriptionFields(workspaceId, api.id, plan.id);
-  const checked = validateValues(fields, input.metadata || {}, { only: (f) => f.portal });
+  // granted: the producer fills them all, the ones the portal asks and the producer's
+  const checked = validateValues(fields, input.metadata || {}, { only: grant ? null : (f) => f.portal });
   if (checked.errors.length) throw badRequest(`invalid metadata: ${checked.errors.map((e) => e.message).join(', ')}`, { errors: checked.errors });
   const metadata = checked.values;
   const paid = plan.pricing?.kind === 'paid';
+  // a paid plan granted: offered, or paid by the consumer from the portal
+  const offered = paid && grant?.payment === 'offered';
   // a paid plan is sold through the Stripe account the workspace linked
-  if (paid && (config.payments.provider === 'off' || !(await db`select payments from workspaces where id = ${workspaceId}`)[0]?.payments?.account?.id))
+  if (paid && !offered && (config.payments.provider === 'off' || !(await db`select payments from workspaces where id = ${workspaceId}`)[0]?.payments?.account?.id))
     throw badRequest(`${plan.name} is a paid plan, and this portal does not sell its plans yet: its administrators link a Stripe account first`);
-  let status = plan.validation === 'manual' ? 'pending' : paid ? 'pending_payment' : 'active';
+  let status = plan.validation === 'manual' && !grant?.skipValidation ? 'pending' : paid && !offered ? 'pending_payment' : 'active';
   // the application calls every api with its credential: this subscription shares it, unless another
   // one of the application already does on this api — it then gets a key of its own
   const shares = !!app.shared_credential && SHARED_CREDENTIAL_KINDS.includes(plan.auth.kind) && !(await sharesOn(app.id, api.id));
@@ -199,23 +209,34 @@ export async function requestSubscription(ctx, workspaceId, input) {
     plan_name: plan.name,
     // the term of the plan as it was asked for: a later publication does not change it
     term: termOf(plan),
+    // who granted it, and what they chose
+    ...(grant ? { granted: { by: ctx.user?.email || null, at: now(), skip_validation: grant.skipValidation, payment: paid ? grant.payment : null, note: grant.note } } : {}),
   };
   const dates = { created_at: now(), ...(status === 'active' ? { processed_at: now(), ...startDates({ request }) } : {}) };
   const rows = await db`insert into subscriptions (id, workspace_id, api_id, plan_id, application_id, auth_kind, status, request, dates,
       payment, projection, requested_by, metadata, shares_credential)
     values (${id}, ${workspaceId}, ${api.id}, ${plan.id}, ${app.id}, ${plan.auth.kind}, ${status}, ${request}, ${dates},
-      ${paid ? { status: 'awaiting_payment', provider: plan.pricing.provider } : {}}, ${{ status: status === 'active' ? 'pending' : 'none' }},
+      ${offered ? { status: 'offered', by: ctx.user?.email || null, at: now() } : paid ? { status: 'awaiting_payment', provider: plan.pricing.provider } : {}}, ${{ status: status === 'active' ? 'pending' : 'none' }},
       ${ctx.user?.id || null}, ${metadata}, ${shares}) returning *`;
   await audit(ctx, {
-    action: 'subscription.request',
+    action: grant ? 'subscription.grant' : 'subscription.request',
     workspaceId,
     entityKind: 'subscription',
     entityId: id,
-    summary: `${app.name} requested ${api.name} ${api.version} / ${plan.name} (${status})`,
+    summary: grant
+      ? `${ctx.user?.email || 'a producer'} granted ${app.name} ${api.name} ${api.version} / ${plan.name} (${status}${plan.validation === 'manual' ? (grant.skipValidation ? ', validation skipped' : ', to review') : ''}${paid ? (offered ? ', offered' : ', paid by the consumer') : ''})`
+      : `${app.name} requested ${api.name} ${api.version} / ${plan.name} (${status})`,
   });
   if (status === 'active') await enqueue('sync_subscription', { subscription_id: id }, { dedupeKey: `sub:${id}` });
   const created = (await db`select * from subscriptions where id = ${id}`)[0];
   if (status === 'pending') await notifyProducers(created, { kind: 'subscription.request', title: `${app.name} asks for ${plan.name}`, body: input.usage || '' });
+  // the team of the application is told, on its side
+  if (grant)
+    await notifyConsumer(created, {
+      kind: 'subscription.grant',
+      title: status === 'active' ? `${plan.name} of ${api.name}: granted` : status === 'pending_payment' ? `${plan.name} of ${api.name}: granted, to pay` : `${plan.name} of ${api.name}: granted, to review`,
+      body: grant.note,
+    });
   return created;
 }
 
@@ -232,9 +253,20 @@ async function setStatus(ctx, sub, status, { review, datesPatch = {}, action, su
 
 // the team owning the application sees what happens to its subscriptions (systematic)
 async function notifyConsumer(sub, { kind, title, body = '', data = {} }) {
-  const app = (await db`select team_id, name from applications where id = ${sub.application_id}`)[0];
+  const app = (await db`select a.team_id, a.name, t.side from applications a join teams t on t.id = a.team_id where a.id = ${sub.application_id}`)[0];
   if (!app) return;
-  await notify({ workspaceId: sub.workspace_id, teamId: app.team_id, face: 'portal', kind, title: `${app.name} — ${title}`, body, link: `/apps/${sub.application_id}`, data: { subscription_id: sub.id, ...data } });
+  // the application of a team of the console is told in the console
+  const console_ = app.side === 'console';
+  await notify({
+    workspaceId: sub.workspace_id,
+    teamId: app.team_id,
+    face: console_ ? 'console' : 'portal',
+    kind,
+    title: `${app.name} — ${title}`,
+    body,
+    link: console_ ? `/applications/${sub.application_id}` : `/apps/${sub.application_id}`,
+    data: { subscription_id: sub.id, ...data },
+  });
 }
 
 // the producers of the api see what they have to decide: its team, or the administrators of the

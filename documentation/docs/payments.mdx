@@ -54,6 +54,11 @@ registered once in the Stripe dashboard of the platform as a **Connect** endpoin
 3. Stripe tells the product (`checkout.session.completed`): the subscription becomes active, and
    only then its key is projected on the gateway.
 
+A producer who [grants a subscription](./concepts/applications-and-subscriptions.mdx#granted-from-the-console)
+to a paid plan chooses: **offered** — active at once, nothing at Stripe, nothing to pay (its payment
+says `offered`) — or **paid by the consumer** — waiting for its payment, made from the portal as
+above. An offered subscription does not keep the Stripe account linked.
+
 ## A plan paid once for its term
 
 A paid plan with a [term](./concepts/plans.mdx#term) — a year, three months — is **paid once for

@@ -169,7 +169,7 @@ export function ApplicationPage({ id }) {
                   </button>
                 ))}
               </div>
-              {tab === 'subscriptions' && <SubscriptionsTable query={`application=${app.id}`} showApp={false} onChanged={state.reload} />}
+              {tab === 'subscriptions' && <SubscriptionsTable query={`application=${app.id}`} showApp={false} onChanged={state.reload} grant={{ application: app }} />}
               {tab === 'usage' && <AnalyticsDashboard fixed={{ application: app.id }} />}
               {tab === 'identity' && (
                 <div className="card">

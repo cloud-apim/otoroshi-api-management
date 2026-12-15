@@ -130,6 +130,15 @@ async function appBudget(page) {
   await settle(page, 400);
 }
 
+// an option of the n-th select of the open dialog: the one whose text has `label`, its first choice otherwise
+async function pickInModal(page, nth, label = null) {
+  const sel = (await page.$$('.modal select'))[nth];
+  if (!sel) return console.warn(`    ! no select #${nth} in the dialog`);
+  const value = await sel.evaluate((el, label) => [...el.options].find((o, i) => (label ? o.textContent.includes(label) : i === 1 && o.value))?.value, label);
+  if (value) await sel.select(value);
+  await settle(page, 500);
+}
+
 async function scrollTo(page, text) {
   await page.evaluate((text) => {
     const el = [...document.querySelectorAll('label, .bold, h3, .s-label, .label')].find((e) => e.innerText.trim() === text);
@@ -342,6 +351,15 @@ async function consoleTour(page) {
     await go(page, `${A}/subscriptions?open=${bookSub.id}`);
     await shot(page, 'console-subscription-drawer', 'Subscription — request, credentials, lifecycle, transfer', { full: false });
   }
+  // a subscription granted from the console, on behalf of a user of the portal
+  await go(page, `${A}/subscriptions`);
+  await click(page, 'Subscribe an application');
+  await pickInModal(page, 0);
+  await click(page, 'A user of the portal', { selector: '.modal .seg button' });
+  await pickInModal(page, 1, CONSUMER.email);
+  await pickInModal(page, 2);
+  await shot(page, 'console-grant', 'Subscribe an application — granted by a producer, for themselves or on behalf of a user of the console or of the portal: the validation skipped or not, a paid plan offered or paid by the consumer', { full: false });
+  await page.keyboard.press('Escape');
   await go(page, `${A}/deployment`);
   await shot(page, 'console-api-deployment', 'API — deployed state, gateway drift, snapshots (rollback), history');
   await click(page, 'View');
