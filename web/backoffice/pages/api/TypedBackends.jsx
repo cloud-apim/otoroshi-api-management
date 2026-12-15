@@ -15,7 +15,7 @@ const OPERATIONS = ['publish', 'subscribe', 'request'];
 
 export function newTypedBackend(kind) {
   const base = { id: rid('backend'), name: 'backend', kind };
-  if (kind === 'ai') return { ...base, ai: { providers: [], embeddingModels: [], imageModels: [], audioModels: [], moderationModels: [], ocrModels: [], responseHeaders: false } };
+  if (kind === 'ai') return { ...base, ai: { providers: [], embeddingModels: [], imageModels: [], audioModels: [], moderationModels: [], ocrModels: [], decisionModels: [], contexts: [], mcpServer: null, responseHeaders: false } };
   if (kind === 'mcp') return { ...base, mcp: { server: null } };
   return { ...base, events: { channels: [newChannel()] } };
 }
@@ -94,15 +94,21 @@ function AiForm({ b, set, refs, readOnly }) {
         <RefChecklist refField={field('providers')} value={c.providers} disabled={readOnly} onChange={(v) => set({ providers: v })} />
       </Field>
       <details>
-        <summary className="small">{tr('Other models: embeddings, images, audio, moderation, OCR')}</summary>
+        <summary className="small">{tr('Other models: embeddings, images, audio, moderation, OCR, decisions')}</summary>
         <div className="col gap-12 mt-8">
-          {['embeddingModels', 'imageModels', 'audioModels', 'moderationModels', 'ocrModels'].map((f) => (
+          {['embeddingModels', 'imageModels', 'audioModels', 'moderationModels', 'ocrModels', 'decisionModels'].map((f) => (
             <Field key={f} label={tr(field(f)?.label || f)}>
               <RefChecklist refField={field(f)} value={c[f]} disabled={readOnly} onChange={(v) => set({ [f]: v })} />
             </Field>
           ))}
         </div>
       </details>
+      <Field label={tr('Presets')} hint={tr('a request applies one with its "context" field; GET …/contexts lists them')}>
+        <RefChecklist refField={field('contexts')} value={c.contexts || []} disabled={readOnly} onChange={(v) => set({ contexts: v })} />
+      </Field>
+      <Field label={tr('Tools on …/mcp')} hint={tr('an MCP virtual server of the gateway, served beside the models with the same API keys')}>
+        <RefSelect refField={field('mcpServer')} value={c.mcpServer} optional disabled={readOnly} onChange={(v) => set({ mcpServer: v })} />
+      </Field>
       <Switch checked={c.responseHeaders} disabled={readOnly} onChange={(v) => set({ responseHeaders: v })} label={tr('The model, provider, tokens and cost of each call in headers of its response')} />
     </>
   );
@@ -249,7 +255,12 @@ function TypedBackendModal({ value, refs, onSave, onClose, readOnly }) {
 function summaryOf(b, refs) {
   const name = (field, id) => refs.find((r) => r.field === field)?.options.find((o) => o.id === id)?.name || id;
   const c = b[b.kind] || {};
-  if (b.kind === 'ai') return [c.providers.map((id) => name('providers', id)).join(', ') || tr('no provider'), ...['embeddingModels', 'imageModels', 'audioModels', 'moderationModels', 'ocrModels'].filter((f) => c[f].length).map((f) => `${c[f].length} ${tr(refs.find((r) => r.field === f)?.label || f)}`)];
+  if (b.kind === 'ai')
+    return [
+      c.providers.map((id) => name('providers', id)).join(', ') || tr('no provider'),
+      ...['embeddingModels', 'imageModels', 'audioModels', 'moderationModels', 'ocrModels', 'decisionModels', 'contexts'].filter((f) => (c[f] || []).length).map((f) => `${c[f].length} ${tr(refs.find((r) => r.field === f)?.label || f)}`),
+      ...(c.mcpServer ? [`${tr('tools on …/mcp')}: ${name('mcpServer', c.mcpServer)}`] : []),
+    ];
   if (b.kind === 'mcp') return [c.server ? name('server', c.server) : tr('no MCP virtual server')];
   return c.channels.map((ch) => `${ch.name} (${ch.operations.map(tr).join(', ')})`);
 }

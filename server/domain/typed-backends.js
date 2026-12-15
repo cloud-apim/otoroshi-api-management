@@ -29,6 +29,10 @@ export const BACKEND_REFERENCES = {
     { field: 'audioModels', type: `${AI_GROUP}/audio-models`, label: 'audio models', plugin: 'audio_model_refs' },
     { field: 'moderationModels', type: `${AI_GROUP}/moderation-models`, label: 'moderation models', plugin: 'moderation_model_refs' },
     { field: 'ocrModels', type: `${AI_GROUP}/ocr-models`, label: 'OCR models', plugin: 'ocr_model_refs' },
+    { field: 'decisionModels', type: `${AI_GROUP}/decision-models`, label: 'decision models', plugin: 'decision_model_refs' },
+    // the presets a request applies by its "context" field, and the tools served on …/mcp
+    { field: 'contexts', type: `${AI_GROUP}/prompt-contexts`, label: 'presets', plugin: 'context_refs', notAModel: true },
+    { field: 'mcpServer', type: `${AI_GROUP}/mcp-virtual-servers`, label: 'MCP virtual server', plugin: 'mcp_server_ref', single: true, notAModel: true },
   ],
   // everything an MCP server serves is the virtual server's: its tools, connectors, resources, prompts,
   // scopes, audit
@@ -61,6 +65,9 @@ export function typedConfig(kind, c = {}) {
         audioModels: ids(c.audioModels),
         moderationModels: ids(c.moderationModels),
         ocrModels: ids(c.ocrModels),
+        decisionModels: ids(c.decisionModels),
+        contexts: ids(c.contexts),
+        mcpServer: text(c.mcpServer).trim() || null,
         // the model, provider, tokens and cost of each call, in headers of its response
         responseHeaders: c.responseHeaders === true,
       };
@@ -105,7 +112,7 @@ export function typedBackendProblems(b) {
   const c = b[b.kind] || {};
   const out = [];
   const name = `backend "${b.name}"`;
-  if (b.kind === 'ai' && !BACKEND_REFERENCES.ai.some((r) => (c[r.field] || []).length))
+  if (b.kind === 'ai' && !BACKEND_REFERENCES.ai.some((r) => !r.notAModel && (c[r.field] || []).length))
     out.push(`${name} serves no model: choose its providers, or other models`);
   if (b.kind === 'mcp' && !c.server) out.push(`${name} serves no MCP server: choose its MCP virtual server`);
   if (b.kind === 'events') {
@@ -130,7 +137,7 @@ export function backendPlugin(b) {
   switch (b.kind) {
     case 'ai':
       return slot({
-        ...Object.fromEntries(BACKEND_REFERENCES.ai.map((r) => [r.plugin, c[r.field] || []])),
+        ...Object.fromEntries(BACKEND_REFERENCES.ai.map((r) => [r.plugin, r.single ? c[r.field] || null : c[r.field] || []])),
         response_headers: !!c.responseHeaders,
       });
     case 'mcp':

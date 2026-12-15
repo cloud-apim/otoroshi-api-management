@@ -338,6 +338,7 @@ function Shell() {
             ['/apis/:api/announcements', (p) => <ApiPage id={p.api} tab="announcements" />],
             ['/apis/:api/announcements/:announcement', (p) => <ApiPage id={p.api} tab="announcements" page={p.announcement} />],
             ['/apis/:api/events', (p) => <ApiPage id={p.api} tab="events" />],
+            ['/apis/:api/mcp', (p) => <ApiPage id={p.api} tab="mcp" />],
             ['/signin', () => <SignIn />],
             ['/signup', () => <SignUp />],
             ['/join', () => <Join />],

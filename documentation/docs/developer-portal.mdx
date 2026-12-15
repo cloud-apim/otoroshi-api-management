@@ -117,6 +117,32 @@ request goes through the gateway with the credentials of one of the consumer's o
 subscriptions to the API (an API key or client credentials), or none, and the composer shows the
 response: status, headers, body, duration.
 
+### The APIs of the extensions
+
+An API whose backend is a plugin of the gateway — an [AI inference proxy, an MCP server, an event
+broker proxy](./concepts/apis-and-versions.mdx#the-type-of-an-api) — has a page of its own kind. Its
+overview gives where it answers and how its clients call it, filled with the visitor's credentials:
+
+- **AI inference**: the base URL of its OpenAI-compatible API, and how to call it — `curl`, the OpenAI
+  SDKs for JavaScript and Python. Its **Reference** is the whole API, when its producer wrote no
+  specification of their own: the text formats of its providers — chat completions, responses, the
+  messages of Anthropic —, the endpoints of the other models of its backends — embeddings, images,
+  audio, moderation, OCR, decisions —, the tools of its MCP virtual server on `…/mcp`, and the
+  discovery — the models, the presets, the providers —, each one with what it accepts. Scalar tries
+  them **with** one of the visitor's subscriptions, as for any API.
+- **MCP server**: its endpoint, the configuration of an MCP client — its JSON, the `claude mcp add`
+  command, an `initialize` with `curl`. Its **MCP** tab tries it with one of the visitor's
+  subscriptions: connected, the server lists its tools; one is called with its arguments, as its
+  input schema says them, and its result shown.
+- **Event broker**: the base URL of its channels, how to publish to one and consume it — `curl`,
+  JavaScript, Python. Its **Events** tab is the AsyncAPI of its channels, when its producer wrote none
+  — each channel, what a consumer publishes, what it receives, as CloudEvents —, and tries a channel
+  with one of the visitor's subscriptions: an event published, the channel listened to for a few
+  seconds — what is published meanwhile, from there or elsewhere, comes in.
+
+Every call goes through the gateway with the credential of the subscription chosen: its plan and its
+quotas apply.
+
 ## Joining the portal
 
 A person **joins** the portal the first time they come in — by signing up, by signing in with an

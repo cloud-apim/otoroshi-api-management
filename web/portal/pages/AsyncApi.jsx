@@ -4,6 +4,7 @@ import { ListToolbar, Pager, useLocalPaging } from '../../shared/lists.jsx';
 import { api } from '../context.jsx';
 import { useI18n } from '../i18n.jsx';
 import { channelsOf } from '../../shared/asyncapi.js';
+import { EventsTry } from './EventsTry.jsx';
 
 function Message({ m }) {
   const { t } = useI18n();
@@ -49,6 +50,7 @@ export function Events({ a }) {
     <Loader state={state}>
       {(spec) => (
         <div className="col gap-16" style={{ maxWidth: 900 }}>
+          {a.type === 'events' && <EventsTry a={a} />}
           <div>
             <h2>{spec.info?.title}</h2>
             <div className="muted small">{t('asyncapi.version', { asyncapi: spec.asyncapi, version: spec.info?.version || '—' })}</div>

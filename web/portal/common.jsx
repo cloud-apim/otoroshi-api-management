@@ -188,3 +188,36 @@ export function priceLabel(t, pricing, term) {
   const flat = t('plan.price', { amount: pricing.amount, currency: pricing.currency, interval: pricing.interval });
   return usage ? `${flat} + ${usage}` : flat;
 }
+
+// how to call an api whose backends are plugins of the gateway: an OpenAI client on its base url, an
+// MCP client on its endpoint, the channels of an event broker proxy published and consumed
+export function typedSnippets({ type, url, kind, name = 'api', channel = 'events', clientId, clientSecret, bearer }) {
+  const auth =
+    kind === 'apikey'
+      ? `Bearer ${bearer || 'YOUR_API_KEY'}`
+      : kind === 'oauth2-local'
+        ? `Basic ${typeof btoa === 'function' ? btoa(`${clientId || 'YOUR_CLIENT_ID'}:${clientSecret || 'YOUR_CLIENT_SECRET'}`) : 'BASE64(CLIENT_ID:CLIENT_SECRET)'}`
+        : kind === 'keyless' || kind === 'mtls'
+          ? null
+          : 'Bearer YOUR_ACCESS_TOKEN';
+  const token = auth?.startsWith('Bearer ') ? auth.slice(7) : null;
+  const h = auth ? ` \\\n  -H 'Authorization: ${auth}'` : '';
+  if (type === 'ai')
+    return {
+      curl: `curl -X POST '${url}/chat/completions'${h} \\\n  -H 'Content-Type: application/json' \\\n  -d '{"messages": [{"role": "user", "content": "Hello!"}]}'`,
+      js: `import OpenAI from 'openai';\n\nconst client = new OpenAI({\n  baseURL: '${url}',\n  apiKey: '${token || 'unused'}',${auth && !token ? `\n  defaultHeaders: { Authorization: '${auth}' },` : ''}\n});\n// the models: await client.models.list()\nconst completion = await client.chat.completions.create({\n  model: 'MODEL',\n  messages: [{ role: 'user', content: 'Hello!' }],\n});\nconsole.log(completion.choices[0].message.content);`,
+      python: `from openai import OpenAI\n\nclient = OpenAI(\n    base_url='${url}',\n    api_key='${token || 'unused'}',${auth && !token ? `\n    default_headers={'Authorization': '${auth}'},` : ''}\n)\n# the models: client.models.list()\ncompletion = client.chat.completions.create(\n    model='MODEL',\n    messages=[{'role': 'user', 'content': 'Hello!'}],\n)\nprint(completion.choices[0].message.content)`,
+    };
+  if (type === 'mcp')
+    return {
+      json: JSON.stringify({ mcpServers: { [name]: { type: 'http', url, ...(auth ? { headers: { Authorization: auth } } : {}) } } }, null, 2),
+      cli: `claude mcp add --transport http ${name} '${url}'${auth ? ` \\\n  --header 'Authorization: ${auth}'` : ''}`,
+      curl: `curl -X POST '${url}'${h} \\\n  -H 'Content-Type: application/json' \\\n  -H 'Accept: application/json, text/event-stream' \\\n  -d '{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-11-25", "capabilities": {}, "clientInfo": {"name": "curl", "version": "1.0.0"}}}'`,
+    };
+  const events = `${url}/channels/${channel}/events`;
+  return {
+    curl: `# publish\ncurl -X POST '${events}'${h} \\\n  -H 'Content-Type: application/json' \\\n  -d '{"hello": "world"}'\n\n# consume, as they come (ndjson; -H 'Accept: text/event-stream' for Server-Sent Events)\ncurl -N '${events}'${h}`,
+    js: `const headers = { ${auth ? `Authorization: '${auth}', ` : ''}'Content-Type': 'application/json' };\n\n// publish\nawait fetch('${events}', { method: 'POST', headers, body: JSON.stringify({ hello: 'world' }) });\n\n// consume, as they come: one CloudEvent per line\nconst res = await fetch('${events}', { headers });\nconst reader = res.body.pipeThrough(new TextDecoderStream()).getReader();\nfor (;;) {\n  const { value, done } = await reader.read();\n  if (done) break;\n  console.log(value);\n}`,
+    python: `import json, requests\n\nheaders = {${auth ? `'Authorization': '${auth}'` : ''}}\n\n# publish\nrequests.post('${events}', headers=headers, json={'hello': 'world'})\n\n# consume, as they come: one CloudEvent per line\nwith requests.get('${events}', headers=headers, stream=True) as res:\n    for line in res.iter_lines():\n        if line:\n            print(json.loads(line))`,
+  };
+}

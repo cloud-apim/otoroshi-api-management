@@ -14,6 +14,7 @@ import * as analytics from '../domain/analytics.js';
 import { audit } from '../domain/audit.js';
 import { normalizeDraft, parseSpec } from '../domain/model.js';
 import { GATEWAY_SCHEMES, withGatewaySecurity } from '../domain/gateway-security.js';
+import { aiOpenapi, eventsAsyncapi, typedEndpoints } from '../domain/typed-docs.js';
 import { gatewaySettings, oto } from '../otoroshi/client.js';
 import YAML from 'yaml';
 import { listFields } from '../domain/metadata.js';
@@ -139,14 +140,20 @@ async function apiView(entry, { full = false, sig = null } = {}) {
     published_at: row.published_at,
     plans_count: draft.plans.filter((p) => p.status === 'published').length,
     type: draft.type,
-    has_openapi: !!draft.openapi.content?.trim(),
-    has_asyncapi: !!parseSpec(draft.asyncapi.content)?.asyncapi,
+    // an AI inference proxy has the OpenAPI of its OpenAI-compatible API, an event broker proxy the
+    // AsyncAPI of its channels, when its producer wrote none
+    has_openapi: !!draft.openapi.content?.trim() || draft.type === 'ai',
+    has_asyncapi: !!parseSpec(draft.asyncapi.content)?.asyncapi || draft.type === 'events',
     ...(sig ? placementOf(row, sig) : {}),
   };
   if (!full) return base;
+  const baseUrl = await gatewayBaseUrl(draft);
   return {
     ...base,
-    base_url: await gatewayBaseUrl(draft),
+    base_url: baseUrl,
+    // where the backends that are plugins of the gateway answer: an OpenAI-compatible API, an MCP
+    // endpoint, channels
+    ...(draft.type !== 'http' ? { endpoints: typedEndpoints(draft, baseUrl) } : {}),
     resources: draft.resources.filter((r) => r.enabled).map((r) => ({ name: r.name, description: r.description, path: r.path, methods: r.methods })),
     plans: visiblePlans(entry, draft).map((p) => publicPlan(p, draft)),
     languages: draft.documentation.languages,
@@ -329,6 +336,8 @@ r.get('/apis/:api/openapi', async ({ ctx, params }) => {
   const entry = await findEntry(ctx, params.api);
   const draft = normalizeDraft(entry.row.content.draft);
   const raw = draft.openapi.content || '';
+  // an AI inference proxy without a specification of its own: the one of its OpenAI-compatible API
+  if (!raw.trim() && draft.type === 'ai') return withGatewaySecurity(aiOpenapi(draft, entry.row.content.api, await gatewayBaseUrl(draft)), visiblePlans(entry, draft).map((p) => p.auth.kind));
   if (!raw.trim()) throw notFound('this api has no openapi specification');
   let spec;
   try {
@@ -346,7 +355,10 @@ r.get('/apis/:api/openapi', async ({ ctx, params }) => {
 r.get('/apis/:api/asyncapi', async ({ ctx, params }) => {
   const entry = await findEntry(ctx, params.api);
   const draft = normalizeDraft(entry.row.content.draft);
-  const spec = parseSpec(draft.asyncapi.content);
+  const own = parseSpec(draft.asyncapi.content);
+  // an event broker proxy without a specification of its own: the one of its channels
+  if (!own?.asyncapi && draft.type === 'events') return eventsAsyncapi(draft, entry.row.content.api, await gatewayBaseUrl(draft));
+  const spec = own;
   if (!spec?.asyncapi) throw notFound('this api has no AsyncAPI specification');
   const base = new URL(await gatewayBaseUrl(draft));
   const pathname = base.pathname === '/' ? '' : base.pathname;
@@ -499,6 +511,10 @@ r.post('/apis/:api/test', async ({ ctx, params, body }) => {
   const method = String(body.method || 'GET').toUpperCase();
   const gw = await gatewaySettings();
   const started = performance.now();
+  // a stream that does not end — events consumed as they come —: read that long at most (max_ms)
+  const listen = Math.min(Math.max(parseInt(body.max_ms, 10) || 0, 0), 30000);
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), listen ? listen + 5000 : 30000);
   let res;
   try {
     res = await fetch(`${gw.url}${path}${body.query ? `?${String(body.query).replace(/^\?/, '')}` : ''}`, {
@@ -506,12 +522,36 @@ r.post('/apis/:api/test', async ({ ctx, params, body }) => {
       headers,
       body: ['GET', 'HEAD'].includes(method) ? undefined : body.body || undefined,
       redirect: 'manual',
-      signal: AbortSignal.timeout(30000),
+      signal: abort.signal,
     });
   } catch (e) {
+    clearTimeout(timer);
     throw badRequest(`gateway unreachable: ${e.message}`);
   }
-  const buf = await res.arrayBuffer();
+  let buf;
+  if (listen && res.body) {
+    const chunks = [];
+    let size = 0;
+    const reader = res.body.getReader();
+    const until = Date.now() + listen;
+    try {
+      while (Date.now() < until && size < 256 * 1024) {
+        const next = await Promise.race([reader.read(), Bun.sleep(Math.max(until - Date.now(), 0)).then(() => null)]);
+        if (!next || next.done) break;
+        chunks.push(next.value);
+        size += next.value.byteLength;
+      }
+    } catch {}
+    abort.abort();
+    const all = new Uint8Array(size);
+    let at = 0;
+    for (const c of chunks) {
+      all.set(c, at);
+      at += c.byteLength;
+    }
+    buf = all.buffer;
+  } else buf = await res.arrayBuffer();
+  clearTimeout(timer);
   const out = Object.fromEntries([...res.headers].filter(([k]) => !['set-cookie'].includes(k.toLowerCase())));
   return {
     status: res.status,

@@ -228,3 +228,90 @@ describe('the backends of the apis of the extensions', () => {
     expect(flow.plugins.find((p) => p.plugin.endsWith('OpenAiCompatApi')).config.language_model_refs).toEqual([ids.provider]);
   });
 });
+
+describe('on the portal: a reference for each type, tried with a subscription', () => {
+  const READER = { email: `typed-reader-${RUN}@example.com`, password: `typed-reader-${RUN}`, name: 'Typed reader' };
+  let portal;
+  const subs = {};
+  // a person signed in to the portal: its cookie on each call
+  async function session(who) {
+    const res = await fetch(`${ROOT}/${WS}/front/api/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: who.email, password: who.password }) });
+    expect(res.status).toBe(200);
+    const cookie = res.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
+    return async (method, path, body) => {
+      const r = await fetch(`${ROOT}/${WS}/front/api${path}`, { method, headers: { cookie, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+      return { status: r.status, body: await r.json().catch(() => null) };
+    };
+  }
+  // through the gateway, with the subscription of the reader
+  const tryIt = (type, request) => portal('POST', `/apis/${apis[type].id}/test`, { ...request, subscription_id: subs[type] });
+
+  beforeAll(async () => {
+    const user = await ok('POST', '/users', READER);
+    await ok('POST', `/workspaces/${WS}/members`, { user_id: user.id, role: 'consumer' });
+    portal = await session(READER);
+    const app = (await portal('POST', '/applications', { name: `Reader app ${RUN}` })).body;
+    for (const type of ['ai', 'mcp', 'events']) {
+      if (!apis[type]) continue;
+      const r = await portal('POST', '/subscriptions', { api_id: apis[type].id, plan_id: `plan_${type}_${RUN}`, application_id: app.id });
+      expect(r.status).toBe(200);
+      subs[type] = r.body.id;
+    }
+  });
+
+  test.skipIf(!served('ai'))('an AI inference proxy: its OpenAI-compatible API, as an OpenAPI, its base url, a completion tried', async () => {
+    const view = (await portal('GET', `/apis/${apis.ai.id}`)).body;
+    expect(view).toMatchObject({ type: 'ai', has_openapi: true });
+    expect(view.endpoints.map((e) => [e.kind, e.url])).toEqual([['ai', `${view.base_url}`]]);
+    const spec = (await portal('GET', `/apis/${apis.ai.id}/openapi`)).body;
+    expect(Object.keys(spec.paths)).toEqual(['/chat/completions', '/responses', '/messages', '/messages/count_tokens', '/models', '/providers', '/model-capabilities']);
+    expect(spec.servers[0].url).toBe(view.endpoints[0].url);
+    expect(Object.keys(spec.components.securitySchemes)).toContain('gateway-api-key');
+    // the key of the subscription on the gateway, once it is projected
+    const r = await until(async () => {
+      const x = (await tryIt('ai', { method: 'POST', path: '/chat/completions', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ messages: [{ role: 'user', content: 'hi' }], mock_response: 'tried from the portal' }) })).body;
+      return x.status === 200 ? x : null;
+    });
+    expect(JSON.parse(r.body).choices[0].message.content).toBe('tried from the portal');
+  });
+
+  test.skipIf(!served('mcp'))('an MCP server: its endpoint, a session opened and its tools listed', async () => {
+    const view = (await portal('GET', `/apis/${apis.mcp.id}`)).body;
+    expect(view).toMatchObject({ type: 'mcp', has_openapi: false });
+    expect(view.endpoints.map((e) => e.url)).toEqual([`${view.base_url}/mcp`]);
+    const headers = { 'content-type': 'application/json', accept: 'application/json, text/event-stream', 'mcp-protocol-version': '2025-11-25' };
+    const init = await until(async () => {
+      const x = (await tryIt('mcp', { method: 'POST', path: '/mcp', headers, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'portal', version: '1' } } }) })).body;
+      return x.status === 200 ? x : null;
+    });
+    expect(init.body).toContain('protocolVersion');
+    // the session the server opened, if it keeps one
+    const sid = init.headers['mcp-session-id'];
+    const inSession = { ...headers, ...(sid ? { 'mcp-session-id': sid } : {}) };
+    await tryIt('mcp', { method: 'POST', path: '/mcp', headers: inSession, body: JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) });
+    const listed = (await tryIt('mcp', { method: 'POST', path: '/mcp', headers: inSession, body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list' }) })).body;
+    expect(listed.body).toContain(`greet_${RUN}`);
+  });
+
+  test.skipIf(!served('events'))('an event broker proxy: its channels as an AsyncAPI, an event published while listening', async () => {
+    const view = (await portal('GET', `/apis/${apis.events.id}`)).body;
+    expect(view).toMatchObject({ type: 'events', has_asyncapi: true });
+    expect(view.endpoints[0].channels.map((c) => c.name)).toEqual(['orders']);
+    const spec = (await portal('GET', `/apis/${apis.events.id}/asyncapi`)).body;
+    expect(spec.asyncapi).toBe('3.0.0');
+    expect(spec.channels.orders.address).toBe('/v1/channels/orders/events');
+    expect(Object.entries(spec.operations).map(([k, o]) => [k, o.action])).toEqual([
+      ['orders.publish', 'receive'],
+      ['orders.subscribe', 'send'],
+    ]);
+    await until(async () => (await tryIt('events', { method: 'GET', path: '/channels' })).body.status === 200);
+    // listened to for a few seconds — the stream does not end —, an event published meanwhile
+    const listened = tryIt('events', { method: 'GET', path: '/channels/orders/events', max_ms: 5000 });
+    await Bun.sleep(1500);
+    const published = (await tryIt('events', { method: 'POST', path: '/channels/orders/events', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ order: 7 }) })).body;
+    expect(published.status).toBe(200);
+    const heard = (await listened).body;
+    expect(heard.status).toBe(200);
+    expect(heard.body.split('\n').filter(Boolean).map((l) => JSON.parse(l).data)).toEqual([{ order: 7 }]);
+  });
+});

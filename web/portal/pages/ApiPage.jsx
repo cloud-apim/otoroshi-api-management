@@ -5,11 +5,12 @@ import { ListToolbar, Pager, useLocalPaging } from '../../shared/lists.jsx';
 import { api, usePortal } from '../context.jsx';
 import { pickLang, useI18n, usePortalText } from '../i18n.jsx';
 import { Template } from '../design.jsx';
-import { LifecycleBadge, SmallPager, SmallSearch, authLabel, priceLabel, quotaLabel, rateLabel, snippets, termLabel } from '../common.jsx';
+import { LifecycleBadge, SmallPager, SmallSearch, authLabel, priceLabel, quotaLabel, rateLabel, snippets, termLabel, typedSnippets } from '../common.jsx';
 import { SubscribeModal } from './Subscribe.jsx';
 import { Reviews } from './Reviews.jsx';
 import { Announcements } from './Announcements.jsx';
 import { Events } from './AsyncApi.jsx';
+import { Mcp } from './Mcp.jsx';
 import { Stars } from '../../shared/stars.jsx';
 import { RequestComposer } from '../../shared/composer.jsx';
 
@@ -48,7 +49,8 @@ function ApiView({ a, tab, page }) {
     { id: 'overview', label: t('api.tab.overview'), to: base },
     { id: 'docs', label: t('api.tab.docs'), to: `${base}/docs` },
     // the reference of an api with its specification lets one try it (Scalar); the composer otherwise
-    ...(a.has_openapi ? [{ id: 'reference', label: t('api.tab.reference'), to: `${base}/reference` }] : [{ id: 'try', label: t('api.tab.try'), to: `${base}/try` }]),
+    ...(a.has_openapi ? [{ id: 'reference', label: t('api.tab.reference'), to: `${base}/reference` }] : !a.type || a.type === 'http' ? [{ id: 'try', label: t('api.tab.try'), to: `${base}/try` }] : []),
+    ...(a.type === 'mcp' ? [{ id: 'mcp', label: t('api.tab.mcp'), to: `${base}/mcp` }] : []),
     ...(a.has_asyncapi ? [{ id: 'events', label: t('api.tab.events'), to: `${base}/events` }] : []),
     { id: 'plans', label: t('api.tab.plans'), to: `${base}/plans`, count: a.plans.length },
     ...(a.rating !== undefined ? [{ id: 'reviews', label: t('api.tab.reviews'), to: `${base}/reviews`, count: a.rating?.count || 0 }] : []),
@@ -140,6 +142,7 @@ function ApiView({ a, tab, page }) {
         {tab === 'reviews' && <Reviews a={a} />}
         {tab === 'announcements' && <Announcements a={a} id={page} />}
         {tab === 'events' && <Events a={a} />}
+        {tab === 'mcp' && <Mcp a={a} />}
       </div>
     </>
   );
@@ -161,7 +164,7 @@ function Overview({ a }) {
   const { user } = usePortal();
   const kinds = [...new Set(a.plans.map((p) => p.auth_kind))];
   const [kind, setKind] = useState(kinds[0] || 'apikey');
-  const [lang, setLang] = useState('curl');
+  const [lang, setLang] = useState(a.type === 'mcp' ? 'json' : 'curl');
   const [appId, setAppId] = useState('');
   const [creds, setCreds] = useState(null);
   const [credsMissing, setCredsMissing] = useState(false);
@@ -198,7 +201,16 @@ function Overview({ a }) {
       .catch(() => setCreds(null));
   }, [appId, a.id]);
   const url = `${a.base_url}${sample.path === '/' ? '/' : sample.path}`;
-  const code = snippets({ kind, url, method: sample.method, ...(creds || {}) });
+  // an api whose backend is a plugin of the gateway: where it answers, and how its clients call it
+  const typed = a.type && a.type !== 'http' ? a.endpoints?.[0] || null : null;
+  const langs =
+    typed?.kind === 'mcp'
+      ? [{ value: 'json', label: t('mcp.clientConfig') }, { value: 'cli', label: 'Claude Code' }, { value: 'curl', label: 'curl' }]
+      : [{ value: 'curl', label: 'curl' }, { value: 'js', label: 'JavaScript' }, { value: 'python', label: 'Python' }];
+  const code = typed
+    ? typedSnippets({ type: typed.kind, url: typed.url, kind, name: a.slug, channel: typed.channels?.[0]?.name, ...(creds || {}) })
+    : snippets({ kind, url, method: sample.method, ...(creds || {}) });
+  const shownLang = code[lang] ? lang : langs[0].value;
   return (
     <div className="pt-two-col">
       <div className="col gap-24">
@@ -208,11 +220,12 @@ function Overview({ a }) {
           </div>
           <div className="card-body col gap-16">
             <div>
-              <div className="label mb-8">{t('api.baseUrl')}</div>
+              <div className="label mb-8">{typed ? t(`api.endpoint.${typed.kind}`) : t('api.baseUrl')}</div>
               <div className="row gap-6">
-                <code className="pt-url grow">{a.base_url}</code>
-                <CopyButton text={a.base_url} />
+                <code className="pt-url grow">{typed ? typed.url : a.base_url}</code>
+                <CopyButton text={typed ? typed.url : a.base_url} />
               </div>
+              {typed && <div className="muted small mt-8">{t(`api.endpoint.${typed.kind}.hint`)}</div>}
             </div>
             <ol className="pt-howto">
               <li>
@@ -225,15 +238,7 @@ function Overview({ a }) {
             </ol>
             <div className="row wrap gap-6">
               {kinds.length > 1 && <Seg value={kind} onChange={setKind} options={kinds.map((k) => ({ value: k, label: authLabel(k) }))} />}
-              <Seg
-                value={lang}
-                onChange={setLang}
-                options={[
-                  { value: 'curl', label: 'curl' },
-                  { value: 'js', label: 'JavaScript' },
-                  { value: 'python', label: 'Python' },
-                ]}
-              />
+              <Seg value={shownLang} onChange={setLang} options={langs} />
               <span className="spacer" />
               {user && (apps.data || []).length > 0 && (
                 <label className="row gap-6 small">
@@ -250,7 +255,7 @@ function Overview({ a }) {
               )}
             </div>
             {credsMissing && <div className="muted small">{t('api.howto.nocreds')}</div>}
-            <Code>{code[lang]}</Code>
+            <Code>{code[shownLang]}</Code>
           </div>
         </div>
       </div>
