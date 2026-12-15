@@ -10,6 +10,7 @@
 import { oto, OWNER_MARKER, META } from './client.js';
 import { normalizeDraft } from '../domain/model.js';
 import { ROUTES, selection } from './usable.js';
+import { workspaceLocation } from '../domain/gateway-location.js';
 
 export const ADOPTION_SINCE = { major: 18, minor: 3 };
 
@@ -101,6 +102,8 @@ export async function adoptionProblems(workspaceId, draft, { apiId = null } = {}
   });
   const state = await gatewayState();
   if (!state) return { errors, warnings };
+  // an api adopts the routes of its own tenant: the one its workspace projects to
+  const tenant = (await workspaceLocation(workspaceId)).tenant;
   const adopted = [];
   for (const id of ids) {
     const route = state.routes.find((r) => r.id === id);
@@ -115,8 +118,8 @@ export async function adoptionProblems(workspaceId, draft, { apiId = null } = {}
     }
     if (route.api_only !== true)
       warnings.push({ path: 'adoptedRoutes.ids', code: 'adopted_route_not_api_only', message: `route "${route.name || id}" is not written for the apis only: the gateway serves it on its own, without the plans of the api` });
-    else if ((route._loc?.tenant || 'default') !== 'default')
-      warnings.push({ path: 'adoptedRoutes.ids', code: 'adopted_route_other_tenant', message: `route "${route.name || id}" is in the tenant ${route._loc.tenant}: the apis of the product are in the default one, it is not adopted` });
+    else if ((route._loc?.tenant || 'default') !== tenant)
+      warnings.push({ path: 'adoptedRoutes.ids', code: 'adopted_route_other_tenant', message: `route "${route.name || id}" is in the tenant ${route._loc?.tenant || 'default'}: the apis of this workspace are in the tenant ${tenant}, it is not adopted` });
     else adopted.push(route);
   }
   if (mount) {

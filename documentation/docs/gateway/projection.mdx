@@ -62,8 +62,12 @@ the console links it, *its Api in Otoroshi*.
   keeps its whole history.
 - **Ownership**. The marker and `apim_api_id` are how the product recognises its own
   entities on a gateway that also serves other things — for drift detection, adopt mode and cleanup.
-- **No tenancy**. Everything lands in the default location: a workspace is never an
-  Otoroshi tenant.
+- **Location**. Everything a workspace projects lands in its
+  [location on the gateway](../concepts/workspaces-teams-users.mdx#its-location-on-the-gateway) — a
+  tenant and its teams, the default location unless the installation administrators give it
+  another —, written with its tenant (`Otoroshi-Tenant`). The location of an `Api` is compared by the
+  drift detection; changed, what is deployed is projected again. A workspace is not a tenant of the
+  gateway: tenancy lives in the product.
 - **The backends of the extensions**. A backend of an [AI, MCP or event broker API](../concepts/apis-and-versions.mdx#the-backends-of-the-ai-mcp-and-event-broker-apis)
   is its plugin (`OpenAiCompatApi`, `McpRespEndpoint`, `EventsGateway`), written at the end of a flow
   of its own for the routes that call it — the flow of the resource, then the plugin —, and an HTTP

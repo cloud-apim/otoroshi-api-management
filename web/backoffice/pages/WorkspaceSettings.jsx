@@ -3,7 +3,7 @@ import { Link, useRouter } from '../../shared/router.jsx';
 import { Badge, Callout, DiffView, Empty, Field, FileButton, Icon, Input, Loader, Modal, NumberInput, Select, Setting, StatusBadge, Switch, TagsInput, TextArea, errorMessage, useConfirm, useLoad, useToast } from '../../shared/ui.jsx';
 import { CodeEditor } from '../../shared/code-editor.jsx';
 import { fmtRelative } from '../../shared/lib.js';
-import { useWs, useMetadataFields } from '../context.jsx';
+import { api as rootApi, useWs, useMetadataFields } from '../context.jsx';
 import { MetadataForm } from '../../shared/metadata.jsx';
 import { PageHead } from '../layout.jsx';
 import { ListToolbar, Pager, useLocalPaging } from '../../shared/lists.jsx';
@@ -25,6 +25,95 @@ function ReadOnly({ when, children }) {
         {children}
       </fieldset>
     </>
+  );
+}
+
+// where the entities of the workspace land on the gateway: a tenant of Otoroshi and its teams — the
+// installation administrators say so; what is deployed moves there, projected again
+function GatewayLocation() {
+  const { wapi, ws, session } = useWs();
+  const toast = useToast();
+  const admin = !!session.user?.is_admin;
+  const current = { tenant: ws.gateway_location?.tenant || 'default', teams: ws.gateway_location?.teams?.length ? ws.gateway_location.teams : ['default'] };
+  const [loc, setLoc] = useState(current);
+  const known = useLoad(() => (admin ? rootApi.get('/gateway/locations') : Promise.resolve(null)), [admin]);
+  const tenants = known.data?.tenants || [];
+  const teams = (known.data?.teams || []).filter((t) => t.tenant === loc.tenant);
+  const missingTenant = known.data && !tenants.some((t) => t.id === loc.tenant);
+  const missingTeams = known.data ? loc.teams.filter((t) => !teams.some((x) => x.id === t)) : [];
+  const changed = loc.tenant !== current.tenant || loc.teams.join() !== current.teams.join();
+  return (
+    <div className="card mt-16">
+      <div className="card-head">
+        <h3 className="grow">{tr('Location on the gateway')}</h3>
+      </div>
+      <div className="card-body">
+        <Setting
+          label={tr('Tenant and teams')}
+          help={tr('where the entities of this workspace land on the gateway: the Api of each of its APIs, their subscriptions, the objects derived from their plans, its shared entities (the keys the gateway mints from the subscriptions stay in the default location for now). The gateway serves them the same way: a location says who sees and edits them in Otoroshi. Changed, what is deployed moves there.')}
+        >
+          {!admin ? (
+            <div className="row gap-8">
+              <code>{current.tenant}</code>
+              <span className="muted small">{tr('teams {0}', [current.teams.join(', ')])}</span>
+              <span className="faint small">{tr('— the installation administrators change it')}</span>
+            </div>
+          ) : (
+            <div className="col gap-8">
+              <Field label={tr('Tenant')}>
+                {tenants.length ? (
+                  <Select
+                    value={loc.tenant}
+                    onChange={(v) => setLoc({ tenant: v, teams: ['default'] })}
+                    options={[...tenants.map((t) => ({ value: t.id, label: `${t.name} (${t.id})` })), ...(missingTenant ? [{ value: loc.tenant, label: loc.tenant }] : [])]}
+                  />
+                ) : (
+                  <Input value={loc.tenant} onChange={(v) => setLoc({ ...loc, tenant: v })} mono />
+                )}
+              </Field>
+              <Field label={tr('Teams')}>
+                {teams.length ? (
+                  <div className="row wrap gap-12">
+                    {[...teams.map((t) => ({ id: t.id, label: `${t.name} (${t.id})` })), ...missingTeams.map((t) => ({ id: t, label: t }))].map((t) => (
+                      <label key={t.id} className="checkbox small">
+                        <input type="checkbox" checked={loc.teams.includes(t.id)} onChange={(e) => setLoc({ ...loc, teams: e.target.checked ? [...loc.teams, t.id] : loc.teams.filter((x) => x !== t.id) })} />
+                        {t.label}
+                      </label>
+                    ))}
+                  </div>
+                ) : (
+                  <TagsInput value={loc.teams} onChange={(v) => setLoc({ ...loc, teams: v })} placeholder="default" />
+                )}
+              </Field>
+              {(missingTenant || missingTeams.length > 0) && (
+                <Callout kind="warning">
+                  {missingTenant
+                    ? tr('The gateway has no tenant {0}: the entities land there all the same, and only the administrators of every tenant see them in Otoroshi.', [loc.tenant])
+                    : tr('The tenant {0} has no team {1} on the gateway.', [loc.tenant, missingTeams.join(', ')])}
+                </Callout>
+              )}
+              <div className="row">
+                <button
+                  className="btn primary"
+                  disabled={!changed || !loc.teams.length}
+                  onClick={async () => {
+                    try {
+                      await wapi.put('', { gateway_location: loc });
+                      toast(tr('Location saved: what the workspace has on the gateway is projected there again'));
+                      session.reload();
+                    } catch (e) {
+                      toast(errorMessage(e), 'error');
+                    }
+                  }}
+                >
+                  {tr('Move there')}
+                </button>
+              </div>
+            </div>
+          )}
+        </Setting>
+      </div>
+    </div>
   );
 }
 
@@ -1104,7 +1193,12 @@ export function WorkspaceSettingsPage({ tab }) {
           </button>
         ))}
       </div>
-      {tab === 'general' && <General />}
+      {tab === 'general' && (
+        <>
+          <General />
+          <GatewayLocation />
+        </>
+      )}
       {tab === 'members' && <ConsoleMembers />}
       {tab === 'teams' && <Teams />}
       {tab === 'metadata' && <MetadataSettings />}

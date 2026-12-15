@@ -13,6 +13,7 @@ import { API_OWNED, PLAN_OWNED, apiBase, backendBase, planBase, presetBase, rout
 import { CORRELATION_PLUGIN, THREAT_PRESET, threatFromPreset, IDENTITY_KINDS, buildOtoroshiApi, buildOtoroshiSubscription, comparableApi, comparableDerived, derivedEntities } from './projection.js';
 import { keyMetadataFor } from '../domain/subscription-fields.js';
 import { keep } from './kept.js';
+import { workspaceLocation } from '../domain/gateway-location.js';
 
 async function saveReport(r) {
   await db`insert into drift_reports (id, workspace_id, entity_kind, entity_id, otoroshi_kind, otoroshi_id, status, diff, checked_at)
@@ -29,11 +30,13 @@ export async function checkApi(api) {
     await db`delete from drift_reports where entity_kind = 'api' and entity_id = ${api.id}`;
     return null;
   }
-  const expected = buildOtoroshiApi(dep.content, { snapshotId: dep.snapshot_id, snapshotNumber: dep.number, lifecycle: api.lifecycle });
+  // where its workspace projects its entities: a location changed is a drift until it is deployed again
+  const location = await workspaceLocation(api.workspace_id);
+  const expected = buildOtoroshiApi(dep.content, { snapshotId: dep.snapshot_id, snapshotNumber: dep.number, lifecycle: api.lifecycle, location });
   const actual = await oto.getApi(api.id);
   const changes = actual ? diff(comparableApi(expected), comparableApi(actual)) : [];
   // the derived objects drift too: they are the product's, even though they live apart
-  for (const d of derivedEntities(dep.content)) {
+  for (const d of derivedEntities(dep.content, { location })) {
     const got = await oto.getEntity(d.path, d.id);
     if (!got) changes.push({ op: 'remove', path: `derived[${d.kind} ${d.id}]`, before: 'present' });
     else diff(comparableDerived(d.entity), comparableDerived(got), `derived[${d.kind} ${d.entity.name}]`, changes);
@@ -60,6 +63,9 @@ export async function checkSubscription(sub) {
     if (actual.status !== wanted) changes.push({ op: 'change', path: 'status', before: wanted, after: actual.status });
     if (actual.plan_ref !== sub.plan_id) changes.push({ op: 'change', path: 'plan_ref', before: sub.plan_id, after: actual.plan_ref });
     if (actual.api_ref !== sub.api_id) changes.push({ op: 'change', path: 'api_ref', before: sub.api_id, after: actual.api_ref });
+    // where its workspace projects its entities
+    const loc = await workspaceLocation(sub.workspace_id);
+    if ((actual._loc?.tenant || 'default') !== loc.tenant) changes.push({ op: 'change', path: '_loc.tenant', before: loc.tenant, after: actual._loc?.tenant || 'default' });
     const app = (await db`select id, name, client_id from applications where id = ${sub.application_id}`)[0];
     // what its fields put on its keys, as the gateway copies it from the subscription
     for (const [k, v] of Object.entries(await keyMetadataFor(sub))) {

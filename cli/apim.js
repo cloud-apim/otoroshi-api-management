@@ -58,6 +58,9 @@ ${SETUP_HELP}
                                        security.otoroshi.io/auth-modules), each usable or not
   gateway-entities add|remove (<ws> | --installation) <type> <id>
   workspaces shared-resources <ws> [--allow | --forbid]   whether shared resources are created in it
+  workspaces location <ws> [--tenant t [--teams a,b] | --default]
+                                       where its entities land on the gateway: a tenant and its teams
+                                       (installation administrators); what is deployed moves there
   workspaces domains <ws> [<domain>… | --none]
                                        the domains its APIs may be served on (api.example.com, *.example.com):
                                        printed, set, or none (any domain)
@@ -452,6 +455,16 @@ async function main() {
         const r = given.length || flags.none ? await call('PUT', ws(a1), { api_domains: flags.none ? [] : given }) : await call('GET', ws(a1));
         if (OUTPUT !== 'table') return print({ api_domains: r.api_domains });
         return console.log(r.api_domains?.length ? r.api_domains.join('\n') : 'any domain');
+      }
+      if (sub === 'location') {
+        const where = (w) => w?.gateway_location || { tenant: 'default', teams: ['default'] };
+        let r;
+        if (flags.default) r = await call('PUT', ws(a1), { gateway_location: null });
+        else if (typeof flags.tenant === 'string')
+          r = await call('PUT', ws(a1), { gateway_location: { tenant: flags.tenant, teams: typeof flags.teams === 'string' ? flags.teams.split(',').map((t) => t.trim()).filter(Boolean) : [] } });
+        else r = await call('GET', ws(a1));
+        if (OUTPUT !== 'table') return print(where(r));
+        return console.log(`tenant ${where(r).tenant}, teams ${where(r).teams.join(', ')}`);
       }
       if (sub === 'shared-resources') {
         if (flags.allow && flags.forbid) throw new Error('--allow or --forbid, not both');

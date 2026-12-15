@@ -58,9 +58,9 @@ are there when the gateway has the extension.
 | `BotPolicy` | `waf.extensions.cloud-apim.com` | Consumed | a bot policy a plan with threat protection references |
 | `WafConfig` | `waf.extensions.cloud-apim.com` | Consumed | a firewall configuration a plan with threat protection references |
 | `ApiContract` | `waf.extensions.cloud-apim.com` | Consumed | an api contract a plan with threat protection checks its calls against |
-| `Organization` | `organize.otoroshi.io` | Consumed | everything the product writes is in the `default` location: a workspace is never a tenant of the gateway |
-| `Tenant` | `organize.otoroshi.io` | Consumed | the same, under its other name: the `default` tenant |
-| `Team` | `organize.otoroshi.io` | Consumed | the `default` team; the teams of the product are its own |
+| `Organization` | `organize.otoroshi.io` | Consumed | the location of a workspace names one of its tenants (`default` unless the installation administrators say otherwise): a workspace is never a tenant of the gateway |
+| `Tenant` | `organize.otoroshi.io` | Consumed | the same, under its other name |
+| `Team` | `organize.otoroshi.io` | Consumed | the teams the location of a workspace names (`default` by default); the teams of the product are its own |
 | `Backend` | `proxy.otoroshi.io` | Not used | the backends of an api are inside its Api |
 | `RouteComposition` | `proxy.otoroshi.io` | Not used | — |
 | `RouteTemplate` | `proxy.otoroshi.io` | Not used | — |

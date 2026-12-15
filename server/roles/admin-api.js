@@ -2,7 +2,7 @@
 // same router is served on /api (bearer token, CLI, CI) and on /backoffice/api (console session),
 // so every action of the console replays from the CLI by construction.
 
-import { Router, badRequest, conflict, notFound, forbidden } from '../http/router.js';
+import { Router, HttpError, badRequest, conflict, notFound, forbidden } from '../http/router.js';
 import { db } from '../db/index.js';
 import { config } from '../config.js';
 import * as identity from '../domain/identity.js';
@@ -55,6 +55,7 @@ import { deleteUser, isBootstrapAdmin } from '../domain/people.js';
 import { usageOf } from '../payments/usage.js';
 import * as reports from '../domain/reports.js';
 import * as joining from '../domain/joining.js';
+import { locationOf } from '../domain/gateway-location.js';
 
 const r = new Router();
 
@@ -461,6 +462,18 @@ r.get('/gateway/readiness', async ({ ctx }) => {
 
 // a run, all of it or some parts, a dry run first if asked. `otoroshi` is an Otoroshi admin key
 // for this run only: never stored, never audited
+// the tenants of the gateway and their teams: where the installation administrators may have a
+// workspace project its entities
+r.get('/gateway/locations', async ({ ctx }) => {
+  identity.requireAdmin(ctx);
+  const [tenants, teams] = await Promise.all([oto.listTenants().catch(() => null), oto.listTeams().catch(() => null)]);
+  if (!tenants) throw new HttpError(502, 'the gateway cannot be reached');
+  return {
+    tenants: (tenants || []).map((t) => ({ id: t.id, name: t.name || t.id })),
+    teams: (teams || []).map((t) => ({ id: t.id, name: t.name || t.id, tenant: t.tenant || t._loc?.tenant || 'default' })),
+  };
+});
+
 r.post('/gateway/setup', async ({ ctx, body }) => {
   identity.requireAdmin(ctx);
   const only = Array.isArray(body.only) ? body.only : body.only ? String(body.only).split(',').map((x) => x.trim()).filter(Boolean) : null;
@@ -1284,7 +1297,8 @@ r.get('/workspaces/:ws/apis/:api/projection', async ({ ctx, params }) => {
   const c = await ws(ctx, params);
   const api = await apiOf(c, params);
   const snap = await deployments.deployedSnapshot(api.id);
-  const expected = snap ? buildOtoroshiApi(snap.content, { snapshotId: snap.id, snapshotNumber: snap.number, lifecycle: api.lifecycle }) : null;
+  const location = locationOf(c.workspace);
+  const expected = snap ? buildOtoroshiApi(snap.content, { snapshotId: snap.id, snapshotNumber: snap.number, lifecycle: api.lifecycle, location }) : null;
   let actual = null;
   let error = null;
   try {
@@ -1296,7 +1310,7 @@ r.get('/workspaces/:ws/apis/:api/projection', async ({ ctx, params }) => {
   const report = (await db`select * from drift_reports where entity_kind = 'api' and entity_id = ${api.id}`)[0] || null;
   // objects derived from the description of the api, and whether the gateway holds them
   const derived = [];
-  for (const d of snap ? derivedEntities(snap.content) : []) {
+  for (const d of snap ? derivedEntities(snap.content, { location }) : []) {
     const got = await oto.getEntity(d.path, d.id).catch(() => null);
     derived.push({ kind: d.kind, id: d.id, name: d.entity.name, present: !!got });
   }

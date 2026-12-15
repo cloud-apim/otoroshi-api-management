@@ -12,8 +12,9 @@ The tenant is called a **workspace**, with the same word on every surface: conso
 CLI and declarative documents. Each workspace has its own APIs, applications, teams and its
 own [developer portal](../developer-portal.mdx).
 
-A workspace is never an Otoroshi tenant: everything the product projects lands in the default
-location of the gateway. Tenancy lives in the product.
+Tenancy lives in the product: a workspace is not an Otoroshi tenant. What it projects lands in a
+[location of the gateway](#its-location-on-the-gateway) — the default one unless the installation
+administrators give it another.
 
 - In the **console**, the workspace is a selector at the top of the sidebar: a session state,
   bounded by your rights.
@@ -33,6 +34,28 @@ of its APIs**, `PUT /api/workspaces/<ws>` with `{"api_domains": [...]}` —: a d
 - **A draft** does not move to another domain.
 - **An API made before** on another domain is still edited, and is not published until its domain
   changes: its draft shows the error. What is deployed keeps being served.
+
+### Its location on the gateway
+
+Where the entities of a workspace land on the gateway: a **tenant** of Otoroshi and its **teams** —
+**Workspace settings › General › Location on the gateway**, `PUT /api/workspaces/<ws>` with
+`{"gateway_location": {"tenant": "acme", "teams": ["payments"]}}` (`null`: the default location). The
+`Api` of each of its APIs, their subscriptions, the objects derived from their plans (JWT verifiers,
+CAs, auth modules, AI budgets), the certificates of its applications, its shared entities go there.
+
+- **The installation administrators decide it**: with the key of the product, a workspace could
+  otherwise write into any tenant of the gateway. Its administrators see it, read only. The tenants
+  and their teams are the gateway's (`GET /api/gateway/locations`); one it does not have is warned of —
+  the entities land there all the same, and only the administrators of every tenant see them.
+- **The gateway serves them the same way**: it resolves what an entity references by its id, whatever
+  its location. A location says who sees and edits the entities in Otoroshi, and which routes an API
+  may [adopt](./apis-and-versions.mdx#adopted-routes): the ones of its tenant.
+- **Changed, what is deployed moves there**: each deployed API is deployed again on the snapshot that
+  runs — a deployment of its own in its history —, its subscriptions with it, the certificates of its
+  applications and its shared entities projected again, through the queue. Until then the drift
+  detection says where they are.
+- The keys the gateway mints from the subscriptions stay in the default location for now
+  ([known limitations](../otoroshi-gaps.mdx)): they are served all the same.
 
 ### Its shared resources
 

@@ -2759,5 +2759,15 @@
   "a keyless plan the product derives, kept to these paths": "un plan sans clé que le produit dérive, limité à ces chemins",
   "Called without a credential: the gateway identifies the caller by its address. A call elsewhere without a credential is refused as before (401); a credential reaches its own plan.": "Appelés sans identifiant : la passerelle identifie l'appelant par son adresse. Un appel ailleurs sans identifiant est refusé comme avant (401) ; un identifiant mène à son propre plan.",
   "per caller — its address": "par appelant — son adresse",
-  "per caller; empty = unlimited": "par appelant ; vide = illimité"
+  "per caller; empty = unlimited": "par appelant ; vide = illimité",
+  "Location on the gateway": "Emplacement sur la passerelle",
+  "Tenant and teams": "Tenant et équipes",
+  "teams {0}": "équipes {0}",
+  "— the installation administrators change it": "— les administrateurs de l'installation le changent",
+  "Tenant": "Tenant",
+  "The gateway has no tenant {0}: the entities land there all the same, and only the administrators of every tenant see them in Otoroshi.": "La passerelle n'a pas de tenant {0} : les entités y atterrissent quand même, et seuls les administrateurs de tous les tenants les voient dans Otoroshi.",
+  "The tenant {0} has no team {1} on the gateway.": "Le tenant {0} n'a pas d'équipe {1} sur la passerelle.",
+  "Location saved: what the workspace has on the gateway is projected there again": "Emplacement enregistré : ce que le workspace a sur la passerelle y est projeté de nouveau",
+  "Move there": "Y déplacer",
+  "where the entities of this workspace land on the gateway: the Api of each of its APIs, their subscriptions, the objects derived from their plans, its shared entities (the keys the gateway mints from the subscriptions stay in the default location for now). The gateway serves them the same way: a location says who sees and edits them in Otoroshi. Changed, what is deployed moves there.": "où atterrissent sur la passerelle les entités de ce workspace : l'Api de chacune de ses API, leurs souscriptions, les objets dérivés de leurs plans, ses entités partagées (les clés que la passerelle tire des souscriptions restent pour l'instant dans l'emplacement par défaut). La passerelle les sert de la même façon : un emplacement dit qui les voit et les modifie dans Otoroshi. Changé, ce qui est déployé y est déplacé."
 }

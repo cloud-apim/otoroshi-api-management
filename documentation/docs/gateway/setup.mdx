@@ -102,7 +102,10 @@ The product's key is an admin key with every right. Otoroshi can narrow an admin
 `otoroshi-access-rights`, by tenant, team and kind of entity —, but the global configuration, where
 the TLS settings and the values of the local vault are, is for super admins only, by design. The
 product reads it: its key keeps every right, and the setup makes it a key of
-its own, that the operator rotates without touching theirs.
+its own, that the operator rotates without touching theirs. With every right, it writes in every
+tenant: the [location of a workspace](../concepts/workspaces-teams-users.mdx#its-location-on-the-gateway)
+is the installation administrators' to give. Each write of an entity says its tenant
+(`Otoroshi-Tenant`), as a key narrowed to some tenants would need.
 
 ## In the development
 

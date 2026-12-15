@@ -10,6 +10,7 @@ import { normalizeCategories } from './discovery.js';
 import { normalizeDomainPatterns } from './model.js';
 import { enqueue } from './tasks.js';
 import { policy as ingestPolicy } from './ingest-policy.js';
+import { checkedLocation, normalizeLocation, sameLocation } from './gateway-location.js';
 
 export function publicUser(u) {
   if (!u) return null;
@@ -257,15 +258,31 @@ export async function updateWorkspace(ctx, ws, patch) {
     if (typeof patch.allow_shared_resources !== 'boolean') throw badRequest('allow_shared_resources is true or false');
     allowShared = patch.allow_shared_resources;
   }
+  // where its entities land on the gateway: the installation administrators say so — with the key of the
+  // product, a workspace could otherwise write into any tenant of the gateway
+  let location = ws.gateway_location ?? null;
+  let relocated = false;
+  if (patch.gateway_location !== undefined) {
+    const next = patch.gateway_location === null ? null : checkedLocation(patch.gateway_location);
+    if (!sameLocation(next, ws.gateway_location)) {
+      requireAdmin(ctx);
+      location = next;
+      relocated = true;
+    }
+  }
   const rows = await db`update workspaces set name = ${name}, description = ${description}, portal = ${portal},
-    metadata = ${metadata}, api_domains = ${apiDomains}, allow_shared_resources = ${allowShared}, updated_at = now() where id = ${ws.id} returning *`;
+    metadata = ${metadata}, api_domains = ${apiDomains}, allow_shared_resources = ${allowShared}, gateway_location = ${location}, updated_at = now() where id = ${ws.id} returning *`;
+  const where = normalizeLocation(location);
   await audit(ctx, {
     action: 'workspace.update',
     workspaceId: ws.id,
     entityKind: 'workspace',
     entityId: ws.id,
-    summary: `workspace ${name} updated${allowShared !== (ws.allow_shared_resources !== false) ? `: shared resources ${allowShared ? 'allowed' : 'no longer created'}` : ''}`,
+    summary: `workspace ${name} updated${allowShared !== (ws.allow_shared_resources !== false) ? `: shared resources ${allowShared ? 'allowed' : 'no longer created'}` : ''}${relocated ? `: its entities land in the tenant ${where.tenant} of the gateway (teams ${where.teams.join(', ')})` : ''}`,
+    ...(relocated ? { data: { gateway_location: where, before: normalizeLocation(ws.gateway_location) } } : {}),
   });
+  // what it already has on the gateway moves there: projected again, through the queue
+  if (relocated) await enqueue('relocate_workspace', { workspace_id: ws.id }, { dedupeKey: `relocate:${ws.id}` });
   return rows[0];
 }
 

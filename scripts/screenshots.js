@@ -541,7 +541,7 @@ async function consoleTour(page) {
   await shot(page, 'console-audit-event', 'An audit event, read-only', { full: false });
 
   for (const [tab, name, title] of [
-    ['general', 'console-ws-general', 'Workspace settings — general'],
+    ['general', 'console-ws-general', 'Workspace settings — general, and where its entities land on the gateway: a tenant and its teams'],
     ['members', 'console-ws-members', 'Workspace settings — the members of the console: administrators, producers, viewers'],
     ['teams', 'console-ws-teams', 'Workspace settings — the teams of the console'],
     ['metadata', 'console-ws-metadata', 'Workspace settings — typed metadata fields'],

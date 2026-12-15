@@ -69,11 +69,11 @@ export function aiBudgetKey(plan, type) {
 }
 
 // the AiBudget derived from a plan that describes its budget
-export function derivedBudget(api, plan, metadata) {
+export function derivedBudget(api, plan, metadata, location = null) {
   const b = normalizeAiBudget(plan.aiBudget);
   const id = derivedBudgetId(api.id, plan.id);
   return {
-    _loc: { tenant: 'default', teams: ['default'] },
+    _loc: { tenant: location?.tenant || 'default', teams: location?.teams?.length ? location.teams : ['default'] },
     id,
     name: `${api.name} ${api.version} — ${plan.name}`,
     description: `derived by otoroshi-api-management from plan ${plan.name} of ${api.name} ${api.version}: what each of its subscriptions may spend`,

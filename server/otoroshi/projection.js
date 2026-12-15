@@ -4,6 +4,7 @@
 // Documentation, plan visibility, terms, usage statements, pricing and metadata stay in the product.
 
 import { normalizeDraft, PUBLIC_PLAN_ID, publicSurface } from '../domain/model.js';
+import { normalizeLocation } from '../domain/gateway-location.js';
 import { certificateKey, readCertificate } from '../domain/pki.js';
 import { DERIVED_PATHS, META, OWNER_MARKER } from './client.js';
 import { withKept } from './kept.js';
@@ -455,7 +456,7 @@ export function derivedCaId(apiId, planId, pem) {
 
 const derivedMetadata = (api, p) => ({ [META.createdBy]: OWNER_MARKER, [META.api]: api.id, apim_plan_id: p.id, apim_derived: 'true' });
 
-function derivedCertificates(api, p) {
+function derivedCertificates(api, p, location) {
   return (p.auth.config.trustedCAs || []).map((pem) => {
     const c = readCertificate(pem);
     const cn = /CN=([^,]+)/.exec(c.subject)?.[1] || c.subject;
@@ -465,7 +466,7 @@ function derivedCertificates(api, p) {
       path: DERIVED_PATHS.Certificate,
       id,
       entity: {
-        _loc: { tenant: 'default', teams: ['default'] },
+        _loc: normalizeLocation(location),
         id,
         domain: cn,
         name: `${api.name} ${api.version} — ${p.name} — ${cn}`,
@@ -490,7 +491,7 @@ function derivedCertificates(api, p) {
   });
 }
 
-function derivedAuthModule(api, p) {
+function derivedAuthModule(api, p, location) {
   const d = p.auth.config.derive;
   const id = derivedAuthModuleId(api.id, p.id);
   return {
@@ -498,7 +499,7 @@ function derivedAuthModule(api, p) {
     path: DERIVED_PATHS.AuthModule,
     id,
     entity: {
-      _loc: { tenant: 'default', teams: ['default'] },
+      _loc: normalizeLocation(location),
       type: 'oauth2',
       id,
       name: `${api.name} ${api.version} — ${p.name}`,
@@ -550,16 +551,17 @@ function derivedAuthModule(api, p) {
   };
 }
 
-export function derivedEntities(snapshot) {
+// `location`: where the workspace of the api projects its entities (gateway-location.js)
+export function derivedEntities(snapshot, { location = null } = {}) {
   const api = snapshot.api;
   const draft = withResources(normalizeDraft(snapshot.draft), snapshot.sharedResources);
   const out = [];
   for (const p of draft.plans) {
     // the AI budget a plan of an AI inference api describes
     if (draft.type === 'ai' && normalizeAiBudget(p.aiBudget).mode === 'described')
-      out.push({ kind: 'AiBudget', path: DERIVED_PATHS.AiBudget, id: derivedBudgetId(api.id, p.id), entity: derivedBudget(api, p, derivedMetadata(api, p)) });
-    if (p.auth.kind === 'mtls') out.push(...derivedCertificates(api, p));
-    if (p.auth.kind === 'oauth2-remote' && p.auth.config.derive?.enabled) out.push(derivedAuthModule(api, p));
+      out.push({ kind: 'AiBudget', path: DERIVED_PATHS.AiBudget, id: derivedBudgetId(api.id, p.id), entity: derivedBudget(api, p, derivedMetadata(api, p), location) });
+    if (p.auth.kind === 'mtls') out.push(...derivedCertificates(api, p, location));
+    if (p.auth.kind === 'oauth2-remote' && p.auth.config.derive?.enabled) out.push(derivedAuthModule(api, p, location));
     const d = p.auth.kind === 'jwt' ? p.auth.config.derive : null;
     if (!d?.enabled) continue;
     const fields = {};
@@ -570,7 +572,7 @@ export function derivedEntities(snapshot) {
       path: DERIVED_PATHS.JwtVerifier,
       id: derivedVerifierId(api.id, p.id),
       entity: {
-        _loc: { tenant: 'default', teams: ['default'] },
+        _loc: normalizeLocation(location),
         type: 'global',
         id: derivedVerifierId(api.id, p.id),
         name: `${api.name} ${api.version} — ${p.name}`,
@@ -596,7 +598,7 @@ export function derivedApplicationCertId(appId, pem) {
   return `apim_appcert_${appId}_${certificateKey(pem)}`;
 }
 
-export function applicationCertificates(app) {
+export function applicationCertificates(app, { location = null } = {}) {
   return (app.certificates || []).map((pem) => {
     const c = readCertificate(pem);
     const cn = /CN=([^,]+)/.exec(c.subject)?.[1] || c.subject;
@@ -606,7 +608,7 @@ export function applicationCertificates(app) {
       path: DERIVED_PATHS.Certificate,
       id,
       entity: {
-        _loc: { tenant: 'default', teams: ['default'] },
+        _loc: normalizeLocation(location),
         id,
         domain: cn,
         name: `${app.name} — ${cn}`,
@@ -675,14 +677,14 @@ export function withResources(draft, resources = {}) {
   return draft;
 }
 
-export function buildOtoroshiApi(snapshot, { snapshotId, snapshotNumber, lifecycle } = {}) {
+export function buildOtoroshiApi(snapshot, { snapshotId, snapshotNumber, lifecycle, location = null } = {}) {
   const api = snapshot.api;
   const draft = withResources(normalizeDraft(snapshot.draft), snapshot.sharedResources);
   draft.__apiId = api.id;
   const { typed, flows: pluginFlows } = typedFlows(draft);
   const flowOf = (f) => flowJson(f, snapshot.policyGroups, { correlationId: draft.settings.correlationId !== false });
   return {
-    ...withKept(apiBase(api, draft, { snapshotId, snapshotNumber, lifecycle }), draft.kept, API_OWNED),
+    ...withKept(apiBase(api, draft, { snapshotId, snapshotNumber, lifecycle, location }), draft.kept, API_OWNED),
     // the plan of the public endpoints first among the keyless plans: its selection keeps it to them
     plans: [...[publicPlanJson(draft)].filter(Boolean), ...draft.plans.map((p) => planJson(p, draft))],
     routes: draft.resources.map((r) => routeJson(typed.has(r.backendId) ? { ...r, flowId: typedFlowId(r) } : r)),
@@ -704,9 +706,10 @@ export const API_OWNED = [
 ];
 
 // the Api without its routes, backends, flows and plans
-export function apiBase(api, draft, { snapshotId, snapshotNumber, lifecycle } = {}) {
+export function apiBase(api, draft, { snapshotId, snapshotNumber, lifecycle, location = null } = {}) {
   return {
-    _loc: { tenant: 'default', teams: ['default'] }, // never an otoroshi tenant
+    // where its workspace projects its entities: the default location unless the installation says otherwise
+    _loc: normalizeLocation(location),
     kind: 'Api',
     id: api.id,
     name: `${api.name} ${api.version}`,
@@ -757,11 +760,11 @@ export const IDENTITY_KINDS = ['jwt', 'mtls', 'oauth2-remote'];
 // carries the client id the application declares: Otoroshi provisions the key the plan resolves for
 // that consumer, enabled while the subscription is. The client id of a subscription never changes on
 // the gateway: when the application declares another one, the subscription is made again.
-export function buildOtoroshiSubscription(sub, { application, keyMetadata = {} }) {
+export function buildOtoroshiSubscription(sub, { application, keyMetadata = {}, location = null }) {
   const enabled = sub.status === 'active';
   const clientId = IDENTITY_KINDS.includes(sub.auth_kind) && application?.client_id ? application.client_id : null;
   return {
-    _loc: { tenant: 'default', teams: ['default'] },
+    _loc: normalizeLocation(location),
     id: sub.id,
     name: `${application?.name || sub.application_id} → ${sub.plan_id}`,
     description: `managed by otoroshi-api-management`,

@@ -11,6 +11,7 @@ import { readCertificate } from './pki.js';
 import { enqueue, registerTaskHandler } from './tasks.js';
 import { DERIVED_PATHS, oto } from '../otoroshi/client.js';
 import { IDENTITY_KINDS, applicationCertificates } from '../otoroshi/projection.js';
+import { workspaceLocation } from './gateway-location.js';
 
 // the applications of a workspace — of a person's teams, of a team, of one side (the portal shows its
 // own teams' only)
@@ -79,7 +80,7 @@ const syncCertificates = (app) =>
 registerTaskHandler('sync_application_certificates', async ({ application_id }) => {
   const app = (await db`select * from applications where id = ${application_id}`)[0];
   const subscribed = app ? (await db`select 1 from subscriptions where application_id = ${app.id} and auth_kind = 'mtls' and status = 'active' limit 1`).length > 0 : false;
-  const wanted = app && subscribed ? applicationCertificates(app) : [];
+  const wanted = app && subscribed ? applicationCertificates(app, { location: await workspaceLocation(app.workspace_id) }) : [];
   for (const d of wanted) await oto.upsertEntity(d.path, d.entity);
   const stale = ((await oto.listCertificates()) || []).filter(
     (c) => c.metadata?.apim_application_id === application_id && c.metadata?.apim_derived === 'true' && !wanted.some((w) => w.id === c.id),

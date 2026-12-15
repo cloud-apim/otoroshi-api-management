@@ -894,6 +894,14 @@ alter table metadata_fields add column value jsonb;
 alter table metadata_fields add column key_name text;
 `,
   },
+  {
+    version: '0035_workspace_gateway_location',
+    sql: `
+-- where the entities a workspace projects land on the gateway: an Otoroshi location { tenant, teams }.
+-- None: the default location, as before
+alter table workspaces add column gateway_location jsonb;
+`,
+  },
 ];
 
 export const analyticsMigrations = [

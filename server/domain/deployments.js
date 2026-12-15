@@ -18,6 +18,7 @@ import { normalizeDraft, SERVED_STATUSES, validateDraft } from './model.js';
 import { oto } from '../otoroshi/client.js';
 import { buildOtoroshiApi, comparableApi, comparableDerived, derivedEntities } from '../otoroshi/projection.js';
 import { DERIVED_PATHS, META } from '../otoroshi/client.js';
+import { workspaceLocation } from './gateway-location.js';
 
 // the kinds of objects the product derives from api descriptions (JWT verifiers, certificates,
 // auth modules), each recognised by its markers
@@ -31,8 +32,8 @@ const DERIVED_KINDS = [
 
 // the derived objects are written before the Api (it references them); `between` writes the Api;
 // the stale derived objects of this api are removed after it, when nothing references them
-async function syncDerived(apiId, snapshotContent, between = async () => null) {
-  const wanted = snapshotContent ? derivedEntities(snapshotContent) : [];
+async function syncDerived(apiId, snapshotContent, between = async () => null, location = null) {
+  const wanted = snapshotContent ? derivedEntities(snapshotContent, { location }) : [];
   for (const d of wanted) await oto.upsertEntity(d.path, d.entity);
   const written = await between();
   const removed = [];
@@ -141,7 +142,8 @@ async function keysImpact(api, running, snapshot) {
 // what deploying a content would change on the gateway, and what the gateway's own settings make
 // of it — for a stored snapshot, or for one about to be promoted
 export async function previewContent(api, content, { snapshotId = null, snapshotNumber = null } = {}) {
-  const entity = buildOtoroshiApi(content, { snapshotId, snapshotNumber, lifecycle: api.lifecycle });
+  const location = await workspaceLocation(api.workspace_id);
+  const entity = buildOtoroshiApi(content, { snapshotId, snapshotNumber, lifecycle: api.lifecycle, location });
   let gateway = null;
   let gatewayError = null;
   try {
@@ -151,7 +153,7 @@ export async function previewContent(api, content, { snapshotId = null, snapshot
   }
   const validation = validateDraft(content.draft);
   const gatewayChanges = diff(comparableApi(gateway), comparableApi(entity));
-  const derived = derivedEntities(content);
+  const derived = derivedEntities(content, { location });
   if (!gatewayError) {
     for (const d of derived) {
       const got = await oto.getEntity(d.path, d.id).catch(() => null);
@@ -201,6 +203,33 @@ export async function undeploy(ctx, api) {
 
 // ---------------------------------------------------------------- task handlers
 
+// a workspace whose location on the gateway changed: what it has there is projected again — each
+// deployed api on the snapshot that runs (a deployment of its own, in the history), then its
+// subscriptions, the certificates of its applications, its shared entities
+registerTaskHandler('relocate_workspace', async ({ workspace_id }) => {
+  const apis = await db`select a.* from apis a where a.workspace_id = ${workspace_id}`;
+  const out = { apis: 0, subscriptions: 0, applications: 0, shared: 0 };
+  for (const api of apis) {
+    const dep = await currentDeployment(api.id);
+    if (!dep || dep.action !== 'deploy' || dep.status !== 'deployed') continue;
+    const id = newId('dep');
+    await db`insert into api_deployments (id, api_id, snapshot_id, action, status, requested_by)
+      values (${id}, ${api.id}, ${dep.snapshot_id}, 'deploy', 'pending', null)`;
+    await enqueue('deploy_api', { deployment_id: id }, { dedupeKey: `deploy:${api.id}`, runNow: false });
+    out.apis++;
+  }
+  // the subscriptions follow their api once it is deployed again (deploy_api); the others now
+  for (const a of await db`select id from applications where workspace_id = ${workspace_id}`) {
+    await enqueue('sync_application_certificates', { application_id: a.id, workspace_id }, { dedupeKey: `appcerts:${a.id}`, runNow: false });
+    out.applications++;
+  }
+  for (const r of await db`select id from resources where workspace_id = ${workspace_id} and kind = 'gateway-entity'`) {
+    await enqueue('project_shared_entity', { resource_id: r.id }, { dedupeKey: `project_shared_entity:${r.id}`, runNow: false });
+    out.shared++;
+  }
+  return out;
+});
+
 registerTaskHandler('deploy_api', async ({ deployment_id }) => {
   const dep = (await db`select * from api_deployments where id = ${deployment_id}`)[0];
   if (!dep) throw new PermanentError('deployment not found');
@@ -208,9 +237,11 @@ registerTaskHandler('deploy_api', async ({ deployment_id }) => {
   const api = (await db`select * from apis where id = ${dep.api_id}`)[0];
   const snap = (await db`select * from api_snapshots where id = ${dep.snapshot_id}`)[0];
   if (!api || !snap) throw new PermanentError('api or snapshot not found');
-  const entity = buildOtoroshiApi(snap.content, { snapshotId: snap.id, snapshotNumber: snap.number, lifecycle: api.lifecycle });
+  // where its workspace projects its entities, now
+  const location = await workspaceLocation(api.workspace_id);
+  const entity = buildOtoroshiApi(snap.content, { snapshotId: snap.id, snapshotNumber: snap.number, lifecycle: api.lifecycle, location });
   try {
-    const { written, ...derived } = await syncDerived(api.id, snap.content, () => oto.upsertApi(entity));
+    const { written, ...derived } = await syncDerived(api.id, snap.content, () => oto.upsertApi(entity), location);
     const result = {
       derived,
       otoroshi_api_id: written?.id,

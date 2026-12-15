@@ -20,6 +20,7 @@ import { requireUnmanaged } from './applications.js';
 import { config } from '../config.js';
 import { open, seal } from './secrets.js';
 import { apikeyBearer } from '../otoroshi/bearer.js';
+import { workspaceLocation } from './gateway-location.js';
 
 // expired: its end date passed — its keys disabled on the gateway, kept, until it is renewed or closed
 export const OPEN_STATUSES = ['pending', 'pending_payment', 'active', 'suspended', 'expired'];
@@ -789,7 +790,7 @@ registerTaskHandler('sync_subscription', async ({ subscription_id }) => {
       throw new Error('api not deployed');
     }
     // what it puts on its keys: the metadata of its fields given a name there
-    const entity = buildOtoroshiSubscription(sub, { application: app, keyMetadata: await keyMetadataFor(sub) });
+    const entity = buildOtoroshiSubscription(sub, { application: app, keyMetadata: await keyMetadataFor(sub), location: await workspaceLocation(sub.workspace_id) });
     // a subscription that shares the credential of its application asks for it at its creation: the
     // gateway makes it with the first one, then names it, and mints the alias of the subscription
     const fresh = sub.shares_credential ? [{ shared: true }] : [];

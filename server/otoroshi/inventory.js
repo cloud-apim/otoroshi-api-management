@@ -50,9 +50,9 @@ export const INVENTORY = [
   { kind: 'BotPolicy', group: 'waf.extensions.cloud-apim.com', treatment: 'consumed', how: 'a bot policy a plan with threat protection references' },
   { kind: 'WafConfig', group: 'waf.extensions.cloud-apim.com', treatment: 'consumed', how: 'a firewall configuration a plan with threat protection references' },
   { kind: 'ApiContract', group: 'waf.extensions.cloud-apim.com', treatment: 'consumed', how: 'an api contract a plan with threat protection checks its calls against' },
-  { kind: 'Organization', group: 'organize.otoroshi.io', treatment: 'consumed', how: 'everything the product writes is in the `default` location: a workspace is never a tenant of the gateway' },
-  { kind: 'Tenant', group: 'organize.otoroshi.io', treatment: 'consumed', how: 'the same, under its other name: the `default` tenant' },
-  { kind: 'Team', group: 'organize.otoroshi.io', treatment: 'consumed', how: 'the `default` team; the teams of the product are its own' },
+  { kind: 'Organization', group: 'organize.otoroshi.io', treatment: 'consumed', how: 'the location of a workspace names one of its tenants (`default` unless the installation administrators say otherwise): a workspace is never a tenant of the gateway' },
+  { kind: 'Tenant', group: 'organize.otoroshi.io', treatment: 'consumed', how: 'the same, under its other name' },
+  { kind: 'Team', group: 'organize.otoroshi.io', treatment: 'consumed', how: 'the teams the location of a workspace names (`default` by default); the teams of the product are its own' },
   // not used
   { kind: 'Backend', group: 'proxy.otoroshi.io', treatment: 'unused', how: 'the backends of an api are inside its Api' },
   { kind: 'RouteComposition', group: 'proxy.otoroshi.io', treatment: 'unused', how: '' },

@@ -25,6 +25,7 @@ import { notifyBehind, upgradePins } from './pins.js';
 import { enqueue, registerTaskHandler, PermanentError } from './tasks.js';
 import { oto, OWNER_MARKER, META } from '../otoroshi/client.js';
 import { entityKinds, gatewayTypes, referencing } from '../otoroshi/usable.js';
+import { normalizeLocation } from './gateway-location.js';
 
 export const RESOURCE_KINDS = ['authorization-server', 'gateway-entity'];
 const MAX_ENTITY_BYTES = 512 * 1024;
@@ -99,9 +100,11 @@ export async function template(type) {
 
 // the entity a version writes on the gateway: the id of the resource, marked as the product's, the
 // workspace and the version in its metadata
-export function entityOf(r, content, number, workspaceSlug) {
+export function entityOf(r, content, number, workspaceSlug, location = null) {
   return {
     ...content,
+    // where its workspace projects its entities
+    ...(content && typeof content === 'object' && ('_loc' in content || location) ? { _loc: normalizeLocation(location) } : {}),
     id: r.id,
     name: content.name || r.name,
     metadata: {
@@ -119,7 +122,7 @@ async function setProjection(id, projection) {
 }
 
 registerTaskHandler('project_shared_entity', async ({ resource_id }) => {
-  const r = (await db`select r.*, w.slug as workspace_slug from resources r join workspaces w on w.id = r.workspace_id where r.id = ${resource_id}`)[0];
+  const r = (await db`select r.*, w.slug as workspace_slug, w.gateway_location from resources r join workspaces w on w.id = r.workspace_id where r.id = ${resource_id}`)[0];
   if (!r) return { skipped: 'deleted' };
   const v = (await db`select number, content from resource_versions where resource_id = ${r.id} order by number desc limit 1`)[0];
   if (!v) return { skipped: 'no version' };
@@ -129,7 +132,7 @@ registerTaskHandler('project_shared_entity', async ({ resource_id }) => {
     throw new PermanentError(`${r.entity_type} is no longer a kind of entity the gateway declares`);
   }
   try {
-    await oto.upsertEntity(pathOf(t), entityOf(r, v.content, v.number, r.workspace_slug));
+    await oto.upsertEntity(pathOf(t), entityOf(r, v.content, v.number, r.workspace_slug, normalizeLocation(r.gateway_location)));
   } catch (e) {
     await setProjection(r.id, { status: 'error', version: v.number, error: e.message });
     // the gateway refuses the entity, or the product: writing it again changes nothing

@@ -56,6 +56,10 @@ export async function otoroshi(method, path, body, { timeoutMs = 10000, creds = 
     Accept: 'application/json',
   };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
+  // a located entity is written from its tenant: an admin key the gateway restricts to some tenants
+  // writes there only from the tenant it names (Otoroshi-Tenant); an unrestricted one writes anywhere
+  const tenant = body && typeof body === 'object' && !Array.isArray(body) ? body._loc?.tenant : null;
+  if (tenant && tenant !== 'default') headers['Otoroshi-Tenant'] = tenant;
   let res;
   const started = Date.now();
   try {
@@ -147,6 +151,9 @@ export const oto = {
   updateDataExporter: (e) => otoroshi('PUT', `/api/data-exporter-configs/${e.id}`, e),
   pluginsCatalog: () => otoroshi('GET', '/api/plugins/all'),
   listEntities: (path) => otoroshi('GET', path),
+  // the locations of the gateway: its tenants (organizations) and their teams
+  listTenants: () => otoroshi('GET', '/apis/organize.otoroshi.io/v1/organizations'),
+  listTeams: () => otoroshi('GET', '/apis/organize.otoroshi.io/v1/teams'),
 };
 
 // the gateway's plugin catalog, kept a minute: the flows tab, the plugin editor and the validation
