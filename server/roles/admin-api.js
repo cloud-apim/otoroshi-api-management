@@ -1065,6 +1065,16 @@ r.post('/workspaces/:ws/apis/:api/validate', async ({ ctx, params, body }) => {
   return apis.validateWithMetadata(c.workspace.id, body.draft || body, { apiId: api.id });
 });
 
+// the endpoints the plugins of the typed backends of a draft serve under the path of their resources —
+// what a resource may open to the public, what a plan may give access to: by backend ("GET /models", a
+// channel…)
+r.post('/workspaces/:ws/plugin-endpoints', async ({ ctx, params, body }) => {
+  await ws(ctx, params, VIEW);
+  const { pluginEndpoints, endpointKey } = await import('../domain/typed-docs.js');
+  const d = normalizeDraft(body.draft || body);
+  return Object.fromEntries(d.backends.map((b) => [b.id, pluginEndpoints(b).map((e) => ({ ...e, key: endpointKey(e) }))]).filter(([, list]) => list.length));
+});
+
 r.delete('/workspaces/:ws/apis/:api', async ({ ctx, params }) => {
   const c = await ws(ctx, params);
   const api = await apiOf(c, params, { manage: true });

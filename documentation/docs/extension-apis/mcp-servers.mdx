@@ -71,6 +71,10 @@ a tool error — `the quota of tool calls is exceeded` — that the agent reads 
 go through. A gateway whose extension has no such plugin counts the calls only, and the draft is warned
 (`quota_plugin_missing`).
 
+An MCP server has no endpoint to open to the public on its own: `tools/list` and a tool call are
+messages of the same endpoint, not paths. Its whole resource can be public — every message called
+without a key.
+
 ## On the portal
 
 Its page gives the endpoint and the configuration of an MCP client — its JSON, the `claude mcp add`

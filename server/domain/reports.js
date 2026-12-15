@@ -205,7 +205,7 @@ function groupOf(by, r, cat) {
   const api = r.api_id ? cat.api.get(r.api_id) : null;
   const apiName = api ? `${api.name} ${api.version}` : r.api_id || '(not an API of this workspace)';
   const plan = r.api_id && r.plan_id ? cat.plan.get(`${r.api_id}|${r.plan_id}`) : null;
-  const planName = plan?.name || r.plan_id || '(no plan)';
+  const planName = plan?.name || (r.plan_id === 'apim_public' ? 'Public endpoints' : r.plan_id) || '(no plan)';
   const team = app?.team_id ? cat.team.get(app.team_id) : null;
   switch (by) {
     case 'api':

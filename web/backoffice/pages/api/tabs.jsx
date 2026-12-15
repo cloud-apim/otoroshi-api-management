@@ -13,6 +13,7 @@ import { ListToolbar, Pager, useLocalPaging } from '../../../shared/lists.jsx';
 import { tr, Tr } from '../../../shared/i18n.jsx';
 import { KeptFromGateway } from './Kept.jsx';
 import { domainAllowed } from '../../../shared/domains.js';
+import { PublicAccessCard, PublicBadge, ResourcePublic, usePluginEndpoints } from './public.jsx';
 import { OpenapiWizard } from './OpenapiWizard.jsx';
 import { OtoroshiLink } from '../../otoroshi.jsx';
 
@@ -182,7 +183,7 @@ export function OverviewTab({ api, draft, validation, order }) {
 
 // ---------------------------------------------------------------- resources (projected as routes)
 
-function ResourceModal({ value, draft, onSave, onClose }) {
+function ResourceModal({ value, draft, endpoints, onSave, onClose }) {
   const [r, setR] = useState(value);
   const set = (k) => (v) => setR((x) => ({ ...x, [k]: v }));
   return (
@@ -235,6 +236,7 @@ function ResourceModal({ value, draft, onSave, onClose }) {
         <Switch checked={r.stripPath} onChange={set('stripPath')} label={tr('Strip path')} />
         <Switch checked={r.enabled} onChange={set('enabled')} label={tr('Enabled')} />
       </div>
+      <ResourcePublic r={{ public: false, publicEndpoints: [], ...r }} endpoints={endpoints?.[r.backendId]} set={set} />
     </Modal>
   );
 }
@@ -271,6 +273,8 @@ export function ResourcesTab({ api, draft, setDraft, readOnly }) {
   const [editing, setEditing] = useState(null);
   const [designing, setDesigning] = useState(false);
   const page = useLocalPaging(draft.resources, { prefix: 'res', size: 25, text: (r) => resourceText(r, draft) });
+  // the endpoints of the plugins of its typed resources, what a resource may open to the public
+  const endpoints = usePluginEndpoints(draft);
   const save = (r) => {
     setDraft((d) => ({ ...d, resources: d.resources.some((x) => x.id === r.id) ? d.resources.map((x) => (x.id === r.id ? r : x)) : [...d.resources, r] }));
     setEditing(null);
@@ -336,7 +340,7 @@ export function ResourcesTab({ api, draft, setDraft, readOnly }) {
                       </td>
                       <td className="mono small">
                         {(r.methods.length ? r.methods : ['*']).join(' ')} {r.path}
-                        {r.exact ? '' : '*'} {!r.enabled && <Badge>{tr('disabled')}</Badge>}
+                        {r.exact ? '' : '*'} {!r.enabled && <Badge>{tr('disabled')}</Badge>} <PublicBadge resource={r} />
                       </td>
                       <td className="small">{draft.backends.find((b) => b.id === r.backendId)?.name || <span className="negative-text">{tr('unknown')}</span>}</td>
                       <td className="small">{draft.flows.find((f) => f.id === r.flowId)?.name || '—'}</td>
@@ -363,7 +367,8 @@ export function ResourcesTab({ api, draft, setDraft, readOnly }) {
           <Empty title={page.q ? tr('No resource matches') : tr('No resource')} icon="api" />
         )}
       </div>
-      {editing && <ResourceModal value={editing} draft={draft} onSave={save} onClose={() => setEditing(null)} />}
+      <PublicAccessCard draft={draft} setDraft={setDraft} readOnly={readOnly} />
+      {editing && <ResourceModal value={editing} draft={draft} endpoints={endpoints} onSave={save} onClose={() => setEditing(null)} />}
       {designing && (
         <OpenapiWizard
           api={api}

@@ -21,6 +21,8 @@ An API is the published, documented, subscribable unit. It carries:
 - **backends**: targets (host, port, TLS, weight), root path, load balancing, timeouts, retries;
 - **resources**: an endpoint or a group of endpoints (path, methods, exact or prefix match, strip
   path), each pointing at a backend and a policy flow — projected as the routes of the Otoroshi `Api`;
+  a resource, or some endpoints of the plugin of a typed one, may be **[public](#public-resources-and-endpoints)**:
+  called without a credential;
 - **[adopted routes](#adopted-routes)**: routes of the gateway another team wrote for the APIs only,
   which the API serves with its plans;
 - **[policy flows](./policy-flows.mdx)**: named chains of Otoroshi plugins, possibly including
@@ -73,6 +75,32 @@ The projection writes the plugin at the end of the flow of the routes that call 
 policies of the flow run before it —, and an HTTP backend the gateway requires on a route and never
 calls, with timeouts long enough for a completion streamed or events consumed over Server-Sent Events.
 The plans, the subscriptions and their keys are the same as for any API.
+
+## Public resources and endpoints
+
+A resource can be **public**: called without a credential, while the others of the API keep their
+plans — **Design › Resources**, the resource, *Called without a credential*. The resource of an AI
+inference or event broker API, which serves many endpoints under its path, can also open **some
+endpoints of its plugin** only: `GET /models` of an AI API, the channel a newsletter is consumed on
+(`GET /channels/news/events`)… An MCP server has none to open: its tools are messages of one endpoint,
+not paths.
+
+![The public endpoints of an API and the limits of their callers](/img/screens/console-api-public.png)
+
+The product derives a **keyless plan** for them, *Public endpoints* (`apim_public` on the gateway):
+
+- the gateway identifies the caller by its address (`${req.ip}`), and counts it apart: the **limits of
+  the public endpoints** — a rate limit and quotas per caller, 10 calls a second by default — are set
+  under the list of the resources (**Public endpoints**);
+- a **selection** keeps it to the public paths: a call elsewhere without a credential is refused as it
+  would be without it (`401`), not taken by the public plan; its **restrictions** are the public
+  resources and endpoints, their methods included;
+- a credential still reaches its own plan: the keyless plans come last.
+
+It is not a plan of the catalogue — nobody subscribes to it —, but the portal shows what is public
+(**Public**, *no key needed*), and the reference of the API marks its public operations as needing no
+credential. Its calls are counted on the plan *Public endpoints* of the dashboards. An API can be
+public only: without a plan of its own, its public resources and endpoints still answer (`only_public`).
 
 ## From an OpenAPI specification
 

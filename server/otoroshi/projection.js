@@ -3,7 +3,7 @@
 // Synchronisation is selective, never 1:1: only what the gateway needs to enforce is pushed.
 // Documentation, plan visibility, terms, usage statements, pricing and metadata stay in the product.
 
-import { normalizeDraft } from '../domain/model.js';
+import { normalizeDraft, PUBLIC_PLAN_ID, publicSurface } from '../domain/model.js';
 import { certificateKey, readCertificate } from '../domain/pki.js';
 import { DERIVED_PATHS, META, OWNER_MARKER } from './client.js';
 import { withKept } from './kept.js';
@@ -175,12 +175,12 @@ export function restrictionPath(base, exact) {
   return exact ? re || '/' : `${re}(/.*)?`;
 }
 
-// resource filtering of a plan becomes the restrictions of its consumers, on the full request path
-export function restrictionsFor(plan, draft) {
-  if (plan.resourceFilter?.mode !== 'only') return { enabled: false, allowLast: true, allowed: [], forbidden: [], notFound: [] };
+// what of an api a list of resources and of endpoints of the plugins of typed resources gives access
+// to: methods and regexes of the full request path
+export function allowedPaths(draft, resourceIds = [], endpoints = []) {
   const cp = contextPath(draft.entrypoint.contextPath);
   const allowed = [];
-  for (const rid of plan.resourceFilter.resources) {
+  for (const rid of resourceIds) {
     const r = draft.resources.find((x) => x.id === rid);
     if (!r) continue;
     const methods = r.methods?.length ? r.methods : ['*'];
@@ -189,9 +189,66 @@ export function restrictionsFor(plan, draft) {
       methods.forEach((m) => allowed.push({ method: m, path, authorized_entity: null }));
     }
   }
+  // an endpoint of the plugin of a typed resource ("GET /models"): its path under the one of the
+  // resource, exactly
+  for (const { resource, endpoint } of endpoints) {
+    const r = draft.resources.find((x) => x.id === resource);
+    const [method, sub] = String(endpoint).split(' ');
+    if (!r || !sub) continue;
+    for (const p of pathsOf(r)) allowed.push({ method, path: restrictionPath(`${cp}${p === '/' ? '' : p.replace(/\/$/, '')}${sub}`, true), authorized_entity: null });
+  }
+  return allowed;
+}
+
+// resource filtering of a plan becomes the restrictions of its consumers, on the full request path
+export function restrictionsFor(plan, draft) {
+  if (plan.resourceFilter?.mode !== 'only') return { enabled: false, allowLast: true, allowed: [], forbidden: [], notFound: [] };
+  const allowed = allowedPaths(draft, plan.resourceFilter.resources, plan.resourceFilter.endpoints || []);
   // allowLast=false: the allowed list is checked first, every other path falls on the forbidden
   // one (403). With allowLast=true Otoroshi never reads the allowed list.
   return { enabled: true, allowLast: false, allowed, forbidden: [{ method: '*', path: '/.*', authorized_entity: null }], notFound: [] };
+}
+
+// the plan of the public resources and endpoints of an api, derived by the product: keyless (the caller
+// is its address), kept to their paths by a selection — a call elsewhere without a credential is refused
+// as it would be without it (401) —, restricted to them, limited as the api says. Null when nothing of
+// the api is public. Its metadata say what it comes from, for an adoption to read them back
+export function publicPlanJson(draft) {
+  const pub = publicSurface(draft);
+  if (!pub.any) return null;
+  const allowed = allowedPaths(
+    draft,
+    pub.resources.map((r) => r.id),
+    pub.endpoints
+  );
+  const paths = [...new Set(allowed.map((a) => a.path))];
+  const pa = draft.publicAccess;
+  return {
+    id: PUBLIC_PLAN_ID,
+    name: 'Public endpoints',
+    description: 'the resources and endpoints of the api called without a credential',
+    status: 'published',
+    access_mode_configuration_type: 'keyless',
+    access_mode_configuration: {
+      expr: '${req.ip}',
+      create_if_missing: false,
+      restrictions: { enabled: true, allowLast: false, allowed, forbidden: [{ method: '*', path: '/.*', authorized_entity: null }], notFound: [] },
+    },
+    rate_limiting: rateLimitingFor({ rateLimit: pa.rateLimit, quota: pa.quota }),
+    validation: { kind: 'auto', config: {} },
+    visibility: { kind: 'public', config: {} },
+    tags: [],
+    metadata: {
+      apim_unit: 'calls',
+      apim_public: 'true',
+      apim_public_resources: pub.resources.map((r) => r.id).join(','),
+      apim_public_endpoints: JSON.stringify(pub.endpoints),
+    },
+    selection: [{ path: '$.request.path', value: `Regex(${paths.length === 1 ? paths[0] : `(?:${paths.join('|')})`})` }],
+    counter_failure: { mode: 'allow' },
+    circuit_breaker_scope: 'route',
+    plugins: null,
+  };
 }
 
 export function rateLimitingFor(plan) {
@@ -626,7 +683,8 @@ export function buildOtoroshiApi(snapshot, { snapshotId, snapshotNumber, lifecyc
   const flowOf = (f) => flowJson(f, snapshot.policyGroups, { correlationId: draft.settings.correlationId !== false });
   return {
     ...withKept(apiBase(api, draft, { snapshotId, snapshotNumber, lifecycle }), draft.kept, API_OWNED),
-    plans: draft.plans.map((p) => planJson(p, draft)),
+    // the plan of the public endpoints first among the keyless plans: its selection keeps it to them
+    plans: [...[publicPlanJson(draft)].filter(Boolean), ...draft.plans.map((p) => planJson(p, draft))],
     routes: draft.resources.map((r) => routeJson(typed.has(r.backendId) ? { ...r, flowId: typedFlowId(r) } : r)),
     backends: draft.backends.map(backendJson),
     flows: [...draft.flows.map(flowOf), ...pluginFlows.map(flowOf)],

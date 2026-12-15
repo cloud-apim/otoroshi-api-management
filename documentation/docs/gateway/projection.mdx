@@ -68,6 +68,12 @@ the console links it, *its Api in Otoroshi*.
   is its plugin (`OpenAiCompatApi`, `McpRespEndpoint`, `EventsGateway`), written at the end of a flow
   of its own for the routes that call it — the flow of the resource, then the plugin —, and an HTTP
   backend the gateway never calls.
+- **Public endpoints**. The [public resources and endpoints](../concepts/apis-and-versions.mdx#public-resources-and-endpoints)
+  of an API become a keyless plan of the `Api`, `apim_public`, first in its plans: a selection on
+  `$.request.path` (`Regex(…)` of the public paths), restrictions on them, the limits of the public
+  endpoints as its rate limiting. Its metadata say what it comes from (`apim_public_resources`,
+  `apim_public_endpoints`): an adoption reads them back as public resources and endpoints, not as a
+  plan.
 - **Adopted routes**. The [routes an API adopts](../concepts/apis-and-versions.mdx#adopted-routes)
   are named in `external_routes`, by their ids: the product never writes the routes themselves. A
   selector an `Api` had when it was adopted from the gateway is kept as it was. `strip_context_path`

@@ -264,6 +264,7 @@ function Overview({ a }) {
         </div>
       </div>
       <aside className="col gap-16">
+        <PublicCard a={a} compact />
         <div className="card">
           <div className="card-head">
             <h3>{t('api.resources')}</h3>
@@ -622,6 +623,34 @@ export function PlanCard({ plan, onSubscribe, user }) {
   );
 }
 
+// what of an api is called without a credential nor a subscription: its public resources and endpoints,
+// limited per caller
+function PublicCard({ a, compact = false }) {
+  const { t, lang } = useI18n();
+  const p = a.public;
+  if (!p) return null;
+  const items = [...p.resources.map((r) => ({ method: r.methods?.length ? r.methods.join(' ') : t('api.allmethods'), url: `${r.url}${r.exact ? '' : '…'}`, title: r.name })), ...p.endpoints];
+  return (
+    <div className="card">
+      <div className="card-head">
+        <h3 className="grow">{t('public.title')}</h3>
+        <span className="tag">{t('public.nokey')}</span>
+      </div>
+      <div className="card-body col gap-6">
+        {!compact && <p className="muted small">{t('public.help')}</p>}
+        {items.map((x, i) => (
+          <div key={i} className="row gap-6 small">
+            <span className="tag mono">{x.method}</span>
+            <code className="ellipsis">{compact ? x.url.replace(/^https?:\/\/[^/]+/, '') : x.url}</code>
+            {!compact && <span className="muted ellipsis grow">{x.title}</span>}
+          </div>
+        ))}
+        <div className="faint tiny">{p.rate_limit ? t('public.limit', { rate: rateLabel({ rate_limit: p.rate_limit }, t, lang) }) : t('public.nolimit')}</div>
+      </div>
+    </div>
+  );
+}
+
 function Plans({ a }) {
   const { t } = useI18n();
   const { user, person } = usePortal();
@@ -645,12 +674,20 @@ function Plans({ a }) {
   };
   if (!a.plans.length)
     return (
-      <div className="card">
-        <Empty title={t('plan.none')} icon="layers" />
+      <div className="col gap-16">
+        <PublicCard a={a} />
+        <div className="card">
+          <Empty title={t('plan.none')} icon="layers" />
+        </div>
       </div>
     );
   return (
     <>
+      {a.public && (
+        <div style={{ marginBottom: 16 }}>
+          <PublicCard a={a} />
+        </div>
+      )}
       <ListToolbar paging={page} placeholder={t('plan.search')} />
       {page.items.length ? (
         <div className="pt-plans">

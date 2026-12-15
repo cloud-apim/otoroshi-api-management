@@ -216,6 +216,14 @@
     "title": "AI inference API — its backend: the providers and the models of the gateway it serves, its presets, the MCP server of its tools"
   },
   {
+    "file": "console-api-public.png",
+    "title": "API — its public endpoints: what is called without a credential (GET /models of an AI inference API), and the limits of their callers"
+  },
+  {
+    "file": "console-resource-public.png",
+    "title": "A resource — called without a credential, or some endpoints of the plugin of its backend: GET /models of an AI inference API"
+  },
+  {
     "file": "console-plan-ai-budget.png",
     "title": "Plan editor — the AI budget of each subscription: tokens and dollars over a period, blocking or alerting — described, or a budget of the gateway"
   },

@@ -5,7 +5,7 @@
 
 import { db, newId } from '../db/index.js';
 import { diff } from '../domain/diff.js';
-import { normalizeDraft, defaultPlan } from '../domain/model.js';
+import { normalizeDraft, defaultPlan, PUBLIC_PLAN_ID } from '../domain/model.js';
 import { META, OWNER_MARKER, oto } from './client.js';
 import { open, seal } from '../domain/secrets.js';
 import { recordSharedCredential } from '../domain/subscriptions.js';
@@ -275,6 +275,17 @@ const withKeptOf = (element, product, gateway, owned) => {
 // element it belongs to (kept.js): the first deployment writes back what the gateway holds.
 // `api`: what the api is called in the product.
 export function draftFromOtoroshi(a, cas = {}, api = {}) {
+  // the plan of the public endpoints is the product's: read back as the public resources and endpoints
+  // it comes from, and their limits — not as a plan
+  const pub = (a.plans || []).find((p) => p.id === PUBLIC_PLAN_ID && p.metadata?.apim_public === 'true');
+  const ownPlans = (a.plans || []).filter((p) => p !== pub);
+  const publicIds = new Set(String(pub?.metadata?.apim_public_resources || '').split(',').filter(Boolean));
+  let publicEndpoints = [];
+  try {
+    publicEndpoints = pub ? JSON.parse(pub.metadata.apim_public_endpoints || '[]') : [];
+  } catch (e) {
+    publicEndpoints = [];
+  }
   const clients = new Map((a.clients_backend_config || []).map((c) => [c.id, c.client]));
   const flows = a.flows || [];
   const backendOf = new Map((a.backends || []).map((b) => [b.id, b]));
@@ -310,9 +321,19 @@ export function draftFromOtoroshi(a, cas = {}, api = {}) {
         backendId: r.backend,
         flowId: r.flow_ref || r.plugin_chain || null,
         enabled: r.enabled !== false,
+        public: publicIds.has(r.id),
+        publicEndpoints: publicEndpoints.filter((e) => e.resource === r.id).map((e) => e.endpoint),
       };
     }),
-    plans: (a.plans || []).map((p) => planFromOtoroshi(p, cas)),
+    ...(pub
+      ? {
+          publicAccess: (() => {
+            const { rateLimit, quota } = planFromOtoroshi(pub, cas);
+            return { rateLimit, quota };
+          })(),
+        }
+      : {}),
+    plans: ownPlans.map((p) => planFromOtoroshi(p, cas)),
     // adopted without being changed: the request id goes to the backends of every flow only if every
     // flow already sends it — the ones that do keep their plugin
     settings: {
@@ -336,7 +357,7 @@ export function draftFromOtoroshi(a, cas = {}, api = {}) {
     return withKeptOf(r, routeBase(r), { ...held, flow_ref: held.flow_ref || plugin_chain || '' });
   });
   const projected = { ...draft, __apiId: a.id };
-  draft.plans = draft.plans.map((p, i) => withKeptOf(p, planBase(p, projected), a.plans[i], PLAN_OWNED));
+  draft.plans = draft.plans.map((p, i) => withKeptOf(p, planBase(p, projected), ownPlans[i], PLAN_OWNED));
   const identity = { id: a.id, name: adoptedName(a), version: a.version || '1.0.0', description: a.description || '', tags: a.tags || [], ...api };
   return withKeptOf(draft, apiBase(identity, draft), a, API_OWNED);
 }

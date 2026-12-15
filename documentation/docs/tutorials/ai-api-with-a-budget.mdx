@@ -136,6 +136,32 @@ tokens and their footprint, and their spend if the portal shows it (**Developer 
 spend**, off by default: it is your purchase price) —, and the business in the
 [reports](./ai-spend-for-the-business.mdx).
 
+## 6. The list of the models, public
+
+A client discovers the models of an API before it subscribes: `GET /models` can be called without a
+key. **Design › Resources**, the resource of *Writer*, **Edit**: *Called without a credential* stays off
+— the completions keep their plan —, and among the endpoints of its backend, `GET /models` is checked.
+
+![The endpoints of the AI backend opened to the public](/img/screens/console-resource-public.png)
+
+The **Public endpoints** card appears under the resources: the limit of their callers, each one counted
+by its address — 10 calls a second by default.
+
+![The public endpoints of an API and their limits](/img/screens/console-api-public.png)
+
+**Publish › Publish and deploy**, then:
+
+```sh
+curl http://writer.oto.tools:8080/v1/models                       # 200, without a key
+curl -X POST http://writer.oto.tools:8080/v1/chat/completions \
+  -H 'Content-Type: application/json' -d '{"messages": []}'      # 401: the completions need a key
+```
+
+The product derives a keyless plan for the public endpoints, kept to their paths: a call elsewhere
+without a key is refused as before. On the portal, the page of *Writer* says **Public**, *no key
+needed*, and its reference tries `GET /models` without a subscription. Conversely, a plan can give
+access to some endpoints only — the completions, not the images —: its **Resource filtering**.
+
 ## The same with the admin API
 
 ```sh
@@ -153,6 +179,10 @@ curl -s -H "$T" $APIM/workspaces/$WS/apis/$API \
         | .plans[0].aiBudget = {"mode": "described", "tokens": 300, "period": "day", "action": "block"}' \
   | curl -s -H "$T" -H "$J" -X PUT $APIM/workspaces/$WS/apis/$API/draft -d @-
 curl -s -H "$T" -H "$J" -X POST $APIM/workspaces/$WS/apis/$API/publish -d '{"comment": "Writer", "deploy": true}'
+# GET /models public: the endpoints of the plugin of the resource opened without a key
+curl -s -H "$T" $APIM/workspaces/$WS/apis/$API \
+  | jq '.draft | .resources[0].publicEndpoints = ["GET /models"]' \
+  | curl -s -H "$T" -H "$J" -X PUT $APIM/workspaces/$WS/apis/$API/draft -d @-
 # what a subscription spent, and the figures of the API
 curl -s -H "$T" $APIM/workspaces/$WS/subscriptions/<sub>/budget
 curl -s -H "$T" "$APIM/workspaces/$WS/analytics/typed?api=$API"

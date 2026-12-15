@@ -117,6 +117,13 @@ request goes through the gateway with the credentials of one of the consumer's o
 subscriptions to the API (an API key or client credentials), or none, and the composer shows the
 response: status, headers, body, duration.
 
+### Public endpoints
+
+What an API opens to the public — [public resources and endpoints](./concepts/apis-and-versions.mdx#public-resources-and-endpoints)
+— is said on its page: **Public**, *no key needed*, each one where it answers, and the limit of its
+callers; in its plans too, before them. Its reference marks these operations as needing no credential:
+they are tried without a subscription.
+
 ### The APIs of the extensions
 
 An API whose backend is a plugin of the gateway — an [AI inference proxy, an MCP server, an event

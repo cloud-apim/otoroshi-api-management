@@ -62,6 +62,16 @@ curl -N 'https://events.example.com/v1/channels/orders/events' -H 'Authorization
   -H 'Accept: text/event-stream'
 ```
 
+## Public channels
+
+A channel can be consumed — or published to — **without a key**: **Design › Resources**, the resource
+of the API, *Called without a credential*, then the endpoints of its plugin to open:
+`GET /channels/<name>/events` (consumed), `GET /channels/<name>/ws`, `POST /channels/<name>/events`
+(published), `POST /channels/<name>/request`, `GET /channels`. The others keep their plans; the product
+derives a keyless plan for the public ones, limited per caller
+([public resources and endpoints](../concepts/apis-and-versions.mdx#public-resources-and-endpoints)). A
+plan, conversely, can give access to some of them only — consume a channel, not publish to it.
+
 ## Its plans: the events
 
 A plan of an event broker API is written as any. Its rate limits and quotas of calls count a

@@ -2746,5 +2746,18 @@
   "AI emissions": "Émissions de l'IA",
   "{0} · {1} of water": "{0} · {1} d'eau",
   "what the AI calls of the consumers cost, as the LLM extension prices them — your purchase price: on the usage of their AI APIs, or only their tokens and their footprint. A budget in dollars of a plan stays shown: it is a term of the plan": "ce que coûtent les appels d'IA des consommateurs, au prix de l'extension LLM — votre prix d'achat : sur l'usage de leurs API d'IA, ou seulement leurs tokens et leur empreinte. Le budget en dollars d'un plan reste affiché : c'est une condition du plan",
-  "Show the consumers what their AI calls cost": "Montrer aux consommateurs ce que coûtent leurs appels d'IA"
+  "Show the consumers what their AI calls cost": "Montrer aux consommateurs ce que coûtent leurs appels d'IA",
+  "{0} of {1} resources, {2} endpoints": "{0} ressources sur {1}, {2} endpoints",
+  "or some endpoints of its backend:": "ou quelques endpoints de son backend :",
+  "no model yet": "pas encore de modèle",
+  "{0} public": "{0} publics",
+  "called without a credential, through a plan of its own the product derives — limited per caller (Design › Resources › Public endpoints)": "appelée sans identifiant, par un plan à elle que le produit dérive — limité par appelant (Design › Ressources › Endpoints publics)",
+  "the whole resource, or the endpoints of its backend checked below: called without a credential": "toute la ressource, ou les endpoints de son backend cochés ci-dessous : appelés sans identifiant",
+  "called without a credential, the other resources keeping their plans": "appelée sans identifiant, les autres ressources gardant leurs plans",
+  "Called without a credential": "Appelée sans identifiant",
+  "Public endpoints": "Endpoints publics",
+  "a keyless plan the product derives, kept to these paths": "un plan sans clé que le produit dérive, limité à ces chemins",
+  "Called without a credential: the gateway identifies the caller by its address. A call elsewhere without a credential is refused as before (401); a credential reaches its own plan.": "Appelés sans identifiant : la passerelle identifie l'appelant par son adresse. Un appel ailleurs sans identifiant est refusé comme avant (401) ; un identifiant mène à son propre plan.",
+  "per caller — its address": "par appelant — son adresse",
+  "per caller; empty = unlimited": "par appelant ; vide = illimité"
 }

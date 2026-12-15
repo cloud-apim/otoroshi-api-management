@@ -88,6 +88,8 @@ async function named({ byApi, byApp, byPlan }) {
   const planName = (apiId, planId) => {
     const a = apiRows.find((x) => x.id === apiId);
     const p = (a?.plans || []).find((x) => x.id === planId);
+    // the plan the product derives for the public endpoints of an api
+    if (!p && planId === 'apim_public') return 'Public endpoints';
     return p?.name || planId || '(no plan)';
   };
   return {
@@ -449,12 +451,18 @@ export async function callsByApi(workspaceId, days = 30) {
 // draft names them), the applications and their teams, the teams
 export async function scope(workspaceId) {
   const [apis, apps, teams] = await Promise.all([
-    db`select id, name, version, draft->'plans' as plans from apis where workspace_id = ${workspaceId} order by name, version`,
+    db`select id, name, version, draft->'plans' as plans, draft->'resources' as resources from apis where workspace_id = ${workspaceId} order by name, version`,
     db`select id, name, team_id from applications where workspace_id = ${workspaceId} order by name`,
     db`select id, name, personal from teams where workspace_id = ${workspaceId} order by personal, name`,
   ]);
   return {
-    apis: apis.map((a) => ({ id: a.id, name: a.name, version: a.version, plans: (a.plans || []).map((p) => ({ id: p.id, name: p.name })) })),
+    apis: apis.map((a) => ({
+      id: a.id,
+      name: a.name,
+      version: a.version,
+      // the plan of its public endpoints, when it has some
+      plans: [...(a.plans || []).map((p) => ({ id: p.id, name: p.name })), ...((a.resources || []).some((r) => r.public || r.publicEndpoints?.length) ? [{ id: 'apim_public', name: 'Public endpoints' }] : [])],
+    })),
     applications: apps.map((a) => ({ id: a.id, name: a.name, team_id: a.team_id })),
     teams: teams.map((t) => ({ id: t.id, name: t.name, personal: t.personal })),
   };

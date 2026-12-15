@@ -122,6 +122,36 @@ const NEEDS = { providers: 'provider', embeddingModels: 'embedding model', image
 // The OpenAI-compatible API of an AI inference proxy: every endpoint of its plugin, grouped as the AI
 // Studio of the LLM extension groups them. One whose models the backends of the API do not have yet is
 // still described — the plugin answers it 404 — and says so.
+// the endpoints a plugin serves under the path of its resource, what a resource of the api may open to
+// the public or a plan give access to: the endpoints of an AI inference proxy, the paths of the channels
+// of an event broker proxy. None for an MCP server: its resource is its endpoint
+export function pluginEndpoints(backend) {
+  if (backend?.kind === 'ai') {
+    const has = (field) => {
+      const v = backend.ai?.[field];
+      return Array.isArray(v) ? v.length > 0 : !!v;
+    };
+    return ENDPOINTS.map((e) => ({ method: e.method.toUpperCase(), path: e.path, title: e.title, group: e.tag, served: !e.needs || has(e.needs) }));
+  }
+  if (backend?.kind === 'events') {
+    const out = [{ method: 'GET', path: '/channels', title: 'The channels', group: 'Discovery', served: true }];
+    for (const c of backend.events?.channels || []) {
+      if (!c.name) continue;
+      const served = c.enabled !== false;
+      const ops = c.operations || [];
+      if (ops.includes('publish')) out.push({ method: 'POST', path: `/channels/${c.name}/events`, title: `Publish to ${c.name}`, group: c.name, served });
+      if (ops.includes('subscribe')) out.push({ method: 'GET', path: `/channels/${c.name}/events`, title: `Consume ${c.name}`, group: c.name, served });
+      if (ops.includes('publish') || ops.includes('subscribe')) out.push({ method: 'GET', path: `/channels/${c.name}/ws`, title: `${c.name} over a websocket`, group: c.name, served });
+      if (ops.includes('request')) out.push({ method: 'POST', path: `/channels/${c.name}/request`, title: `Request ${c.name}`, group: c.name, served });
+    }
+    return out;
+  }
+  return [];
+}
+
+// an endpoint as a resource and a plan name it: its method and its path, under the path of the resource
+export const endpointKey = (e) => `${e.method} ${e.path}`;
+
 export function aiOpenapi(draft, api, baseUrl) {
   const ai = draft.backends.filter((b) => b.kind === 'ai').map((b) => b.ai);
   const has = (field) => ai.some((c) => (Array.isArray(c[field]) ? c[field].length : !!c[field]));

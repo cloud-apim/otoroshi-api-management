@@ -151,6 +151,10 @@ not freely chosen, so the console shows it rather than hiding it:
 | `oauth2-remote` | 2.03 |
 | `keyless` | 900 — always last |
 
+The plan the product derives for the [public resources and endpoints](./apis-and-versions.mdx#public-resources-and-endpoints)
+of an API is keyless, first among the keyless plans, and kept to their paths by a selection: a caller
+without a credential elsewhere is not taken by it.
+
 "If you present a valid key you are on your tier, otherwise you fall back on the open access."
 Two `apikey` plans are told apart by the key itself. Two `jwt`, `mtls`, `oauth2-remote` or `keyless`
 plans that can both match need a **selection** on all but one of them, or the draft does not
@@ -261,8 +265,11 @@ only: the draft and its deployment are warned (`quota_plugin_missing`).
 
 ## Resource filtering
 
-A plan can give access to **all resources** or **only some**. It is projected as the restrictions
-of its consumers — the allowed resources first, everything else forbidden. The paths are regexes
+A plan can give access to **all resources** or **only some** — and, for the resource of an AI
+inference or event broker API, to **some endpoints of its plugin** only: the completions of an AI API
+but not its embeddings, the consumption of a channel but not its publication (`resourceFilter.endpoints`,
+`[{ "resource": "res_…", "endpoint": "POST /chat/completions" }]`; an endpoint matches its path
+exactly, under the one of its resource). It is projected as the restrictions of its consumers — the allowed resources first, everything else forbidden. The paths are regexes
 Otoroshi matches against the whole request path: a resource and what is under it, or the resource
 alone when it is exact:
 

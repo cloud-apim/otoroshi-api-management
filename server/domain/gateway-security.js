@@ -42,9 +42,26 @@ function either(own, gateway) {
   return [...kept.filter((r) => !Object.keys(r).every((k) => names.has(k))), ...gateway];
 }
 
-export function withGatewaySecurity(spec, kinds) {
+// the operations of a document an api opens to the public, by the public surface of its draft: a public
+// resource and what is under it (its methods), an endpoint of the plugin of a typed resource exactly.
+// The paths of the document are under the base url of the api
+export function publicOperations(draft) {
+  const enabled = (draft.resources || []).filter((r) => r.enabled !== false);
+  const under = (path, base) => base === '/' || path === base || path.startsWith(`${base.replace(/\/$/, '')}/`);
+  const join = (base, sub) => `${base === '/' ? '' : base.replace(/\/$/, '')}${sub}`;
+  // a segment of a resource written :id is the {id} of a document
+  const templated = (p) => p.replace(/:(\w+)/g, '{$1}');
+  const resources = enabled.filter((r) => r.public).map((r) => ({ ...r, path: templated(r.path || '/') }));
+  const endpoints = enabled.filter((r) => !r.public).flatMap((r) => (r.publicEndpoints || []).map((e) => ({ method: e.split(' ')[0].toLowerCase(), path: join(r.path, e.split(' ')[1]) })));
+  return (method, path) =>
+    resources.some((r) => (r.exact ? path === r.path : under(path, r.path)) && (!r.methods?.length || r.methods.map((m) => m.toLowerCase()).includes(method))) ||
+    endpoints.some((e) => e.method === method && e.path === path);
+}
+
+export function withGatewaySecurity(spec, kinds, isPublic = null) {
   const gateway = gatewayRequirements(kinds);
-  if (!gateway.length || !spec || typeof spec !== 'object') return spec;
+  if (!spec || typeof spec !== 'object') return spec;
+  if (!gateway.length && !isPublic) return spec;
   const schemes = {};
   for (const k of kinds) if (GATEWAY_SCHEMES[k]) schemes[GATEWAY_SCHEMES[k].name] = GATEWAY_SCHEMES[k].scheme;
   const out = { ...spec, components: { ...(spec.components || {}), securitySchemes: { ...(spec.components?.securitySchemes || {}), ...schemes } } };
@@ -60,7 +77,10 @@ export function withGatewaySecurity(spec, kinds) {
     const next = { ...item };
     for (const m of METHODS) {
       const op = item[m];
-      if (op && typeof op === 'object' && Array.isArray(op.security)) next[m] = { ...op, security: either(op.security, gateway) };
+      if (!op || typeof op !== 'object') continue;
+      // an operation the api opens to the public: called without a credential
+      if (isPublic?.(m, path)) next[m] = { ...op, security: [], description: [op.description, '_Public: called without a credential._'].filter(Boolean).join('\n\n') };
+      else if (Array.isArray(op.security)) next[m] = { ...op, security: either(op.security, gateway) };
     }
     paths[path] = next;
   }

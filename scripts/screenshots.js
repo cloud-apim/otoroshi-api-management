@@ -402,6 +402,17 @@ async function consoleTour(page) {
       { full: false }
     );
     await page.keyboard.press('Escape');
+    // what an API opens to the public: GET /models of the AI API of the demo
+    if (type === 'ai') {
+      await go(page, `${T}/resources`);
+      await shot(page, 'console-api-public', 'API — its public endpoints: what is called without a credential (GET /models of an AI inference API), and the limits of their callers');
+      await click(page, 'edit');
+      // the setting of the resource at the top of the dialog: public, or some endpoints of its plugin
+      await page.evaluate(() => [...document.querySelectorAll('.modal-body label')].find((l) => l.innerText.trim() === 'Public')?.scrollIntoView({ block: 'start' }));
+      await settle(page, 300);
+      await shot(page, 'console-resource-public', 'A resource — called without a credential, or some endpoints of the plugin of its backend: GET /models of an AI inference API', { full: false });
+      await page.keyboard.press('Escape');
+    }
     await go(page, `${T}/plans`);
     await click(page, 'Edit');
     await click(page, 'Limits', { selector: '[role=tab]' });

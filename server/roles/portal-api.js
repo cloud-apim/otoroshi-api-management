@@ -13,8 +13,8 @@ import * as subscriptions from '../domain/subscriptions.js';
 import * as analytics from '../domain/analytics.js';
 import { audit } from '../domain/audit.js';
 import { normalizeDraft, parseSpec } from '../domain/model.js';
-import { GATEWAY_SCHEMES, withGatewaySecurity } from '../domain/gateway-security.js';
-import { aiOpenapi, eventsAsyncapi, typedEndpoints } from '../domain/typed-docs.js';
+import { GATEWAY_SCHEMES, publicOperations, withGatewaySecurity } from '../domain/gateway-security.js';
+import { aiOpenapi, endpointKey, eventsAsyncapi, pluginEndpoints, typedEndpoints } from '../domain/typed-docs.js';
 import { budgetSummary } from '../domain/ai-budgets.js';
 import { typedQuotaSummary } from '../domain/typed-quotas.js';
 import { gatewaySettings, oto } from '../otoroshi/client.js';
@@ -131,6 +131,27 @@ function visiblePlans(entry, draft) {
   return draft.plans.filter((p) => ['published', 'deprecated'].includes(p.status) && identity.aclAllows(p.visibility, p.acl, entry.tags, entry.privileged));
 }
 
+// what of an api is called without a credential: its public resources, the endpoints of the plugins of
+// its typed resources it opens — where they answer, and the limits of their callers
+function publicView(draft, baseUrl) {
+  const join = (...parts) => parts.reduce((a, p) => (p === '/' || !p ? a : `${a.replace(/\/$/, '')}${p}`), String(baseUrl));
+  const enabled = draft.resources.filter((r) => r.enabled !== false);
+  const resources = enabled.filter((r) => r.public).map((r) => ({ name: r.name, methods: r.methods, url: join(r.path), exact: !!r.exact }));
+  const endpoints = enabled
+    .filter((r) => !r.public && r.publicEndpoints?.length)
+    .flatMap((r) => {
+      const known = pluginEndpoints(draft.backends.find((b) => b.id === r.backendId));
+      return r.publicEndpoints.map((key) => {
+        const e = known.find((x) => endpointKey(x) === key);
+        const [method, path] = key.split(' ');
+        return { method, url: join(r.path, path), title: e?.title || path };
+      });
+    });
+  if (!resources.length && !endpoints.length) return null;
+  const rl = draft.publicAccess?.rateLimit;
+  return { resources, endpoints, rate_limit: rl?.enabled ? { calls: rl.calls, window_ms: rl.windowMs } : null };
+}
+
 async function apiView(entry, { full = false, sig = null } = {}) {
   const { row, tags, privileged } = entry;
   const c = row.content;
@@ -161,7 +182,9 @@ async function apiView(entry, { full = false, sig = null } = {}) {
     // where the backends that are plugins of the gateway answer: an OpenAI-compatible API, an MCP
     // endpoint, channels
     ...(draft.type !== 'http' ? { endpoints: typedEndpoints(draft, baseUrl) } : {}),
-    resources: draft.resources.filter((r) => r.enabled).map((r) => ({ name: r.name, description: r.description, path: r.path, methods: r.methods })),
+    resources: draft.resources.filter((r) => r.enabled).map((r) => ({ name: r.name, description: r.description, path: r.path, methods: r.methods, public: !!r.public })),
+    // called without a credential, through a plan the product derives
+    public: publicView(draft, baseUrl),
     plans: visiblePlans(entry, draft).map((p) => publicPlan(p, draft)),
     languages: draft.documentation.languages,
     default_language: draft.documentation.defaultLanguage,
@@ -345,7 +368,7 @@ r.get('/apis/:api/openapi', async ({ ctx, params }) => {
   const draft = normalizeDraft(entry.row.content.draft);
   const raw = draft.openapi.content || '';
   // an AI inference proxy without a specification of its own: the one of its OpenAI-compatible API
-  if (!raw.trim() && draft.type === 'ai') return withGatewaySecurity(aiOpenapi(draft, entry.row.content.api, await gatewayBaseUrl(draft)), visiblePlans(entry, draft).map((p) => p.auth.kind));
+  if (!raw.trim() && draft.type === 'ai') return withGatewaySecurity(aiOpenapi(draft, entry.row.content.api, await gatewayBaseUrl(draft)), visiblePlans(entry, draft).map((p) => p.auth.kind), publicOperations(draft));
   if (!raw.trim()) throw notFound('this api has no openapi specification');
   let spec;
   try {
@@ -355,7 +378,7 @@ r.get('/apis/:api/openapi', async ({ ctx, params }) => {
   }
   spec.servers = [{ url: await gatewayBaseUrl(draft), description: 'Otoroshi gateway' }];
   // as its consumers reach it: authenticated by the gateway, as the plans the reader sees say
-  return withGatewaySecurity(spec, visiblePlans(entry, draft).map((p) => p.auth.kind));
+  return withGatewaySecurity(spec, visiblePlans(entry, draft).map((p) => p.auth.kind), publicOperations(draft));
 });
 
 // the AsyncAPI specification of an event-driven api, its servers the gateway: the brokers stay

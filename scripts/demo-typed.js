@@ -128,6 +128,20 @@ if (served.ai) {
   }
 }
 
+// the list of the models of the AI API is public: a client discovers them before it subscribes
+if (served.ai) {
+  const assistant = (await call('GET', `/workspaces/${WS}/apis?type=ai`)).find((a) => a.name === 'Assistant');
+  if (assistant) {
+    const { draft } = await call('GET', `/workspaces/${WS}/apis/${assistant.id}`);
+    if (draft.resources[0] && !(draft.resources[0].publicEndpoints || []).includes('GET /models')) {
+      draft.resources[0] = { ...draft.resources[0], publicEndpoints: [...(draft.resources[0].publicEndpoints || []), 'GET /models'] };
+      await call('PUT', `/workspaces/${WS}/apis/${assistant.id}/draft`, draft);
+      await call('POST', `/workspaces/${WS}/apis/${assistant.id}/publish`, { comment: 'the list of the models, public', deploy: true });
+      console.log('default   Assistant: GET /models public');
+    }
+  }
+}
+
 // the plans of the MCP server and of the event broker proxy count what goes through, each subscription
 // apart — when the extensions of the gateway have the plugins that count them
 const plugins = new Set(((await call('GET', '/gateway/plugins').catch(() => [])) || []).map((p) => p.id));

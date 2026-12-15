@@ -8,6 +8,7 @@ import { AuthorizationServer, SharedResourcePicker, TrustedCAs, TrustedCaRefs, U
 import { KeysResync, SubscriptionFields, mergeFields } from './SubscriptionFields.jsx';
 import { THREAT_DEFAULTS, ThreatProtection } from './PlanThreats.jsx';
 import { planText, resourceText } from './tabs.jsx';
+import { EndpointChecklist, usePluginEndpoints } from './public.jsx';
 import { ListToolbar, Pager, useLocalPaging } from '../../../shared/lists.jsx';
 import { tr, Tr } from '../../../shared/i18n.jsx';
 
@@ -114,7 +115,12 @@ function PlanSummary({ p, draft }) {
         </div>
       )}
       <div>
-        <Icon name="api" size={13} /> {p.resourceFilter.mode === 'all' ? tr('all resources') : tr('{0} of {1} resources', [p.resourceFilter.resources.length, draft.resources.length])}
+        <Icon name="api" size={13} />{' '}
+        {p.resourceFilter.mode === 'all'
+          ? tr('all resources')
+          : p.resourceFilter.endpoints?.length
+            ? tr('{0} of {1} resources, {2} endpoints', [p.resourceFilter.resources.length, draft.resources.length, p.resourceFilter.endpoints.length])
+            : tr('{0} of {1} resources', [p.resourceFilter.resources.length, draft.resources.length])}
         {p.flowRef ? tr(' · + flow {0}', [draft.flows.find((f) => f.id === p.flowRef)?.name || p.flowRef]) : ''}
         {p.threatProtection?.enabled ? tr(' · threat protection') : ''}
       </div>
@@ -459,6 +465,10 @@ function PlanEditor({ value, draft, onSave, onClose }) {
   const setSelection = (i, patch) => set({ selection: p.selection.map((c, j) => (j === i ? { ...c, ...patch } : c)) });
   // the resources a plan can be restricted to, searched and paged in the drawer (out of the url)
   const resPage = useLocalPaging(draft.resources, { local: true, size: 25, text: (r) => resourceText(r, draft) });
+  // the endpoints of the plugins of its typed resources: a plan may give access to some of them only
+  const endpoints = usePluginEndpoints(draft);
+  const endpointsOf = (rid) => (p.resourceFilter.endpoints || []).filter((e) => e.resource === rid).map((e) => e.endpoint);
+  const setEndpointsOf = (rid, keys) => setIn('resourceFilter', { endpoints: [...(p.resourceFilter.endpoints || []).filter((e) => e.resource !== rid), ...keys.map((endpoint) => ({ resource: rid, endpoint }))] });
   const windows = [
     { value: 1000, label: tr('second') },
     { value: 60000, label: tr('minute') },
@@ -723,14 +733,25 @@ function PlanEditor({ value, draft, onSave, onClose }) {
               <div className="col gap-6">
                 <ListToolbar paging={resPage} placeholder={tr('search names, paths, methods, backends, flows')} />
                 {resPage.items.map((r) => (
-                  <label key={r.id} className="checkbox small">
-                    <input
-                      type="checkbox"
-                      checked={p.resourceFilter.resources.includes(r.id)}
-                      onChange={(e) => setIn('resourceFilter', { resources: e.target.checked ? [...p.resourceFilter.resources, r.id] : p.resourceFilter.resources.filter((x) => x !== r.id) })}
-                    />
-                    {r.name} <span className="mono faint">{(r.methods.length ? r.methods : ['*']).join(' ')} {r.path}</span>
-                  </label>
+                  <div key={r.id} className="col gap-6">
+                    <label className="checkbox small">
+                      <input
+                        type="checkbox"
+                        checked={p.resourceFilter.resources.includes(r.id)}
+                        onChange={(e) => setIn('resourceFilter', { resources: e.target.checked ? [...p.resourceFilter.resources, r.id] : p.resourceFilter.resources.filter((x) => x !== r.id) })}
+                      />
+                      {r.name} <span className="mono faint">{(r.methods.length ? r.methods : ['*']).join(' ')} {r.path}</span>
+                    </label>
+                    {/* a typed resource not given whole: some endpoints of its plugin */}
+                    {!p.resourceFilter.resources.includes(r.id) && endpoints[r.backendId]?.length > 0 && (
+                      <div style={{ marginLeft: 24 }}>
+                        <div className="faint tiny" style={{ marginBottom: 4 }}>
+                          {tr('or some endpoints of its backend:')}
+                        </div>
+                        <EndpointChecklist endpoints={endpoints[r.backendId]} value={endpointsOf(r.id)} onChange={(keys) => setEndpointsOf(r.id, keys)} />
+                      </div>
+                    )}
+                  </div>
                 ))}
                 {resPage.items.length ? <Pager paging={resPage} total={resPage.total} /> : <span className="faint small">{resPage.q ? tr('No resource matches') : tr('No resource')}</span>}
                 {p.auth.kind === 'oauth2-local' && <Callout kind="warning">{tr('The gateway gives the keys of an oauth2-local plan no restrictions: on this plan the filter is not enforced.')}</Callout>}

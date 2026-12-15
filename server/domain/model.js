@@ -10,6 +10,7 @@ import YAML from 'yaml';
 import { BACKEND_KINDS, defaultTypedBackend, typedBackendProblems, typedConfig } from './typed-backends.js';
 import { aiBudgetProblems, defaultAiBudget, normalizeAiBudget } from './ai-budgets.js';
 import { defaultEventsQuota, defaultToolsQuota, normalizeEventsQuota, normalizeToolsQuota, typedQuotaProblems } from './typed-quotas.js';
+import { endpointKey, pluginEndpoints } from './typed-docs.js';
 
 export const AUTH_KINDS = ['keyless', 'apikey', 'jwt', 'mtls', 'oauth2-local', 'oauth2-remote'];
 
@@ -82,8 +83,18 @@ export function defaultResource(backendId, flowId, overrides = {}) {
     backendId,
     flowId,
     enabled: true,
+    // called without a credential: the product derives a keyless plan for the public resources of the
+    // api, and for the endpoints of the plugin of a typed backend it opens ("GET /models")
+    public: false,
+    publicEndpoints: [],
     ...overrides,
   };
+}
+
+// what the calls to the public resources and endpoints of an api may do, each caller (its address)
+// apart: the limits of the keyless plan the product derives for them
+export function defaultPublicAccess() {
+  return { rateLimit: { enabled: true, calls: 10, windowMs: 1000 }, quota: { daily: null, monthly: null } };
 }
 
 export function defaultAuthConfig(kind) {
@@ -256,7 +267,9 @@ export function defaultPlan(overrides = {}) {
     counterFailure: 'allow',
     // one circuit breaker for the api (each route), or one per subscription (each consumer)
     circuitBreaker: 'api',
-    resourceFilter: { mode: 'all', resources: [] },
+    // the resources of the api it gives access to, and the endpoints of the plugins of typed backends
+    // ([{ resource, endpoint: "GET /models" }])
+    resourceFilter: { mode: 'all', resources: [], endpoints: [] },
     // plugins of the plan, by reference to a flow of the api (ApiPlanPlugins.flowRef)
     flowRef: null,
     // the Threat Protection Suite on the calls of this plan (otoroshi-waf-extension, its preset):
@@ -324,6 +337,8 @@ export function defaultDraft({ type, domain, contextPath } = {}) {
     settings: { capture: false, debugFlow: false, exportReporting: false, correlationId: true },
     // the metadata fields of the subscriptions of every plan of the api, beside the workspace's
     subscriptionFields: [],
+    // the limits of the calls to its public resources and endpoints, each caller apart
+    publicAccess: defaultPublicAccess(),
   };
 }
 
@@ -429,12 +444,22 @@ export function normalizeDraft(input = {}) {
     ...r,
     id: r.id || newId('res'),
     methods: asArray(r.methods),
+    public: r.public === true,
+    publicEndpoints: [...new Set(asArray(r.publicEndpoints).map((e) => String(e || '').trim()).filter(Boolean))],
   }));
+  d.publicAccess = {
+    rateLimit: { ...defaultPublicAccess().rateLimit, ...(input.publicAccess?.rateLimit || {}) },
+    quota: { ...defaultPublicAccess().quota, ...(input.publicAccess?.quota || {}) },
+  };
   d.plans = asArray(input.plans).map((p, i) => {
     const plan = defaultPlan({ ...p, id: p.id || newId('plan') });
     plan.rateLimit = { ...defaultPlan().rateLimit, ...(p.rateLimit || {}) };
     plan.quota = { ...defaultPlan().quota, ...(p.quota || {}) };
     plan.resourceFilter = { ...defaultPlan().resourceFilter, ...(p.resourceFilter || {}) };
+    plan.resourceFilter.resources = asArray(plan.resourceFilter.resources);
+    plan.resourceFilter.endpoints = asArray(plan.resourceFilter.endpoints)
+      .map((e) => ({ resource: String(e?.resource || ''), endpoint: String(e?.endpoint || '').trim() }))
+      .filter((e) => e.resource && e.endpoint);
     plan.terms = { ...defaultPlan().terms, ...(p.terms || {}) };
     plan.usageStatement = { ...defaultPlan().usageStatement, ...(p.usageStatement || {}) };
     plan.pricing = { ...defaultPlan().pricing, ...(p.pricing || {}) };
@@ -500,7 +525,19 @@ export function validateDraft(draft) {
       errors.push({ path: `resources[${i}].exact`, message: `resource "${r.name}": its backend adds its own paths under ${r.path} — the resource matches its path and what is under it, not its path exactly` });
     if (r.methods?.length && ['ai', 'events'].includes(served?.kind))
       warnings.push({ path: `resources[${i}].methods`, code: 'typed_methods', message: `resource "${r.name}": its backend answers several methods under ${r.path} (GET and POST) — only ${r.methods.join(', ')} reach it` });
+    // the endpoints of its plugin it opens to the public: endpoints of its backend, of a kind that has some
+    if (r.publicEndpoints.length) {
+      const known = new Set(pluginEndpoints(served).map(endpointKey));
+      if (!known.size) errors.push({ path: `resources[${i}].publicEndpoints`, message: `resource "${r.name}": only the resources of an AI inference or event broker backend open some of its endpoints — make the whole resource public` });
+      else
+        r.publicEndpoints
+          .filter((e) => !known.has(e))
+          .forEach((e) => errors.push({ path: `resources[${i}].publicEndpoints`, message: `resource "${r.name}": ${e} is not an endpoint of its backend` }));
+    }
   });
+  const pa = d.publicAccess;
+  if (pa.rateLimit.enabled && !(Number(pa.rateLimit.calls) > 0 && Number(pa.rateLimit.windowMs) > 0))
+    errors.push({ path: 'publicAccess.rateLimit', message: 'the rate limit of the public endpoints is a number of calls, more than zero, over a window' });
   d.flows.forEach((f) =>
     f.plugins.forEach((p) => {
       if (p.group && !p.version) errors.push({ path: `flows[${f.name}]`, message: `flow "${f.name}" references a policy group without pinning a version` });
@@ -509,11 +546,15 @@ export function validateDraft(draft) {
   );
   const served = d.plans.filter((p) => SERVED_STATUSES.includes(p.status));
   if (!served.length)
-    warnings.push({
-      path: 'plans',
-      code: 'no_served_plan',
-      message: 'no published plan: the gateway refuses every call to this api. Publish a plan — a keyless one if the api is meant to be open.',
-    });
+    warnings.push(
+      publicSurface(d).any
+        ? { path: 'plans', code: 'only_public', message: 'no published plan: only the public resources and endpoints of this api answer, without a credential.' }
+        : {
+            path: 'plans',
+            code: 'no_served_plan',
+            message: 'no published plan: the gateway refuses every call to this api. Publish a plan — a keyless one if the api is meant to be open.',
+          }
+    );
   d.plans.forEach((p, i) => {
     if (!AUTH_KINDS.includes(p.auth.kind)) errors.push({ path: `plans[${i}].auth.kind`, message: 'unknown auth kind' });
     aiBudgetProblems(p, d.type).forEach((message) => errors.push({ path: `plans[${i}].aiBudget`, message }));
@@ -591,8 +632,15 @@ export function validateDraft(draft) {
     }
     if (p.flowRef && !d.flows.find((f) => f.id === p.flowRef))
       errors.push({ path: `plans[${i}].flowRef`, message: `plan "${p.name}" references an unknown flow` });
-    if (p.resourceFilter.mode === 'only' && !p.resourceFilter.resources.length)
+    if (p.resourceFilter.mode === 'only' && !p.resourceFilter.resources.length && !p.resourceFilter.endpoints.length)
       errors.push({ path: `plans[${i}].resourceFilter`, message: `plan "${p.name}" filters resources but allows none` });
+    // the endpoints of the plugin of a typed backend it gives access to, by their resource
+    p.resourceFilter.endpoints.forEach((e) => {
+      const r = d.resources.find((x) => x.id === e.resource);
+      const known = r ? pluginEndpoints(d.backends.find((b) => b.id === r.backendId)).map(endpointKey) : [];
+      if (!r) errors.push({ path: `plans[${i}].resourceFilter.endpoints`, message: `plan "${p.name}" gives access to ${e.endpoint} of an unknown resource` });
+      else if (!known.includes(e.endpoint)) errors.push({ path: `plans[${i}].resourceFilter.endpoints`, message: `plan "${p.name}": ${e.endpoint} is not an endpoint of the backend of resource "${r.name}"` });
+    });
     const usage = p.pricing.usage;
     if (usage.enabled) {
       if (p.pricing.kind !== 'paid') errors.push({ path: `plans[${i}].pricing.usage`, message: `plan "${p.name}": a usage price is the price of a paid plan` });
@@ -697,10 +745,27 @@ export function parseSpec(text) {
 // kind, then the order of the plans between plans of the same kind
 export function resolutionOrder(draft) {
   const d = normalizeDraft(draft);
-  return d.plans
-    .filter((p) => SERVED_STATUSES.includes(p.status))
-    .map((p) => ({ id: p.id, name: p.name, kind: p.auth.kind, status: p.status, index: AUTH_KIND_ORDER[p.auth.kind] ?? 999, selection: p.selection }))
-    .sort((a, b) => a.index - b.index);
+  // the plan of the public resources and endpoints first among the keyless plans: its selection keeps it
+  // to their paths
+  const pub = publicSurface(d).any ? [{ id: PUBLIC_PLAN_ID, name: 'Public endpoints', kind: 'keyless', status: 'published', index: AUTH_KIND_ORDER.keyless, selection: [], derived: true }] : [];
+  return [
+    ...pub,
+    ...d.plans
+      .filter((p) => SERVED_STATUSES.includes(p.status))
+      .map((p) => ({ id: p.id, name: p.name, kind: p.auth.kind, status: p.status, index: AUTH_KIND_ORDER[p.auth.kind] ?? 999, selection: p.selection })),
+  ].sort((a, b) => a.index - b.index);
+}
+
+// the plan the product derives for the public resources and endpoints of an api: keyless, kept to their
+// paths by a selection, restricted to them
+export const PUBLIC_PLAN_ID = 'apim_public';
+
+// the public resources of an api, and the endpoints of the plugins of the others it opens
+export function publicSurface(draft) {
+  const enabled = draft.resources.filter((r) => r.enabled !== false);
+  const resources = enabled.filter((r) => r.public);
+  const endpoints = enabled.filter((r) => !r.public).flatMap((r) => (r.publicEndpoints || []).map((endpoint) => ({ resource: r.id, endpoint })));
+  return { resources, endpoints, any: resources.length + endpoints.length > 0 };
 }
 
 // a transfer is only possible between plans of the same auth mechanism
