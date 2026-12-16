@@ -57,7 +57,7 @@ const capabilities = [
   },
 ];
 
-// the APIs the extensions of the gateway serve themselves, managed as any other
+// the APIs the extensions of the gateway serve themselves, managed as any other: after the capabilities, with them
 const apiTypes = [
   {
     kicker: 'AI inference APIs',
@@ -136,36 +136,9 @@ function Hero() {
   );
 }
 
-function ApiTypes() {
-  return (
-    <section className={styles.section}>
-      <div className="container">
-        <div className={styles.sectionTag}>Beyond HTTP</div>
-        <Heading as="h2" className={styles.sectionTitle}>
-          AI, MCP and event APIs
-        </Heading>
-        <p className={styles.sectionLede}>
-          Beside the HTTP APIs, the APIs the extensions of Otoroshi serve themselves: described, sold through plans,
-          subscribed to, documented and measured like the others — what their plans count is what they sell.
-        </p>
-        <div className={styles.grid}>
-          {apiTypes.map((c) => (
-            <Link className={`${styles.card} ${styles.cardLink}`} to={c.to} key={c.kicker}>
-              <div className={styles.cardKicker}>{c.kicker}</div>
-              <div className={styles.cardTitle}>{c.title}</div>
-              <p className={styles.cardBody}>{c.body}</p>
-              <span className={styles.cardMore}>Read more →</span>
-            </Link>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
 function Layers() {
   return (
-    <section className={`${styles.section} ${styles.sectionAlt}`}>
+    <section className={styles.section}>
       <div className="container">
         <div className={styles.sectionTag}>How it works</div>
         <Heading as="h2" className={styles.sectionTitle}>
@@ -191,7 +164,7 @@ function Layers() {
 
 function Capabilities() {
   return (
-    <section className={styles.section}>
+    <section className={`${styles.section} ${styles.sectionAlt}`}>
       <div className="container">
         <div className={styles.sectionTag}>Capabilities</div>
         <Heading as="h2" className={styles.sectionTitle}>
@@ -210,6 +183,24 @@ function Capabilities() {
             </div>
           ))}
         </div>
+        {/* beside the HTTP APIs, the APIs the extensions of the gateway serve: each one its article */}
+        <Heading as="h3" className={styles.subTitle}>
+          Beyond HTTP: AI, MCP and event APIs
+        </Heading>
+        <p className={styles.sectionLede}>
+          The APIs the extensions of Otoroshi serve themselves, described, sold through plans, subscribed to, documented
+          and measured like the others — what their plans count is what they sell.
+        </p>
+        <div className={styles.grid}>
+          {apiTypes.map((c) => (
+            <Link className={`${styles.card} ${styles.cardLink}`} to={c.to} key={c.kicker}>
+              <div className={styles.cardKicker}>{c.kicker}</div>
+              <div className={styles.cardTitle}>{c.title}</div>
+              <p className={styles.cardBody}>{c.body}</p>
+              <span className={styles.cardMore}>Read more →</span>
+            </Link>
+          ))}
+        </div>
       </div>
     </section>
   );
@@ -217,7 +208,7 @@ function Capabilities() {
 
 function Start() {
   return (
-    <section className={`${styles.section} ${styles.sectionAlt}`}>
+    <section className={styles.section}>
       <div className="container">
         <div className={styles.sectionTag}>Get going</div>
         <Heading as="h2" className={styles.sectionTitle}>
@@ -243,7 +234,6 @@ export default function Home() {
       description="The API management console and developer portal for the Otoroshi API gateway: products, plans, subscriptions, credentials, a developer portal per workspace, analytics and GitOps.">
       <Hero />
       <main>
-        <ApiTypes />
         <Layers />
         <Capabilities />
         <Start />

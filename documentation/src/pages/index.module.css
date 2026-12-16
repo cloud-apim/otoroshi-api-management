@@ -116,6 +116,11 @@
   margin: 0 0 2rem;
 }
 
+.subTitle {
+  font-size: clamp(1.15rem, 2.2vw, 1.4rem);
+  margin: 2.6rem 0 0.5rem;
+}
+
 .grid {
   display: grid;
   gap: 1rem;
