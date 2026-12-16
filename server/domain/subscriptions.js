@@ -961,6 +961,21 @@ export async function setSubscriptionOverrides(ctx, sub, input = {}, { dryRun = 
   return { ...(await db`select * from subscriptions where id = ${sub.id}`)[0], resync };
 }
 
+// what a subscription spent of its AI budget in the current period, back to zero; a top-up given; its
+// top-ups taken back — on the gateway, on the counter of this subscription only, audited
+const budgetActions = {
+  reset: ['resetSubscriptionBudget', 'subscription.budget.reset', (sub, r) => `AI budget ${r.budget}: what subscription ${sub.id} spent in the current period reset`],
+  top_up: ['topUpSubscriptionBudget', 'subscription.budget.top_up', (sub, r) => `AI budget ${r.budget}: a top-up given to subscription ${sub.id} for the current period`],
+  cancel_top_ups: ['cancelSubscriptionTopUps', 'subscription.budget.top_ups_cancelled', (sub, r) => `AI budget ${r.budget}: the top-ups of subscription ${sub.id} in the current period taken back`],
+};
+export async function budgetAction(ctx, sub, what) {
+  const [fn, action, summary] = budgetActions[what] || [];
+  if (!fn) throw badRequest(`unknown budget action ${what}`);
+  const result = await (await import('../otoroshi/ai-budgets.js'))[fn](sub);
+  await audit(ctx, { action, workspaceId: sub.workspace_id, entityKind: 'subscription', entityId: sub.id, summary: summary(sub, result) });
+  return result;
+}
+
 export async function resync(ctx, sub) {
   return enqueue('sync_subscription', { subscription_id: sub.id }, { dedupeKey: `sub:${sub.id}` });
 }

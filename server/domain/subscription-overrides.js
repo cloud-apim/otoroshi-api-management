@@ -12,7 +12,7 @@
 // Pure.
 
 import { accessProblems, accessSummary, effectiveAccess, normalizeAccess, normalizeAccessOverride } from './plan-access.js';
-import { AI_BUDGET_PERIODS, normalizeAiBudget } from './ai-budgets.js';
+import { AI_BUDGET_PERIODS, normalizeAiBudget, topUpsProblems } from './ai-budgets.js';
 import { normalizeEventsQuota, normalizeToolsQuota } from './typed-quotas.js';
 
 const given = (v) => v !== undefined && v !== null && typeof v === 'object';
@@ -46,6 +46,7 @@ export function overridesProblems(overrides, draft, plan) {
     if (type !== 'ai') out.push('an AI budget is for a subscription to an AI inference API');
     else if (Number.isNaN(o.aiBudget.tokens) || Number.isNaN(o.aiBudget.usd)) out.push('its AI budget is a number of tokens or of dollars, more than zero');
     else if (o.aiBudget.tokens === null && o.aiBudget.usd === null) out.push('its AI budget says neither tokens nor dollars');
+    else out.push(...topUpsProblems(o.aiBudget.topUps));
   }
   if (o.toolsQuota) {
     if (type !== 'mcp') out.push('quotas of tool calls are for a subscription to an MCP server');
@@ -114,7 +115,7 @@ export function ownLimitsSummary(overrides) {
   const out = {};
   if (o.rateLimit) out.rate_limit = o.rateLimit.enabled ? { calls: o.rateLimit.calls, window_ms: o.rateLimit.windowMs } : null;
   if (o.quota) out.quota = { daily: o.quota.daily, monthly: o.quota.monthly };
-  if (o.aiBudget) out.ai_budget = { mode: 'described', period: o.aiBudget.period, tokens: o.aiBudget.tokens, usd: o.aiBudget.usd, blocking: o.aiBudget.action === 'block' };
+  if (o.aiBudget) out.ai_budget = { mode: 'described', period: o.aiBudget.period, tokens: o.aiBudget.tokens, usd: o.aiBudget.usd, blocking: o.aiBudget.action === 'block', ...(o.aiBudget.topUps?.max ? { top_ups: o.aiBudget.topUps } : {}) };
   if (o.toolsQuota) out.typed_quota = { tools: pick(o.toolsQuota) };
   if (o.eventsQuota) out.typed_quota = { published: pick(o.eventsQuota.published), consumed: pick(o.eventsQuota.consumed) };
   return Object.keys(out).length ? out : null;

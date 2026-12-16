@@ -705,7 +705,7 @@ r.post('/subscriptions/:sub/credentials/:cred/rotate', async ({ ctx, params }) =
 r.get('/subscriptions/:sub/budget', async ({ ctx, params }) => {
   const sub = await mySub(ctx, params.sub);
   const { subscriptionBudget } = await import('../otoroshi/ai-budgets.js');
-  return subscriptionBudget(sub);
+  return subscriptionBudget(sub, { forConsumer: true });
 });
 
 // live consumption as the gateway counts it, read-only and never on the request path

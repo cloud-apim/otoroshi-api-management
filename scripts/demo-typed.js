@@ -114,16 +114,17 @@ if (served.ai && ws.portal?.aiSpend === undefined) {
   console.log('default   the portal shows the consumers the spend of their AI calls');
 }
 
-// the plan of the AI API gives each subscription an AI budget: tokens a day
+// the plan of the AI API gives each subscription an AI budget: tokens a day, and top-ups
 if (served.ai) {
   const assistant = (await call('GET', `/workspaces/${WS}/apis?type=ai`)).find((a) => a.name === 'Assistant');
   if (assistant) {
     const { draft } = await call('GET', `/workspaces/${WS}/apis/${assistant.id}`);
-    if (draft.plans[0] && draft.plans[0].aiBudget?.mode !== 'described') {
-      draft.plans[0] = { ...draft.plans[0], aiBudget: { mode: 'described', tokens: 5000, period: 'day', action: 'block' } };
+    // two top-ups of 2000 tokens a day, given from the panel of a subscription
+    if (draft.plans[0] && (draft.plans[0].aiBudget?.mode !== 'described' || !draft.plans[0].aiBudget?.topUps?.max)) {
+      draft.plans[0] = { ...draft.plans[0], aiBudget: { mode: 'described', tokens: 5000, period: 'day', action: 'block', topUps: { max: 2, tokens: 2000 } } };
       await call('PUT', `/workspaces/${WS}/apis/${assistant.id}/draft`, draft);
-      await call('POST', `/workspaces/${WS}/apis/${assistant.id}/publish`, { comment: 'an AI budget for each subscription', deploy: true });
-      console.log('default   Assistant: 5000 tokens a day for each subscription');
+      await call('POST', `/workspaces/${WS}/apis/${assistant.id}/publish`, { comment: 'an AI budget for each subscription, and its top-ups', deploy: true });
+      console.log('default   Assistant: 5000 tokens a day for each subscription, two top-ups of 2000');
     }
   }
 }

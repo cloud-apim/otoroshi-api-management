@@ -5,7 +5,9 @@
 // budget (`ai_budget_ref` in their metadata), the way the extension binds a budget to the keys.
 //
 // The extension counts a budget over cycles of an hour, a day or a year from its start: a week is 7 days
-// and a month 30 days, counted from a fixed date. Pure.
+// and a month 30 days, counted from a fixed date. A budget may offer top-ups: in a period, a subscription
+// may be given some, each adding tokens or dollars to what it may spend until the period ends (the
+// extensions of a budget of the LLM extension). Pure.
 
 export const AI_BUDGETS = 'ai-gateway.extensions.cloud-apim.com/ai-budgets';
 export const AI_BUDGET_MODES = ['none', 'described', 'reference'];
@@ -19,7 +21,18 @@ const END = '2100-01-01T00:00:00.000Z';
 const positive = (v) => (v === null || v === undefined || v === '' ? null : Number(v) > 0 ? Number(v) : NaN);
 
 export function defaultAiBudget() {
-  return { mode: 'none', ref: '', period: 'month', tokens: null, usd: null, action: 'block' };
+  return { mode: 'none', ref: '', period: 'month', tokens: null, usd: null, action: 'block', topUps: defaultTopUps() };
+}
+
+// none by default: max, how many a subscription may be given in a period; tokens and usd, what each adds
+export function defaultTopUps() {
+  return { max: 0, tokens: null, usd: null };
+}
+
+function normalizeTopUps(input) {
+  const t = { ...defaultTopUps(), ...(input || {}) };
+  const max = Math.max(0, Math.floor(Number(t.max) || 0));
+  return max ? { max, tokens: positive(t.tokens), usd: positive(t.usd) } : defaultTopUps();
 }
 
 export function normalizeAiBudget(input = {}) {
@@ -31,6 +44,7 @@ export function normalizeAiBudget(input = {}) {
     tokens: positive(b.tokens),
     usd: positive(b.usd),
     action: b.action === 'soft' ? 'soft' : 'block',
+    topUps: normalizeTopUps(b.topUps),
   };
 }
 
@@ -45,9 +59,36 @@ export function aiBudgetProblems(plan, type) {
     const out = [];
     if (Number.isNaN(b.tokens) || Number.isNaN(b.usd)) out.push(`${at}: an AI budget is a number of tokens or of dollars, more than zero`);
     else if (b.tokens === null && b.usd === null) out.push(`${at}: its AI budget says neither tokens nor dollars`);
+    out.push(...topUpsProblems(b.topUps).map((m) => `${at}: ${m}`));
     return out;
   }
   return [];
+}
+
+// what is wrong with the top-ups of a budget
+export function topUpsProblems(t) {
+  if (!t?.max) return [];
+  if (Number.isNaN(t.tokens) || Number.isNaN(t.usd)) return ['a top-up of its AI budget adds a number of tokens or of dollars, more than zero'];
+  if (t.tokens === null && t.usd === null) return ['a top-up of its AI budget adds neither tokens nor dollars'];
+  return [];
+}
+
+// the extensions of an AiBudget, from the top-ups it offers: none when it offers none
+export function budgetExtensions(t) {
+  if (!t?.max) return {};
+  return { extensions: { enabled: true, max_per_cycle: t.max, limits: { ...(t.tokens ? { total_tokens: Math.round(t.tokens) } : {}), ...(t.usd ? { total_usd: t.usd } : {}) } } };
+}
+
+// The period a budget counts in now, as the extension computes its cycles: from its start, one duration
+// after the other — { start, end } as dates, none for a budget without a duration
+const DURATION_HOURS = { hour: 1, day: 24, year: 24 * 365 };
+export function budgetPeriod(budget, now = Date.now()) {
+  const hours = (budget?.duration?.value || 0) * (DURATION_HOURS[budget?.duration?.unit] || 0);
+  const start = Date.parse(budget?.start_at || '');
+  if (!hours || Number.isNaN(start)) return null;
+  const slice = hours * 3600000;
+  const index = now <= start ? 0 : Math.max(0, Math.ceil((now - start) / slice) - 1);
+  return { start: new Date(start + index * slice).toISOString(), end: new Date(start + (index + 1) * slice).toISOString() };
 }
 
 export const derivedBudgetId = (apiId, planId) => `apim_budget_${apiId}_${planId}`;
@@ -101,6 +142,7 @@ export function derivedBudget(api, plan, metadata, location = null) {
       partition_by: SUBSCRIPTION_PARTITION,
     },
     action_on_exceed: { mode: b.action, alert_on_exceed: true, alert_on_almost_exceed: true, alert_on_almost_exceed_percentage: 80 },
+    ...budgetExtensions(b.topUps),
   };
 }
 
@@ -113,6 +155,7 @@ export function comparableBudget(e) {
     partition_by: e.scope?.partition_by || null,
     from_key: !!e.scope?.extract_from_apikey_meta,
     action: e.action_on_exceed?.mode || 'soft',
+    top_ups: e.extensions?.enabled ? { max: e.extensions.max_per_cycle ?? 1, tokens: e.extensions.limits?.total_tokens ?? null, usd: e.extensions.limits?.total_usd ?? null } : null,
   };
 }
 
@@ -120,5 +163,5 @@ export function comparableBudget(e) {
 export function budgetSummary(plan) {
   const b = normalizeAiBudget(plan.aiBudget);
   if (b.mode !== 'described') return b.mode === 'reference' ? { mode: 'reference' } : null;
-  return { mode: 'described', period: b.period, tokens: b.tokens, usd: b.usd, blocking: b.action === 'block' };
+  return { mode: 'described', period: b.period, tokens: b.tokens, usd: b.usd, blocking: b.action === 'block', ...(b.topUps.max ? { top_ups: b.topUps } : {}) };
 }

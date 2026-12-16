@@ -145,6 +145,11 @@ ${SETUP_HELP}
                                        what a subscription has of its own instead of its plan — the models, tools,
                                        scopes, channels its keys may use, its rate limit, quotas, AI budget (its
                                        quotas of tool calls and events with -f); without an option, what applies
+  subscriptions budget <ws> <id> [--reset] [--top-up] [--cancel-top-ups]
+                                       its AI budget in the current period: what it spent of what it may spend,
+                                       when the period ends, its top-ups, its calls by model; --reset: what it
+                                       spent back to zero; --top-up: one more top-up, as its budget offers;
+                                       --cancel-top-ups: its top-ups of the period taken back
   subscriptions accept|reject|suspend|resume|close <ws> <id> [--message m]
   subscriptions resync <ws> <id>       project the subscription on the gateway again
   subscriptions ending <ws> <id> <date|none>   the end date of a subscription (past: it expires; none: renewed)
@@ -963,6 +968,27 @@ async function main() {
       if (['accept', 'reject', 'suspend', 'resume', 'close', 'resync'].includes(sub)) {
         const r = await call('POST', `${ws(a1)}/subscriptions/${need(a2, '<id>')}/${sub}`, { message: flags.message || '' });
         return console.log(`subscription ${r.id || a2}: ${r.status || 'done'}`);
+      }
+      if (sub === 'budget') {
+        const id = need(a2, '<id>');
+        const base = `${ws(a1)}/subscriptions/${id}/budget`;
+        if (flags.reset) await call('POST', `${base}/reset`);
+        if (flags['top-up']) await call('POST', `${base}/top-ups`);
+        if (flags['cancel-top-ups']) await call('DELETE', `${base}/top-ups`);
+        const b = await call('GET', base);
+        if (OUTPUT !== 'table') return print(b);
+        if (!b.budget) return console.log(`subscription ${id}: no AI budget`);
+        const c = b.consumption;
+        const line = (k, v) => (v?.allowed ? `${k}: ${v.used} of ${v.allowed} (${v.remaining} left)` : v ? `${k}: ${v.used}, no limit` : null);
+        console.log(`${b.budget.name || b.budget.id} (${b.budget.source}, ${b.budget.blocking ? 'refused over it' : 'served over it'})`);
+        if (b.period) console.log(`period: ${b.period.start} → ${b.period.end}`);
+        console.log(c ? [line('tokens', c.tokens), line('dollars', c.usd)].filter(Boolean).join(' · ') : 'the gateway does not say what it spent');
+        if (b.budget.top_ups || c?.top_ups?.taken) console.log(`top-ups: ${c?.top_ups?.taken || 0}${b.budget.top_ups ? ` of ${b.budget.top_ups.max}` : ''}`);
+        if (b.usage) {
+          console.log(`calls this period: ${b.usage.calls} · ${b.usage.input_tokens} tokens in, ${b.usage.output_tokens} out · $${b.usage.usd.toFixed(4)}`);
+          if (b.usage.models.length) print(b.usage.models, [['model', 'model'], ['provider', 'provider'], ['calls', 'calls'], ['tokens', (m) => m.input_tokens + m.output_tokens], ['usd', (m) => m.usd.toFixed(4)]]);
+        }
+        return;
       }
       if (sub === 'usage') {
         const u = await call('GET', `${ws(a1)}/subscriptions/${need(a2, '<id>')}/usage`);

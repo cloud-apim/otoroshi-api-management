@@ -173,37 +173,211 @@ function EndDate({ s, busy, act }) {
   );
 }
 
-// what a subscription spent of the AI budget of its plan, as the gateway counts it: nothing for a plan
-// without one
-function SubscriptionBudget({ id }) {
-  const { wapi } = useWs();
-  const state = useLoad(() => wapi.get(`/subscriptions/${id}/budget`).catch(() => null), [id]);
+// how long until a date, in the largest unit that says it
+function untilText(d) {
+  const s = (new Date(d).getTime() - Date.now()) / 1000;
+  if (s <= 0) return tr('now');
+  if (s < 3600) return tr('in {0} min', [Math.max(1, Math.round(s / 60))]);
+  if (s < 86400 * 2) return tr('in {0} h', [Math.round(s / 3600)]);
+  return tr('in {0} days', [Math.round(s / 86400)]);
+}
+// dollars to the cent — a call to a model often costs less: four decimals then
+const money = (v) => {
+  const n = Number(v || 0);
+  return n > 0 && n < 0.01 ? `$${n.toFixed(4)}` : `$${(Math.round(n * 100) / 100).toLocaleString()}`;
+};
+const PERIOD_LABELS = () => ({ '1 hour': tr('an hour'), '1 day': tr('a day'), '7 day': tr('a week'), '30 day': tr('a month'), '1 year': tr('a year') });
+
+// The AI budget of a subscription to an AI inference API — its plan's or its own: what it spent in the
+// current period against what it may spend, as the gateway counts it; when the period ends; what its calls
+// cost, model by model, as the product received them; where the budget is described; and, for who manages
+// the API, its consumption reset, a top-up given, its top-ups taken back — on its counter only
+function SubscriptionBudget({ sub }) {
+  const { wapi, slug } = useWs();
+  const toast = useToast();
+  const confirm = useConfirm();
+  const [busy, setBusy] = useState(false);
+  const state = useLoad(() => wapi.get(`/subscriptions/${sub.id}/budget`).catch(() => null), [sub.id]);
   const b = state.data;
   if (!b?.budget) return null;
-  const line = (label, used, allowed, money) => {
-    const pct = allowed ? Math.min(100, (100 * used) / allowed) : 0;
+  const { budget, consumption: c, period, usage, actions = {} } = b;
+  const line = (label, v, isMoney) => {
+    const pct = v.allowed ? Math.min(100, (100 * v.used) / v.allowed) : 0;
+    const f = isMoney ? money : fmtNumber;
     return (
       <div key={label}>
         <div className="row small">
           <span className="grow">{label}</span>
-          <span className="muted">{tr('{0} of {1}', [money ? `$${Math.round(used * 100) / 100}` : fmtNumber(used), money ? `$${allowed}` : fmtNumber(allowed)])}</span>
+          <span className="muted">
+            {tr('{0} of {1}', [f(v.used), f(v.allowed)])} · {v.remaining > 0 ? tr('{0} left', [f(v.remaining)]) : tr('none left')}
+          </span>
         </div>
-        <div className="meter" role="meter" aria-valuemin={0} aria-valuemax={allowed} aria-valuenow={used} aria-label={label}>
-          <div style={{ width: `${pct}%`, background: pct > 90 ? 'var(--negative)' : pct > 70 ? 'var(--warning)' : 'var(--accent)' }} />
+        <div className="meter" role="meter" aria-valuemin={0} aria-valuemax={v.allowed} aria-valuenow={v.used} aria-label={label}>
+          <div style={{ width: `${pct}%`, background: pct >= 100 ? 'var(--negative)' : budget.alert_at && pct >= budget.alert_at ? 'var(--warning)' : 'var(--accent)' }} />
         </div>
       </div>
     );
   };
+  const act = async (what, method, path, done, ask) => {
+    if (ask && !(await confirm(ask))) return;
+    setBusy(true);
+    try {
+      await wapi[method](`/subscriptions/${sub.id}/budget/${path}`);
+      toast(done);
+      state.reload();
+    } catch (e) {
+      toast(errorMessage(e), 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const periodLabel = budget.period ? PERIOD_LABELS()[`${budget.period.value} ${budget.period.unit}`] || `${budget.period.value} ${budget.period.unit}` : null;
+  const source = { own: tr('its own'), plan: tr('its plan’s'), reference: tr('a budget of the gateway, its plan’s') }[budget.source];
+  const added = c?.top_ups?.added || {};
   return (
-    <div className="col gap-6">
-      <div className="row">
+    <div className="panel col gap-8">
+      <div className="row wrap gap-6">
         <div className="label grow">{tr('AI budget')}</div>
-        <span className="faint tiny mono">{b.budget.id}</span>
+        <button className="btn sm ghost" onClick={state.reload} disabled={state.loading} title={tr('read it again from the gateway')}>
+          <Icon name="refresh" size={14} />
+        </button>
       </div>
-      {b.budget.missing && <p className="negative-text small">{tr('The gateway no longer has this budget.')}</p>}
-      {!b.budget.missing && !b.consumption && <p className="faint small">{tr('The gateway does not say what this subscription spent: the budget counts its consumers otherwise.')}</p>}
-      {b.consumption?.tokens.allowed ? line(tr('Tokens'), b.consumption.tokens.used, b.consumption.tokens.allowed, false) : null}
-      {b.consumption?.usd.allowed ? line(tr('Dollars'), b.consumption.usd.used, b.consumption.usd.allowed, true) : null}
+      <div className="row wrap gap-6 small">
+        <span className="bold">{budget.name || budget.id}</span>
+        {source && <Badge>{source}</Badge>}
+        {!budget.missing && <Badge kind={budget.blocking ? 'warning' : 'info'}>{budget.blocking ? tr('refused over it') : tr('counted, served over it')}</Badge>}
+      </div>
+      <div className="row wrap gap-12 small">
+        {budget.source === 'own' && <span className="muted">{tr('Edit it in its Limits, above.')}</span>}
+        {budget.source === 'plan' && (
+          <Link className="link" to={`/ws/${slug}/apis/${sub.api_id}/plans?plan=${encodeURIComponent(sub.plan_id)}&section=limits`}>
+            {tr('Edit it in plan {0}', [budget.plan_name || sub.plan_id])}
+          </Link>
+        )}
+        {budget.source === 'reference' && <span className="muted">{tr('Shared by its plan with the subscriptions of other plans or APIs: edited on the gateway.')}</span>}
+        <OtoroshiLink kind="aiBudget" args={[budget.id]} />
+      </div>
+      {budget.missing && <p className="negative-text small">{tr('The gateway no longer has this budget.')}</p>}
+      {period && (
+        <p className="small muted" style={{ margin: 0 }}>
+          {periodLabel ? tr('Counted over {0}.', [periodLabel]) + ' ' : ''}
+          {tr('This period: since {0}, until {1} — reset {2}.', [fmtDate(period.start), fmtDate(period.end), untilText(period.end)])}
+        </p>
+      )}
+      {!budget.missing && !c && <p className="faint small">{tr('The gateway does not say what this subscription spent: the budget counts its consumers otherwise.')}</p>}
+      {c?.tokens.allowed ? line(tr('Tokens'), c.tokens, false) : null}
+      {c?.usd.allowed ? line(tr('Dollars'), c.usd, true) : null}
+      {c && !c.tokens.allowed && !c.usd.allowed && <p className="small muted">{tr('{0} tokens and {1} spent, no limit.', [fmtNumber(c.tokens.used), money(c.usd.used)])}</p>}
+      {(budget.top_ups || c?.top_ups?.taken > 0) && (
+        <p className="small muted" style={{ margin: 0 }}>
+          {budget.top_ups ? tr('Top-ups: {0} of {1} given this period.', [c?.top_ups?.taken || 0, budget.top_ups.max]) : tr('Top-ups: {0} given this period.', [c.top_ups.taken])}{' '}
+          {added.tokens || added.usd ? tr('They add {0}.', [[added.tokens ? tr('{0} tokens', [fmtNumber(added.tokens)]) : null, added.usd ? money(added.usd) : null].filter(Boolean).join(' · ')]) : ''}
+        </p>
+      )}
+      {budget.alert_at && <p className="faint tiny" style={{ margin: 0 }}>{tr('The gateway raises an alert at {0}% of a limit, and once it is spent.', [budget.alert_at])}</p>}
+      {c?.kinds?.length > 1 && (
+        <div className="table-wrap">
+          <table className="table small">
+            <thead>
+              <tr>
+                <th>{tr('Spent on')}</th>
+                <th className="num">{tr('Tokens')}</th>
+                <th className="num">{tr('Dollars')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {c.kinds.map((k) => (
+                <tr key={k.kind}>
+                  <td>{tr(k.kind)}</td>
+                  <td className="num">{fmtNumber(k.tokens)}</td>
+                  <td className="num">{money(k.usd)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {usage && (
+        <div className="col gap-4">
+          <div className="small">
+            {tr('Its calls this period, as the product received them: {0} calls, {1} tokens in, {2} out, {3}.', [fmtNumber(usage.calls), fmtNumber(usage.input_tokens), fmtNumber(usage.output_tokens), money(usage.usd)])}
+          </div>
+          {usage.models.length > 0 && (
+            <div className="table-wrap">
+              <table className="table small">
+                <thead>
+                  <tr>
+                    <th>{tr('Model')}</th>
+                    <th className="num">{tr('Calls')}</th>
+                    <th className="num">{tr('Tokens')}</th>
+                    <th className="num">{tr('Dollars')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {usage.models.slice(0, 5).map((m) => (
+                    <tr key={`${m.provider}/${m.model}`}>
+                      <td className="mono small">{m.model || '—'}</td>
+                      <td className="num">{fmtNumber(m.calls)}</td>
+                      <td className="num">{fmtNumber(m.input_tokens + m.output_tokens)}</td>
+                      <td className="num">{money(m.usd)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {usage.models.length > 5 && <p className="faint tiny">{tr('and {0} more models', [usage.models.length - 5])}</p>}
+            </div>
+          )}
+        </div>
+      )}
+      {(actions.reset || actions.top_up || actions.cancel_top_ups) && (
+        <div className="row wrap gap-8">
+          {actions.reset && (
+            <button
+              className="btn sm"
+              disabled={busy}
+              onClick={() =>
+                act('reset', 'post', 'reset', tr('Its consumption is reset'), {
+                  title: tr('Reset what it spent?'),
+                  message: tr('What this subscription spent of its AI budget in the current period goes back to zero, its top-ups with it: blocked, it may call again at once. The other subscriptions are not affected. It cannot be undone.'),
+                  confirmLabel: tr('Reset'),
+                })
+              }
+            >
+              <Icon name="refresh" size={14} /> {tr('Reset its consumption')}
+            </button>
+          )}
+          {actions.top_up && (
+            <button
+              className="btn sm"
+              disabled={busy}
+              onClick={() =>
+                act('top_up', 'post', 'top-ups', tr('Top-up given'), {
+                  title: tr('Give it a top-up?'),
+                  message: tr('It may spend {0} more until the period ends ({1}).', [[budget.top_ups.tokens ? tr('{0} tokens', [fmtNumber(budget.top_ups.tokens)]) : null, budget.top_ups.usd ? money(budget.top_ups.usd) : null].filter(Boolean).join(' · '), period ? fmtDate(period.end) : '—']),
+                  confirmLabel: tr('Give it'),
+                })
+              }
+            >
+              <Icon name="plus" size={14} /> {tr('Give a top-up')}
+            </button>
+          )}
+          {actions.cancel_top_ups && (
+            <button
+              className="btn sm danger"
+              disabled={busy}
+              onClick={() =>
+                act('cancel', 'del', 'top-ups', tr('Its top-ups are taken back'), {
+                  title: tr('Take its top-ups back?'),
+                  message: tr('What its top-ups of this period added is taken back: it may spend its budget only. They still count against the top-ups of the period.'),
+                  confirmLabel: tr('Take them back'),
+                })
+              }
+            >
+              {tr('Take its top-ups back')}
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -497,7 +671,7 @@ export function SubscriptionDrawer({ id, onClose, onChanged }) {
             </fieldset>
 
             {s.payment?.provider_subscription && <UsageReports id={s.id} />}
-            <SubscriptionBudget id={s.id} />
+            {s.api_type === 'ai' && <SubscriptionBudget sub={s} />}
 
             <div className="col gap-6">
               <div className="label">{tr('Credentials')}</div>

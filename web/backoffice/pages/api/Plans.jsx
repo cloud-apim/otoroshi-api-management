@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { useQuery } from '../../../shared/router.jsx';
 import { AUTH_LABELS, fmtNumber, fmtWindow } from '../../../shared/lib.js';
 import { Badge, Callout, Drawer, Empty, Field, Icon, Input, NumberInput, Seg, Select, Setting, StatusBadge, Switch, TagsInput, TextArea, Tabs, useLoad } from '../../../shared/ui.jsx';
 import { api as rootApi, useMetadataFields, useWs } from '../../context.jsx';
@@ -10,6 +11,7 @@ import { THREAT_DEFAULTS, ThreatProtection } from './PlanThreats.jsx';
 import { planText, resourceText } from './tabs.jsx';
 import { EndpointChecklist, usePluginEndpoints } from './public.jsx';
 import { AccessEditor, accessTabLabel, channelsOf, useAccessOptions } from './Access.jsx';
+import { TopUpsEditor } from './TopUps.jsx';
 import { ListToolbar, Pager, useLocalPaging } from '../../../shared/lists.jsx';
 import { tr, Tr } from '../../../shared/i18n.jsx';
 
@@ -143,7 +145,20 @@ export function PlansTab({ api, draft, setDraft, readOnly, order }) {
   const { slug, wapi } = useWs();
   const apiId = api?.id;
   const [editing, setEditing] = useState(null);
+  const [opened, setOpened] = useState(null);
   const [fieldsOpen, setFieldsOpen] = useState(false);
+  // a plan opened from a link elsewhere — the budget of a subscription: ?plan=<id>&section=<its tab>
+  const [params, setParams] = useQuery();
+  useEffect(() => {
+    const id = params.get('plan');
+    if (!id) return;
+    const found = draft.plans.find((p) => p.id === id);
+    if (found) {
+      setOpened(params.get('section'));
+      setEditing(found);
+    }
+    setParams({ plan: null, section: null });
+  }, []);
   const wsFields = useMetadataFields('subscription');
   // what deploying the saved draft would do to the keys of the subscriptions
   const keys = useLoad(() => (apiId ? wapi.get(`/apis/${apiId}/keys-impact`).catch(() => null) : Promise.resolve(null)), [apiId, api?.draft_updated_at]);
@@ -224,7 +239,7 @@ export function PlansTab({ api, draft, setDraft, readOnly, order }) {
           </>
         )}
       </div>
-      {editing && <PlanEditor value={editing} draft={draft} api={api} onSave={save} onClose={() => setEditing(null)} />}
+      {editing && <PlanEditor value={editing} draft={draft} api={api} section={opened} onSave={save} onClose={() => (setEditing(null), setOpened(null))} />}
       {fieldsOpen && (
         <ApiSubscriptionFields
           draft={draft}
@@ -437,6 +452,7 @@ function AiBudgetSetting({ value, budgets, onChange }) {
             </Field>
           </div>
           <Switch checked={b.action === 'block'} onChange={(v) => set({ action: v ? 'block' : 'soft' })} label={tr('Refuse the calls of a subscription that spent its budget (else they go on, and an alert is raised)')} />
+          <TopUpsEditor value={b.topUps} onChange={(v) => set({ topUps: v })} />
         </div>
       )}
       {b.mode === 'reference' && (
@@ -449,9 +465,9 @@ function AiBudgetSetting({ value, budgets, onChange }) {
   );
 }
 
-function PlanEditor({ value, draft, api, onSave, onClose }) {
+function PlanEditor({ value, draft, api, section: openedAt, onSave, onClose }) {
   const [p, setP] = useState(value);
-  const [section, setSection] = useState('general');
+  const [section, setSection] = useState(openedAt || 'general');
   // what the keys of an API of an extension may use: its models, its tools and scopes, its channels
   const rights = accessTabLabel(draft.type);
   const accessOptions = useAccessOptions(rights ? api?.id : null);

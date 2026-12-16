@@ -1585,12 +1585,17 @@ r.get('/workspaces/:ws/subscriptions/:sub/usage', async ({ ctx, params, query })
   return usageOf(sub.id, pageParams(query, { defaultLimit: 200 }));
 });
 
-// what the subscription spent of the AI budget of its plan, as the gateway counts it
+// what the subscription spent of its AI budget — its plan's or its own — in the current period, as the gateway
+// counts it, what its calls cost as the product received them, and what can be done to it
 r.get('/workspaces/:ws/subscriptions/:sub/budget', async ({ ctx, params }) => {
   const c = await ws(ctx, params);
   const sub = await subscriptions.getSubscription(c.workspace.id, params.sub);
+  const api = await apis.getApi(c.workspace.id, sub.api_id);
   const { subscriptionBudget } = await import('../otoroshi/ai-budgets.js');
-  return subscriptionBudget(sub);
+  const b = await subscriptionBudget(sub);
+  // the actions, for who may manage the api
+  const manage = await apis.requireManageApi(c, api).then(() => true, () => false);
+  return b.actions && !manage ? { ...b, actions: { reset: false, top_up: false, cancel_top_ups: false } } : b;
 });
 
 const subAction = (fn) => async ({ ctx, params, body, query }) => {
@@ -1614,6 +1619,11 @@ r.post('/workspaces/:ws/subscriptions/:sub/transfer/decision', subAction((c, s, 
 r.post('/workspaces/:ws/subscriptions/:sub/renew', subAction((c, s) => subscriptions.renewSubscription(c, s)));
 r.post('/workspaces/:ws/subscriptions/:sub/renewal/decision', subAction((c, s, b) => subscriptions.answerRenewal(c, s, { accept: !!b.accept, message: b.message || '' })));
 r.post('/workspaces/:ws/subscriptions/:sub/resync', subAction((c, s) => subscriptions.resync(c, s)));
+// its AI budget, on the counter of this subscription: what it spent in the current period back to zero; a top-up
+// (as the budget says what one adds); its top-ups of the period taken back
+r.post('/workspaces/:ws/subscriptions/:sub/budget/reset', subAction((c, s) => subscriptions.budgetAction(c, s, 'reset')));
+r.post('/workspaces/:ws/subscriptions/:sub/budget/top-ups', subAction((c, s) => subscriptions.budgetAction(c, s, 'top_up')));
+r.delete('/workspaces/:ws/subscriptions/:sub/budget/top-ups', subAction((c, s) => subscriptions.budgetAction(c, s, 'cancel_top_ups')));
 // what deploying the draft of an api would do to the keys of its subscriptions
 r.get('/workspaces/:ws/apis/:api/keys-impact', async ({ ctx, params }) => {
   const c = await ws(ctx, params);

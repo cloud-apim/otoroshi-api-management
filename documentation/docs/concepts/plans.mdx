@@ -260,7 +260,9 @@ A plan of an AI inference API gives each of its subscriptions a budget: **Limits
   (30 days), a year, counted from a fixed date —, the calls of a subscription that spent its budget
   refused (or let through, with an alert). The product derives an `AiBudget` of the LLM extension
   from it (`apim_budget_<api>_<plan>`), reconciled with the plan, removed with it: each subscription
-  counts apart (`partition_by: ${apikey.metadata.apim_subscription_id}`).
+  counts apart (`partition_by: ${apikey.metadata.apim_subscription_id}`). It may offer **top-ups**: how
+  many a subscription may be given in a period, and what each adds — tokens, dollars — until the period
+  ends (`aiBudget.topUps`, `{"max": 1, "tokens": 200000}`; the `extensions` of the `AiBudget`).
 - **A budget of the gateway**: an `AiBudget` a platform team made, usable in the workspace (Workspace
   settings › Gateway entities). It applies to the subscriptions of the plan if it reads the keys
   that name it (`extract_from_apikey_meta`), and counts them by its own partition.
@@ -268,9 +270,37 @@ A plan of an AI inference API gives each of its subscriptions a budget: **Limits
 Either way the keys of the subscriptions of the plan name the budget (`ai_budget_ref` in their
 metadata), the way the extension binds a budget to the keys; a plan whose budget changes has its
 keys written again when it is deployed. A subscription that spent its budget is refused with a
-`400`, `budget exceeded`. The console shows what a subscription spent (its page, its subscription
-in the API), the portal what each one of the consumer spent (My apps › the quotas of a subscription),
-as the gateway counts it — `GET …/subscriptions/<sub>/budget`.
+`400`, `budget exceeded`. The portal shows the consumer what each of its subscriptions spent (My apps ›
+the quotas of a subscription), as the gateway counts it.
+
+#### The budget of a subscription
+
+The panel of a subscription to an AI inference API has its **AI budget** — its plan's or its own
+(`GET …/subscriptions/<sub>/budget`):
+
+- the budget, whose it is — its plan's (a link to it, in the plan editor), its own (in its Limits), or a
+  budget of the gateway its plan references —, refused or served over it, a link to it in Otoroshi;
+- the period it counts in now, when it ends, and so when what it spent goes back to zero;
+- what it spent of what it may spend, in tokens and in dollars, what is left, its top-ups of the period
+  and what they add, what it spent on beside the chat (embeddings, images…), the share at which the
+  gateway alerts — as the gateway counts it;
+- its calls of the period, model by model — calls, tokens, dollars —, as the product received them.
+
+Who manages the API acts on it, on the counter of this subscription only — its other subscriptions,
+and the other subscriptions of the plan, keep theirs; each action is audited:
+
+- **Reset its consumption**: what it spent in the current period, its top-ups with it, back to zero —
+  a subscription that spent its budget calls again at once (`POST …/budget/reset`,
+  `subscription.budget.reset`);
+- **Give a top-up**, when its budget offers some and the period has some left: it may spend that much
+  more until the period ends (`POST …/budget/top-ups`, `subscription.budget.top_up`);
+- **Take its top-ups back**: what they added is taken back; they still count against those of the period
+  (`DELETE …/budget/top-ups`, `subscription.budget.top_ups_cancelled`).
+
+A budget of the gateway that counts its consumers otherwise than by subscription says what it spent
+only, and is not acted on from here.
+
+![The AI budget of a subscription: its period, what is left, its calls by model, a reset](/img/screens/console-subscription-budget.png)
 
 ### Tool calls and events
 

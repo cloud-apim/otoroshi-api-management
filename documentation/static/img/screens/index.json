@@ -245,7 +245,7 @@
   },
   {
     "file": "console-subscription-budget.png",
-    "title": "A subscription of an AI inference API — what it spent of its budget, read from the gateway"
+    "title": "The AI budget of a subscription — its period, what it spent and has left, its top-ups, its calls by model; its consumption reset, a top-up given"
   },
   {
     "file": "console-ai-analytics.png",

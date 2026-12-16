@@ -111,7 +111,8 @@ calls, visibility, approval, terms, pricing —, and says what **each subscripti
   the subscription are **refused**, or let through with an **alert** of the extension. The product
   derives an `AiBudget` of the gateway from it (`apim_budget_<api>_<plan>`), counting **each
   subscription apart** (`partition_by: ${apikey.metadata.apim_subscription_id}`), reconciled with the
-  plan, compared by the drift detection, removed with it.
+  plan, compared by the drift detection, removed with it. It may offer **top-ups**: how many a subscription
+  may be given in a period, what each adds until the period ends.
 - **Referenced**: a budget of the gateway usable in the workspace, as the platform team wrote it —
   its own period, its own partition. It must read the keys that name it
   (`extract_from_apikey_meta`).
@@ -122,7 +123,10 @@ changes. The costs are the extension's, in dollars: see [spend and footprint](./
 
 **What a subscription spent** is read from the gateway, never on the request path: on the
 subscription in the console, in **My apps** on the portal beside its quotas, and with
-`GET …/subscriptions/<sub>/budget`.
+`GET …/subscriptions/<sub>/budget`. Its panel in the console says
+[the whole of it](../concepts/plans.mdx#the-budget-of-a-subscription) — the period and when it ends, what
+is left, its top-ups, its calls by model — and lets who manages the API reset its consumption, give it a
+top-up, or take its top-ups back.
 
 ![What a subscription spent of its budget](/img/screens/console-subscription-budget.png)
 

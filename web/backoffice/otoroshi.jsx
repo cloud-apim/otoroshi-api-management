@@ -18,6 +18,8 @@ export const OTOROSHI_PATHS = {
   jwtVerifier: (id) => `/bo/dashboard/jwt-verifiers/edit/${enc(id)}`,
   exporter: (id) => `/bo/dashboard/exporters/edit/${enc(id)}`,
   route: (id) => `/bo/dashboard/routes/${enc(id)}`,
+  // an entity of the LLM extension
+  aiBudget: (id) => `/bo/dashboard/extensions/cloud-apim/ai-gateway/ai-budgets/edit/${enc(id)}`,
 };
 
 export function useOtoroshiUrl() {

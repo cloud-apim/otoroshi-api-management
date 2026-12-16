@@ -151,11 +151,17 @@ async function pickInModal(page, nth, label = null) {
   await settle(page, 500);
 }
 
-async function scrollTo(page, text) {
-  await page.evaluate((text) => {
-    const el = [...document.querySelectorAll('label, .bold, h3, .s-label, .label')].find((e) => e.innerText.trim() === text);
-    el?.scrollIntoView({ block: 'center' });
-  }, text);
+// the first element of the page with that text, or the last one ({ last: true }), its top at the top ({ block: 'start' })
+async function scrollTo(page, text, { last = false, block = 'center' } = {}) {
+  await page.evaluate(
+    (text, last, block) => {
+      const all = [...document.querySelectorAll('label, .bold, h3, .s-label, .label')].filter((e) => e.innerText.trim() === text);
+      (last ? all[all.length - 1] : all[0])?.scrollIntoView({ block });
+    },
+    text,
+    last,
+    block
+  );
   await settle(page, 300);
 }
 
@@ -497,11 +503,14 @@ async function consoleTour(page) {
     );
     await page.keyboard.press('Escape');
     if (type === 'ai') {
-      const sub = (await api(page, `/backoffice/api/workspaces/${WS}/subscriptions?api=${t.id}`)).find?.((s) => s.status === 'active');
+      // one counted by its plan's budget: its top-ups, the link to its plan
+      const all = (await api(page, `/backoffice/api/workspaces/${WS}/subscriptions?api=${t.id}`)) || [];
+      const sub = all.find?.((s) => s.status === 'active' && !Object.keys(s.overrides || {}).length) || all.find?.((s) => s.status === 'active');
       if (sub) {
         await go(page, `${T}/subscriptions?open=${sub.id}`);
-        await scrollTo(page, 'AI budget');
-        await shot(page, 'console-subscription-budget', 'A subscription of an AI inference API — what it spent of its budget, read from the gateway', { full: false });
+        // its panel, below its Limits — which have an AI budget too
+        await scrollTo(page, 'AI budget', { last: true, block: 'start' });
+        await shot(page, 'console-subscription-budget', 'The AI budget of a subscription — its period, what it spent and has left, its top-ups, its calls by model; its consumption reset, a top-up given', { full: false });
       }
     }
     await go(page, `${T}/analytics?range=7d`);

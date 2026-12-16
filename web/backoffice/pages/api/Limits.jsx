@@ -7,6 +7,7 @@ import { NumberInput, Seg, Select, Setting, errorMessage, useToast } from '../..
 import { fmtNumber, fmtWindow } from '../../../shared/lib.js';
 import { tr } from '../../../shared/i18n.jsx';
 import { useWs } from '../../context.jsx';
+import { TopUpsEditor, topUpsLine } from './TopUps.jsx';
 
 const WINDOWS = () => [
   { value: 1000, label: tr('second') },
@@ -29,7 +30,7 @@ function planLine(part, v) {
   if (part === 'rateLimit') return v?.enabled ? tr('{0} calls a {1}', [fmtNumber(v.calls), fmtWindow(v.windowMs)]) : tr('no rate limit');
   if (part === 'quota') return [v?.daily ? tr('{0} a day', [fmtNumber(v.daily)]) : null, v?.monthly ? tr('{0} a month', [fmtNumber(v.monthly)]) : null].filter(Boolean).join(' · ') || tr('no quota');
   if (part === 'aiBudget')
-    return v?.mode === 'described' ? [v.tokens ? tr('{0} tokens', [fmtNumber(v.tokens)]) : null, v.usd ? `$${v.usd}` : null].filter(Boolean).join(' · ') + ` ${tr('per {0}', [v.period])}` : v?.mode === 'reference' ? tr('a budget of the gateway') : tr('no AI budget');
+    return v?.mode === 'described' ? [[v.tokens ? tr('{0} tokens', [fmtNumber(v.tokens)]) : null, v.usd ? `$${v.usd}` : null].filter(Boolean).join(' · ') + ` ${tr('per {0}', [v.period])}`, topUpsLine(v.topUps)].filter(Boolean).join(' — ') : v?.mode === 'reference' ? tr('a budget of the gateway') : tr('no AI budget');
   if (part === 'toolsQuota') return windows(v);
   if (part === 'eventsQuota') return `${tr('published')}: ${windows(v?.published)} — ${tr('consumed')}: ${windows(v?.consumed)}`;
   return '';
@@ -39,7 +40,7 @@ function planLine(part, v) {
 function startFrom(part, plan) {
   if (part === 'rateLimit') return { enabled: true, calls: plan.rateLimit?.calls || 10, windowMs: plan.rateLimit?.windowMs || 1000 };
   if (part === 'quota') return { daily: plan.quota?.daily ?? null, monthly: plan.quota?.monthly ?? null };
-  if (part === 'aiBudget') return plan.aiBudget?.mode === 'described' ? { period: plan.aiBudget.period, tokens: plan.aiBudget.tokens, usd: plan.aiBudget.usd, action: plan.aiBudget.action } : { period: 'month', tokens: null, usd: null, action: 'block' };
+  if (part === 'aiBudget') return plan.aiBudget?.mode === 'described' ? { period: plan.aiBudget.period, tokens: plan.aiBudget.tokens, usd: plan.aiBudget.usd, action: plan.aiBudget.action, topUps: plan.aiBudget.topUps } : { period: 'month', tokens: null, usd: null, action: 'block' };
   if (part === 'toolsQuota') return { ...(plan.toolsQuota || {}) };
   if (part === 'eventsQuota') return { published: { ...(plan.eventsQuota?.published || {}) }, consumed: { ...(plan.eventsQuota?.consumed || {}) } };
   return {};
@@ -111,6 +112,7 @@ function PartEditor({ part, value, onChange }) {
             ]}
           />
         </label>
+        <TopUpsEditor value={value.topUps} onChange={(v) => set({ topUps: v })} />
       </div>
     );
   if (part === 'toolsQuota') return <WindowsEditor value={value} onChange={onChange} />;

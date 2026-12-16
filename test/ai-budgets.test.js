@@ -112,6 +112,8 @@ describe.skipIf(!served)('the AI budget of a plan', () => {
     expect(messages).toContain('says neither tokens nor dollars');
     expect(messages).toContain('may not use');
     draft.plans[0].aiBudget.tokens = 120;
+    // one top-up a period, of 200 tokens
+    draft.plans[0].aiBudget.topUps = { max: 1, tokens: 200 };
     draft.plans[1].aiBudget.ref = ids.budget;
     const saved = await ok('PUT', `/workspaces/${WS}/apis/${ids.api}/draft`, draft);
     expect(saved.validation.errors).toEqual([]);
@@ -150,6 +152,53 @@ describe.skipIf(!served)('the AI budget of a plan', () => {
     expect(first.budget).toMatchObject({ id: `apim_budget_${ids.api}_${ids.described}`, limits: { tokens: 120 }, blocking: true, per_subscription: true });
     expect(first.consumption.tokens.allowed).toBe(120);
     expect(first.consumption.tokens.used).toBeGreaterThanOrEqual(120);
+  });
+
+  test('its budget on its panel: the period, what is left, its top-ups, its calls by model; what can be done to it', async () => {
+    const first = await ok('GET', `/workspaces/${WS}/subscriptions/${subs.first.id}/budget`);
+    expect(first.budget).toMatchObject({ source: 'plan', plan_id: ids.described, top_ups: { max: 1, tokens: 200, usd: null }, alert_at: 80 });
+    expect(Date.parse(first.period.end) - Date.parse(first.period.start)).toBe(86400000);
+    expect(first.consumption.tokens.remaining).toBe(0);
+    expect(first.consumption.top_ups.taken).toBe(0);
+    expect(first.actions).toEqual({ reset: true, top_up: true, cancel_top_ups: false });
+    // its calls, as the product received them from the data exporter
+    const usage = await until(async () => {
+      const u = (await ok('GET', `/workspaces/${WS}/subscriptions/${subs.first.id}/budget`)).usage;
+      return u?.calls > 0 ? u : null;
+    }, 60000);
+    expect(usage.models[0]).toMatchObject({ model: 'fake-gpt' });
+    // another subscription of the plan has its own counter
+    const second = await ok('GET', `/workspaces/${WS}/subscriptions/${subs.second.id}/budget`);
+    const secondUsed = second.consumption.tokens.used;
+    expect(secondUsed).toBeGreaterThan(0);
+  });
+
+  test('a top-up: it may spend more until the period ends; taken back, its budget only', async () => {
+    const topped = await ok('POST', `/workspaces/${WS}/subscriptions/${subs.first.id}/budget/top-ups`);
+    expect(topped.consumption.tokens.allowed).toBe(320);
+    expect(await until(async () => (await chat(subs.first.bearer)).status === 200)).toBe(true);
+    const after = await ok('GET', `/workspaces/${WS}/subscriptions/${subs.first.id}/budget`);
+    expect(after.consumption.top_ups).toMatchObject({ taken: 1, added: { tokens: 200 } });
+    // one a period: no more
+    expect(after.actions).toMatchObject({ top_up: false, cancel_top_ups: true });
+    expect((await call('POST', `/workspaces/${WS}/subscriptions/${subs.first.id}/budget/top-ups`)).status).toBe(409);
+    await ok('DELETE', `/workspaces/${WS}/subscriptions/${subs.first.id}/budget/top-ups`);
+    const back = await ok('GET', `/workspaces/${WS}/subscriptions/${subs.first.id}/budget`);
+    expect(back.consumption.tokens.allowed).toBe(120);
+    const audit = await ok('GET', `/workspaces/${WS}/audit?entity=${subs.first.id}`);
+    const actions = (audit.items || audit).map((a) => a.action);
+    expect(actions).toEqual(expect.arrayContaining(['subscription.budget.top_up', 'subscription.budget.top_ups_cancelled']));
+  });
+
+  test('its consumption reset: back to zero, it may call again; another subscription of the plan keeps what it spent', async () => {
+    const before = await ok('GET', `/workspaces/${WS}/subscriptions/${subs.second.id}/budget`);
+    await ok('POST', `/workspaces/${WS}/subscriptions/${subs.first.id}/budget/reset`);
+    const reset = await ok('GET', `/workspaces/${WS}/subscriptions/${subs.first.id}/budget`);
+    expect(reset.consumption.tokens.used).toBe(0);
+    expect(await until(async () => (await chat(subs.first.bearer)).status === 200)).toBe(true);
+    expect((await ok('GET', `/workspaces/${WS}/subscriptions/${subs.second.id}/budget`)).consumption.tokens.used).toBe(before.consumption.tokens.used);
+    const audit = await ok('GET', `/workspaces/${WS}/audit?entity=${subs.first.id}`);
+    expect((audit.items || audit).map((a) => a.action)).toContain('subscription.budget.reset');
   });
 
   test('a plan that references a budget of the gateway: its subscriptions counted there', async () => {
