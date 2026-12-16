@@ -96,9 +96,9 @@ describe('the location of a workspace on the gateway', () => {
     // the gateway serves it the same way, whatever its tenant
     const served = await until(async () => (await fetch(`${GATEWAY}/v1/anything`, { headers: { host: domain, authorization: `Bearer ${key.bearer}` } })).status === 200);
     expect(served).toBe(true);
-    // the key the gateway mints from the subscription stays in the default location for now: the gateway
-    // builds it without one (known limitations) — it is served all the same
-    expect(await oto.getApikey(key.client_id)).toBeTruthy();
+    // the key the gateway mints from the subscription is where its subscription is (an older gateway builds it in
+    // the default location: known limitations) — it is served all the same
+    expect((await oto.getApikey(key.client_id))._loc).toEqual({ tenant: TENANT, teams: [TEAM] });
     // the drift detection sees it where it is
     const drift = await ok('POST', `/workspaces/${WS}/drift`);
     expect(JSON.stringify(drift)).not.toContain('_loc');
@@ -109,6 +109,8 @@ describe('the location of a workspace on the gateway', () => {
     expect(moved).toBe(true);
     const subMoved = await until(async () => ((await oto.getSubscription(sub.id))?._loc?.tenant === 'default' ? true : null));
     expect(subMoved).toBe(true);
+    // its key with it
+    expect(await until(async () => ((await oto.getApikey(key.client_id))?._loc?.tenant === 'default' ? true : null))).toBe(true);
     expect((await fetch(`${GATEWAY}/v1/anything`, { headers: { host: domain, authorization: `Bearer ${key.bearer}` } })).status).toBe(200);
     // the history says why it was deployed again
     const history = await ok('GET', `/workspaces/${WS}/apis/${created.id}/deployments`);

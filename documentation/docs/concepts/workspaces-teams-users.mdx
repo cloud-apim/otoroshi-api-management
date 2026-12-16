@@ -54,8 +54,9 @@ CAs, auth modules, AI budgets), the certificates of its applications, its shared
   runs — a deployment of its own in its history —, its subscriptions with it, the certificates of its
   applications and its shared entities projected again, through the queue. Until then the drift
   detection says where they are.
-- The keys the gateway mints from the subscriptions stay in the default location for now
-  ([known limitations](../otoroshi-gaps.mdx)): they are served all the same.
+- The keys the gateway mints from the subscriptions land in the default location until Otoroshi places them
+  with their subscription ([#3050](https://github.com/MAIF/otoroshi/issues/3050), [known limitations](../otoroshi-gaps.mdx)):
+  they are served all the same. A gateway that does follows each subscription, its keys with it.
 
 ### Its shared resources
 
