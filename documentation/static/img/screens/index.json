@@ -653,7 +653,7 @@
   },
   {
     "file": "portal-events.png",
-    "title": "Portal — the events of an event-driven api, from its AsyncAPI specification"
+    "title": "Portal — the reference of an event-driven api: its AsyncAPI specification, rendered by Scalar"
   },
   {
     "file": "portal-signin.png",
@@ -728,8 +728,12 @@
     "title": "Portal — an event broker proxy: its channels, published and consumed over HTTP, ndjson, Server-Sent Events and websockets"
   },
   {
+    "file": "portal-events-reference.png",
+    "title": "Portal — the AsyncAPI of an event broker proxy, rendered by Scalar: its channels, their operations, their CloudEvents"
+  },
+  {
     "file": "portal-events-try.png",
-    "title": "Portal — the channels of an event broker proxy, from its AsyncAPI, tried: the channel listened to, an event published meanwhile"
+    "title": "Portal — the Test tab of an event broker proxy: the channel listened to, an event published meanwhile"
   },
   {
     "file": "portal-app-budget.png",

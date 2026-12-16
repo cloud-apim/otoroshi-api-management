@@ -337,7 +337,8 @@ function Shell() {
             ['/apis/:api/reviews', (p) => <ApiPage id={p.api} tab="reviews" />],
             ['/apis/:api/announcements', (p) => <ApiPage id={p.api} tab="announcements" />],
             ['/apis/:api/announcements/:announcement', (p) => <ApiPage id={p.api} tab="announcements" page={p.announcement} />],
-            ['/apis/:api/events', (p) => <ApiPage id={p.api} tab="events" />],
+            // the events of an api were a tab of their own: their AsyncAPI is in its reference now
+            ['/apis/:api/events', (p) => <ApiPage id={p.api} tab="reference" page="asyncapi" />],
             ['/apis/:api/mcp', (p) => <ApiPage id={p.api} tab="mcp" />],
             ['/apis/:api/chat', (p) => <ApiPage id={p.api} tab="chat" />],
             ['/signin', () => <SignIn />],

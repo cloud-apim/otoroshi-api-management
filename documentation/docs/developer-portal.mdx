@@ -73,19 +73,22 @@ portal in **Developer portal › Settings › Discovery**.
   resources.
 - **Documentation**: the pages of the snapshot, with a language switcher over the languages the
   producer wrote them in.
-- **Reference**: when the API has an OpenAPI specification, rendered with
-  [Scalar](https://github.com/scalar/scalar), bundled in the portal. Its servers point at the
-  gateway, and it declares how the gateway authenticates the plans the visitor sees (see below).
+- **Reference**: its specifications rendered with [Scalar](https://github.com/scalar/scalar), bundled
+  in the portal — a switch between the two when it has both:
+  - its **OpenAPI**: its servers point at the gateway, and it declares how the gateway authenticates the
+    plans the visitor sees (see below);
+  - its **AsyncAPI** (2.x or 3.x): its channels and their operations, the messages with their payload
+    schemas and examples, its reusable messages and models, searchable, and a link to download the
+    document. Its servers are the gateway: the brokers stay private, the consumers reach them through
+    the routes of the API, with the credentials of their subscription. A specification the portal
+    cannot read is said on the draft (`asyncapi_unreadable`).
+- **Test**: what Scalar does not try — the channels of an event broker proxy (below), or the calls of
+  an API without an OpenAPI specification (the request composer, below).
 - **Plans**: auth mechanism, rate limit and quotas *as they apply* — per credential, nothing pooled — the resources a plan gives access to, terms, approval mode, price, and its [term](./concepts/plans.mdx#term) when it has one (*15 days, then it expires*; *120 EUR for 1 year*).
 - **Reviews**: the ratings and comments of the consumers, and the visitor's own when they subscribed.
 - **Announcements**: the posts of its producers, written in Markdown, the most recent first, for all
   its versions — each one its first lines, opened in full on a click; its subscribers were told in
   their notifications, with a link to it ([announcements](./concepts/apis-and-versions.mdx#announcements)).
-- **Events**: when the API has an AsyncAPI specification, its channels and what a consumer does on
-  each — what it sends, what it receives —, the messages with their payload schemas and examples.
-  Its servers are the gateway: the brokers stay private, the consumers reach them through the routes
-  of the API, with the credentials of their subscription. A specification the portal cannot read is
-  said on the draft (`asyncapi_unreadable`).
 - A version switcher when several versions of the API are in the catalogue.
 
 ### Testing
@@ -111,7 +114,7 @@ sees, and offers them wherever the document requires something, beside the requi
 through the gateway. Nothing else of the document changes: the producer's specification stays as
 written in the draft.
 
-An API without an OpenAPI specification has a **Try it** tab instead: the request composer the
+An API without an OpenAPI specification is tried in its **Test** tab: the request composer the
 console uses too — a method, a path among the resources of the API, a query, headers, a body. The
 request goes through the gateway with the credentials of one of the consumer's own active
 subscriptions to the API (an API key or client credentials), or none, and the composer shows the
@@ -145,9 +148,9 @@ overview gives where it answers and how its clients call it, filled with the vis
   subscriptions: connected, the server lists its tools; one is called with its arguments, as its
   input schema says them, and its result shown.
 - **Event broker**: the base URL of its channels, how to publish to one and consume it — `curl`,
-  JavaScript, Python. Its **Events** tab is the AsyncAPI of its channels, when its producer wrote none
-  — each channel, what a consumer publishes, what it receives, as CloudEvents —, and tries a channel
-  with one of the visitor's subscriptions: an event published, the channel listened to for a few
+  JavaScript, Python. Its **Reference** is the AsyncAPI of its channels, when its producer wrote none
+  — each channel, what a consumer publishes, what it receives, as CloudEvents —, and its **Test** tab
+  tries a channel with one of the visitor's subscriptions: an event published, the channel listened to for a few
   seconds — what is published meanwhile, from there or elsewhere, comes in.
 
 Every call goes through the gateway with the credential of the subscription chosen: its plan and its

@@ -9,7 +9,8 @@ import { AccessFacts, LifecycleBadge, SmallPager, SmallSearch, aiBudgetLabel, wi
 import { SubscribeModal } from './Subscribe.jsx';
 import { Reviews } from './Reviews.jsx';
 import { Announcements } from './Announcements.jsx';
-import { Events } from './AsyncApi.jsx';
+import { AsyncReference } from './AsyncApi.jsx';
+import { EventsTry } from './EventsTry.jsx';
 import { Mcp } from './Mcp.jsx';
 import { Chat } from './Chat.jsx';
 import { Stars } from '../../shared/stars.jsx';
@@ -49,12 +50,13 @@ function ApiView({ a, tab, page }) {
   const tabs = [
     { id: 'overview', label: t('api.tab.overview'), to: base },
     { id: 'docs', label: t('api.tab.docs'), to: `${base}/docs` },
-    // the reference of an api with its specification lets one try it (Scalar); the composer otherwise
-    ...(a.has_openapi ? [{ id: 'reference', label: t('api.tab.reference'), to: `${base}/reference` }] : !a.type || a.type === 'http' ? [{ id: 'try', label: t('api.tab.try'), to: `${base}/try` }] : []),
+    // the reference, by Scalar: the OpenAPI of the api, which it tries, its AsyncAPI, or both
+    ...(a.has_openapi || a.has_asyncapi ? [{ id: 'reference', label: t('api.tab.reference'), to: `${base}/reference` }] : []),
+    // what Scalar does not try: the channels of an event broker proxy, the calls of an http api without OpenAPI (the composer)
+    ...(a.type === 'events' || (!a.has_openapi && (!a.type || a.type === 'http')) ? [{ id: 'try', label: t('api.tab.try'), to: `${base}/try` }] : []),
     ...(a.type === 'mcp' ? [{ id: 'mcp', label: t('api.tab.mcp'), to: `${base}/mcp` }] : []),
     // a small chat, in the browser, for an AI inference API and an MCP server
     ...(['ai', 'mcp'].includes(a.type) && (a.endpoints || []).length ? [{ id: 'chat', label: t('api.tab.chat'), to: `${base}/chat` }] : []),
-    ...(a.has_asyncapi ? [{ id: 'events', label: t('api.tab.events'), to: `${base}/events` }] : []),
     { id: 'plans', label: t('api.tab.plans'), to: `${base}/plans`, count: a.plans.length },
     ...(a.rating !== undefined ? [{ id: 'reviews', label: t('api.tab.reviews'), to: `${base}/reviews`, count: a.rating?.count || 0 }] : []),
     ...(a.announcements_count ? [{ id: 'announcements', label: t('api.tab.announcements'), to: `${base}/announcements`, count: a.announcements_count }] : []),
@@ -139,12 +141,11 @@ function ApiView({ a, tab, page }) {
         )}
         {tab === 'overview' && <OverviewOrTemplate a={a} />}
         {tab === 'docs' && <Docs a={a} page={page} />}
-        {tab === 'reference' && <Reference a={a} />}
-        {tab === 'try' && <Try a={a} />}
+        {tab === 'reference' && <Reference a={a} doc={page} />}
+        {tab === 'try' && (a.type === 'events' ? <EventsTry a={a} /> : <Try a={a} />)}
         {tab === 'plans' && <Plans a={a} />}
         {tab === 'reviews' && <Reviews a={a} />}
         {tab === 'announcements' && <Announcements a={a} id={page} />}
-        {tab === 'events' && <Events a={a} />}
         {tab === 'mcp' && <Mcp a={a} />}
         {tab === 'chat' && <Chat a={a} />}
       </div>
@@ -444,9 +445,35 @@ function Try({ a }) {
 
 // ---------------------------------------------------------------- reference (Scalar)
 
-// the reference, and its tester with one of the reader's subscriptions: the credential of the one
-// chosen (in the url, ?with=) fills the authentication of the requests the reference sends
-function Reference({ a }) {
+// the reference of an api: its OpenAPI, its AsyncAPI, or the one chosen (in the url, ?doc=) when it has
+// both — doc, the one an older link asked for
+function Reference({ a, doc }) {
+  const [params, setParams] = useQuery();
+  const docs = [a.has_openapi && 'openapi', a.has_asyncapi && 'asyncapi'].filter(Boolean);
+  const asked = params.get('doc') || doc;
+  const shown = docs.includes(asked) ? asked : docs[0];
+  return (
+    <div className="col gap-16">
+      {docs.length > 1 && (
+        <div className="row">
+          <Seg
+            value={shown}
+            onChange={(v) => setParams({ doc: v === docs[0] ? null : v })}
+            options={[
+              { value: 'openapi', label: 'OpenAPI' },
+              { value: 'asyncapi', label: 'AsyncAPI' },
+            ]}
+          />
+        </div>
+      )}
+      {shown === 'asyncapi' ? <AsyncReference a={a} /> : <OpenApiReference a={a} />}
+    </div>
+  );
+}
+
+// the reference of an OpenAPI, and its tester with one of the reader's subscriptions: the credential of
+// the one chosen (in the url, ?with=) fills the authentication of the requests the reference sends
+function OpenApiReference({ a }) {
   const { t } = useI18n();
   const { user } = usePortal();
   const [params, setParams] = useQuery();

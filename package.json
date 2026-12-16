@@ -22,7 +22,7 @@
   },
   "dependencies": {
     "@markdoc/markdoc": "^0.5.14",
-    "@scalar/api-reference-react": "0.9.92",
+    "@scalar/api-reference-react": "0.9.106",
     "dompurify": "3.4.18",
     "marked": "18.2.1",
     "monaco-editor": "0.57.0",

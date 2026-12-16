@@ -42,6 +42,18 @@ async function shot(page, name, title, { full = true } = {}) {
   console.log(`  ${file} — ${title}`);
 }
 
+// Scalar renders its sections as they come into view: scrolled through, then back to the top, a full
+// page shows all of them
+async function scrollThrough(page) {
+  const height = await page.evaluate(() => document.documentElement.scrollHeight);
+  for (let y = 0; y < height; y += 500) {
+    await page.evaluate((y) => window.scrollTo(0, y), y);
+    await sleep(120);
+  }
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await sleep(400);
+}
+
 async function go(page, path) {
   await page.goto(`${BASE}${path}`, { waitUntil: 'domcontentloaded' });
   await settle(page);
@@ -806,6 +818,7 @@ async function portalTour(page) {
   await shot(page, 'portal-docs', 'Portal — documentation, in the languages of the api');
   await go(page, `${P}/apis/books/reference`);
   await sleep(1500);
+  await scrollThrough(page);
   await shot(page, 'portal-reference', 'Portal — API reference, and testing from it (Scalar)');
   await go(page, `${P}/apis/books/plans`);
   await shot(page, 'portal-plans', 'Portal — plans: what really applies, per credential');
@@ -815,8 +828,10 @@ async function portalTour(page) {
   await shot(page, 'portal-announcements', 'Portal — the announcements of an api, each one its first lines');
   await click(page, '', { selector: 'a.pt-announce' });
   await shot(page, 'portal-announcement', 'Portal — an announcement, opened');
-  await go(page, `${P}/apis/orders-events/events`);
-  await shot(page, 'portal-events', 'Portal — the events of an event-driven api, from its AsyncAPI specification');
+  await go(page, `${P}/apis/orders-events/reference`);
+  await sleep(1500);
+  await scrollThrough(page);
+  await shot(page, 'portal-events', 'Portal — the reference of an event-driven api: its AsyncAPI specification, rendered by Scalar');
   await go(page, `${P}/signin`);
   await shot(page, 'portal-signin', 'Portal — sign in, with the IdP of the workspace', { full: false });
   await go(page, `${P}/signup`);
@@ -916,14 +931,18 @@ async function portalTour(page) {
     await go(page, `${P}/apis/shop-events`);
     await withSubscription(page);
     await shot(page, 'portal-events-api', 'Portal — an event broker proxy: its channels, published and consumed over HTTP, ndjson, Server-Sent Events and websockets');
-    await go(page, `${P}/apis/shop-events/events`);
+    await go(page, `${P}/apis/shop-events/reference`);
+    await sleep(1500);
+    await scrollThrough(page);
+    await shot(page, 'portal-events-reference', 'Portal — the AsyncAPI of an event broker proxy, rendered by Scalar: its channels, their operations, their CloudEvents');
+    await go(page, `${P}/apis/shop-events/try`);
     await withSubscription(page);
     await click(page, 'Listen');
     await sleep(1500);
     await click(page, 'Publish');
     await sleep(10500);
     await settle(page, 500);
-    await shot(page, 'portal-events-try', 'Portal — the channels of an event broker proxy, from its AsyncAPI, tried: the channel listened to, an event published meanwhile');
+    await shot(page, 'portal-events-try', 'Portal — the Test tab of an event broker proxy: the channel listened to, an event published meanwhile');
   }
   if (app && assistant?.id) {
     await go(page, `${P}/apps/${app.id}`);
@@ -1007,6 +1026,7 @@ async function portalTour(page) {
   await shot(page, 'portal-dark-home', 'Portal — dark theme');
   await go(page, `${P}/apis/books/reference`);
   await sleep(1500);
+  await scrollThrough(page);
   await shot(page, 'portal-dark-reference', 'Portal — dark theme, API reference');
   await page.evaluate(() => localStorage.setItem('apim.theme', 'light'));
 }

@@ -332,7 +332,7 @@ export function AsyncApiTab({ draft, setDraft, readOnly }) {
   return (
     <div className="col gap-16">
       <p className="muted small">
-        {tr('The AsyncAPI specification of an event-driven api — its channels, its operations, its messages — is rendered on the portal, its servers pointing at the gateway: the brokers stay private, the consumers reach them through the routes of the api. It never reaches the gateway.')}
+        {tr('The AsyncAPI specification of an event-driven api — its channels, its operations, its messages — is rendered on the portal with Scalar, its servers pointing at the gateway: the brokers stay private, the consumers reach them through the routes of the api. It never reaches the gateway.')}
       </p>
       {!readOnly && (
         <div className="row">

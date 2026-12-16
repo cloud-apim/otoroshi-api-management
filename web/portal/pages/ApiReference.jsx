@@ -1,4 +1,5 @@
-// Scalar renders the OpenAPI document and sends the test requests. It is bundled at a fixed version
+// Scalar renders the OpenAPI document and sends the test requests; it renders the AsyncAPI document of an
+// event-driven api too, with nothing to send. It is bundled at a fixed version
 // rather than loaded from a CDN, and its requests go through the portal proxy, which only talks to
 // the hosts of this workspace's apis and never forwards the portal cookies.
 import React, { useEffect, useMemo, useState } from 'react';
@@ -49,9 +50,10 @@ export default function ApiReference({ spec, credential }) {
     }),
     [spec, dark, credential]
   );
+  // Scalar reads its dark mode when it mounts only: the theme switched, it is mounted again
   return (
     <div className="pt-scalar card">
-      <ApiReferenceReact configuration={configuration} />
+      <ApiReferenceReact key={dark ? 'dark' : 'light'} configuration={configuration} />
     </div>
   );
 }
