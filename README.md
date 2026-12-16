@@ -143,7 +143,9 @@ an **MCP server** — the tools of an MCP virtual server, for agents —, an **e
 channels of Kafka, RabbitMQ, Pulsar, Redis, MQTT or Artemis, published and consumed over HTTP. Their
 plans count what they sell — an AI budget in tokens and dollars, tool calls, events published and
 consumed — each subscription apart; their portal pages give the SDKs of their kind, their whole
-reference, a try and a chat; their dashboards and the reports say what they did, and for an AI API
+reference — for an MCP server, its tools, prompts and resources shown as Scalar shows an OpenAPI, from
+the MCP descriptor of the version (what its server lists) or listed by the server, each one tried in a
+modal over it —, a try and a chat; their dashboards and the reports say what they did, and for an AI API
 what it **cost** and its **environmental footprint**.
 
 ## Operating it

@@ -212,6 +212,21 @@ for (const [type, name, plugin, quota, said] of [
   console.log(`default   ${name}: ${said}, for each subscription`);
 }
 
+// the MCP descriptor of Platform tools: what its server lists, kept with the version — the reference of the portal
+// shows its tools without calling the server. Listed by the deployed server, with a subscription to it
+if (served.mcp) {
+  const a = (await call('GET', `/workspaces/${WS}/apis?type=mcp`)).find((x) => x.name === 'Platform tools');
+  const { draft } = a ? await call('GET', `/workspaces/${WS}/apis/${a.id}`) : {};
+  const sub = a && !draft?.mcpDescriptor?.content?.trim() ? ((await call('GET', `/workspaces/${WS}/subscriptions?api=${a.id}&status=active`)) || [])[0] : null;
+  if (sub) {
+    const r = await call('POST', `/workspaces/${WS}/apis/${a.id}/design/mcp-descriptor`, { from_server: true, subscription_id: sub.id }).catch((e) => ({ error: e.message }));
+    if (r.summary) {
+      await call('POST', `/workspaces/${WS}/apis/${a.id}/publish`, { comment: 'its MCP descriptor, for the reference of the portal', deploy: true });
+      console.log(`default   Platform tools: its MCP descriptor (${r.summary.tools} tools, ${r.summary.resources} resources)`);
+    } else console.log(`default   Platform tools: no MCP descriptor (${r.error})`);
+  }
+}
+
 // a partner whose contract says more than its plan: Carol's subscription to the AI API has its own access (the
 // models it uses) and its own AI budget — what the console and the portal show of a subscription of its own
 if (served.ai) {

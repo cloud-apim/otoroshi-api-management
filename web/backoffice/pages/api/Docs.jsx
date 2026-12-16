@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import YAML from 'yaml';
-import { Callout, Empty, Field, FileButton, Icon, Input, Loader, Markdown, Select, Seg, TagsInput, errorMessage, useConfirm, useLoad, useToast } from '../../../shared/ui.jsx';
+import { Badge, Callout, Empty, Field, FileButton, Icon, Input, Loader, Markdown, Select, Seg, TagsInput, errorMessage, useConfirm, useLoad, useToast } from '../../../shared/ui.jsx';
 import { useWs } from '../../context.jsx';
 import { CodeEditor, codeLanguage } from '../../../shared/code-editor.jsx';
 import { ListToolbar, MiniPager, Pager, useLocalPaging } from '../../../shared/lists.jsx';
 import { tr, Tr } from '../../../shared/i18n.jsx';
 import { channelsOf } from '../../../shared/asyncapi.js';
+import { mcpDescriptorSummary, parseMcpDescriptor } from '../../../shared/mcp-descriptor.js';
 
 // documentation stays in the product, never in the gateway, and is multilingual from the
 // start: the languages belong to the customer
@@ -409,6 +410,129 @@ export function AsyncApiTab({ draft, setDraft, readOnly }) {
             )}
           </div>
           {parsed && !error && channelPage.items.length > 0 && <Pager paging={channelPage} total={channelPage.total} />}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// the MCP descriptor of an MCP api: what its server lists — the result of tools/list, and of its other lists —, kept
+// with the version so that the portal shows the reference of its tools without calling the server. Listed by the
+// deployed server (through the gateway, with one of the caller's subscriptions or without a credential), from a file,
+// or written; it never reaches the gateway
+export function McpDescriptorTab({ api, draft, setDraft, readOnly }) {
+  const { wapi } = useWs();
+  const toast = useToast();
+  const subs = useLoad(() => wapi.get(`/subscriptions?api=${api.id}&status=active`), [api.id]);
+  const [credential, setCredential] = useState('');
+  const [listing, setListing] = useState(false);
+  const content = draft.mcpDescriptor?.content || '';
+  const { descriptor, error } = parseMcpDescriptor(content);
+  const summary = descriptor ? mcpDescriptorSummary(descriptor) : null;
+  const tools = descriptor?.tools || [];
+  const toolPage = useLocalPaging(tools, { prefix: 'tools', size: 25, text: (x) => `${x.name} ${x.title || ''} ${x.description || ''}` });
+  const set = (v) => setDraft((d) => ({ ...d, mcpDescriptor: { content: v } }));
+  const list = subs.data?.items || subs.data || [];
+  const fill = async () => {
+    setListing(true);
+    try {
+      const r = await wapi.post(`/apis/${api.id}/design/mcp-descriptor?dry_run=true`, { from_server: true, ...(credential ? { subscription_id: credential } : {}) });
+      set(r.content);
+      toast(tr('Listed by {0}: {1} tools — in the draft, to save', [`${r.server?.info?.name || tr('the server')} (MCP ${r.server?.version})`, r.summary?.tools ?? 0]));
+    } catch (e) {
+      toast(errorMessage(e), 'error');
+    }
+    setListing(false);
+  };
+  return (
+    <div className="col gap-16">
+      <p className="muted small">
+        {tr('What the MCP server of this api lists — the result of tools/list, and of prompts/list, resources/list and resources/templates/list when it has them —, kept with the version: the portal shows the reference of its tools from it, without calling the server. Without it, a reader connects with a subscription to list them. It never reaches the gateway.')}
+      </p>
+      {!readOnly && (
+        <div className="row gap-8 wrap">
+          {api.deployment?.deployed ? (
+            <>
+              <Select
+                value={credential}
+                onChange={setCredential}
+                style={{ maxWidth: 360 }}
+                aria-label={tr('the subscription to list the server with')}
+                options={[{ value: '', label: tr('without a credential') }, ...list.map((x) => ({ value: x.id, label: `${x.application_name} — ${x.request?.plan_name || x.plan_id}` }))]}
+              />
+              <button className="btn" disabled={listing} onClick={fill}>
+                {listing ? <span className="spinner" /> : <Icon name="download" />} {tr('List the deployed server')}
+              </button>
+              <span className="faint small">{tr('or')}</span>
+            </>
+          ) : (
+            <span className="muted small">{tr('Deploy the api to list its server through the gateway, or')}</span>
+          )}
+          <FileButton
+            accept=".json,application/json"
+            onFile={(text, file) => {
+              set(text);
+              toast(tr('{0} imported into the draft', [file.name]));
+            }}
+          >
+            {tr('From a local file…')}
+          </FileButton>
+          {content.trim() && (
+            <button className="btn ghost" onClick={() => set('')}>
+              <Icon name="trash" /> {tr('Remove')}
+            </button>
+          )}
+        </div>
+      )}
+      <div className="grid-2" style={{ alignItems: 'start' }}>
+        <div className="card">
+          <div className="card-head">
+            <h3 className="grow">{tr('Descriptor (JSON)')}</h3>
+          </div>
+          <div className="card-body">
+            <CodeEditor
+              value={content}
+              onChange={set}
+              language="json"
+              readOnly={readOnly}
+              minHeight={520}
+              maxHeight={760}
+              wordWrap="on"
+              ariaLabel={tr('MCP descriptor')}
+              placeholder={'{\n  "tools": [\n    { "name": "forecast", "description": "…", "inputSchema": { "type": "object", "properties": {} } }\n  ]\n}'}
+            />
+          </div>
+        </div>
+        <div className="card">
+          <div className="card-head">
+            <h3 className="grow">{tr('Outline')}</h3>
+          </div>
+          <div className="card-body col">
+            {!content.trim() && <p className="muted small">{tr('No descriptor: the portal lists the tools from the server, once its reader connects.')}</p>}
+            {error && <Callout kind="negative">{error}</Callout>}
+            {summary && (
+              <>
+                <div className="muted small">
+                  <Tr text={'{0} tools · {1} prompts · {2} resources · {3} resource templates'} args={[summary.tools, summary.prompts, summary.resources, summary.resourceTemplates]} />
+                </div>
+                <ListToolbar paging={toolPage} placeholder={tr('search tools')} />
+                {toolPage.items.map((x) => (
+                  <div key={x.name} className="col" style={{ gap: 2 }}>
+                    <div className="row gap-6">
+                      <span className="mono small bold">{x.name}</span>
+                      {x.title && <span className="small">{x.title}</span>}
+                      {(x._meta?.ui?.resourceUri || x._meta?.['ui/resourceUri']) && <Badge kind="info">{tr('app')}</Badge>}
+                      {x.annotations?.readOnlyHint && <Badge>{tr('read-only')}</Badge>}
+                      {x.annotations?.destructiveHint && <Badge kind="warning">{tr('destructive')}</Badge>}
+                    </div>
+                    {x.description && <div className="muted small">{x.description}</div>}
+                  </div>
+                ))}
+                {toolPage.q && !toolPage.items.length && <p className="muted small">{tr('No tool matches.')}</p>}
+              </>
+            )}
+          </div>
+          {summary && toolPage.items.length > 0 && <Pager paging={toolPage} total={toolPage.total} />}
         </div>
       </div>
     </div>

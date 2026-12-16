@@ -122,6 +122,7 @@ describe('projection', () => {
     const plan = defaultPlan({ id: 'p', status: 'published', usageStatement: { enabled: true, required: true, prompt: 'SECRET-PROMPT' }, pricing: { kind: 'paid', amount: 42 } });
     const d = draft([plan]);
     d.asyncapi = { content: 'asyncapi: 3.0.0\ninfo:\n  title: SECRET-CHANNELS\n  version: 1.0.0', format: 'yaml' };
+    d.mcpDescriptor = { content: JSON.stringify({ tools: [{ name: 'SECRET-TOOL', inputSchema: { type: 'object' } }] }) };
     const e = buildOtoroshiApi({ api: { id: 'api_1', name: 'Pets', version: '1.0.0', workspace_id: 'ws', tags: [] }, draft: d }, { snapshotId: 'snap_1', snapshotNumber: 3 });
     expect(e.metadata.created_by).toBe('external=otoroshi-api-management');
     expect(e.metadata.deployment_ref).toBe('snap_1');
@@ -130,6 +131,7 @@ describe('projection', () => {
     expect(e.documentation).toBeNull();
     expect(JSON.stringify(e)).not.toContain('SECRET-PROMPT');
     expect(JSON.stringify(e)).not.toContain('SECRET-CHANNELS');
+    expect(JSON.stringify(e)).not.toContain('SECRET-TOOL');
     expect(JSON.stringify(e.plans)).not.toContain('"price"');
     expect(e.routes.map((r) => r.frontend.domains[0])).toEqual(['/pets', '/store']);
   });
@@ -314,6 +316,57 @@ describe('asyncapi', () => {
     expect(validateDraft(d).warnings.map((w) => w.code)).toContain('asyncapi_unreadable');
     d.asyncapi.content = 'asyncapi: 3.0.0\ninfo: { title: x, version: 1.0.0 }';
     expect(validateDraft(d).warnings.map((w) => w.code)).not.toContain('asyncapi_unreadable');
+  });
+});
+
+describe('the MCP descriptor', () => {
+  test('the result of tools/list, its JSON-RPC answer, or the tools alone; the other lists when given', async () => {
+    const { parseMcpDescriptor, mcpDescriptorSummary } = await import('../web/shared/mcp-descriptor.js');
+    const tools = [{ name: 'forecast', inputSchema: { type: 'object', properties: { city: { type: 'string' } } } }];
+    expect(parseMcpDescriptor(JSON.stringify({ tools })).descriptor).toEqual({ tools });
+    expect(parseMcpDescriptor(JSON.stringify({ jsonrpc: '2.0', id: 1, result: { tools, nextCursor: 'x' } })).descriptor).toEqual({ tools });
+    expect(parseMcpDescriptor(JSON.stringify(tools)).descriptor).toEqual({ tools });
+    const full = { tools, prompts: [{ name: 'summary' }], resources: [{ uri: 'ui://a', name: 'a' }], resourceTemplates: [{ uriTemplate: 'file:///{p}', name: 'f' }], instructions: 'be nice' };
+    expect(mcpDescriptorSummary(parseMcpDescriptor(JSON.stringify(full)).descriptor)).toEqual({ tools: 1, prompts: 1, resources: 1, resourceTemplates: 1 });
+    expect(parseMcpDescriptor('').descriptor).toBeUndefined();
+    expect(parseMcpDescriptor('{').error).toContain('not JSON');
+    expect(parseMcpDescriptor('{"jsonrpc":"2.0","id":1,"error":{"code":-32601,"message":"nope"}}').error).toContain('nope');
+    expect(parseMcpDescriptor('{"prompts":[]}').error).toContain('"tools"');
+    expect(parseMcpDescriptor('{"tools":[{"description":"x"}]}').error).toContain('tools[0]');
+    expect(parseMcpDescriptor('{"tools":[{"name":"a"},{"name":"a"}]}').error).toContain('twice');
+  });
+
+  test('arguments to start from, as the input schema says them', async () => {
+    const { exampleOf, typeOf } = await import('../web/shared/mcp-descriptor.js');
+    const schema = {
+      type: 'object',
+      properties: {
+        city: { type: 'string', examples: ['Lyon'] },
+        days: { type: 'integer', minimum: 1 },
+        unit: { enum: ['celsius', 'fahrenheit'] },
+        when: { type: 'string', format: 'date' },
+        place: { $ref: '#/$defs/place' },
+        tags: { type: 'array', items: { type: 'string' } },
+      },
+      $defs: { place: { type: 'object', properties: { lat: { type: 'number' } } } },
+    };
+    expect(exampleOf(schema)).toEqual({ city: 'Lyon', days: 1, unit: 'celsius', when: '2026-01-01', place: { lat: 0 }, tags: ['string'] });
+    expect(typeOf(schema.properties.tags)).toBe('array of string');
+    expect(typeOf(schema.properties.place, schema)).toBe('object');
+    expect(typeOf({ type: ['string', 'null'] })).toBe('string | null');
+    // a schema that refers to itself does not loop
+    const loop = { $ref: '#/$defs/n', $defs: { n: { type: 'object', properties: { next: { $ref: '#/$defs/n' } } } } };
+    expect(() => exampleOf(loop)).not.toThrow();
+  });
+
+  test('a descriptor the portal cannot read, or of an api that is no MCP server, is said before it is published', () => {
+    const d = draft([defaultPlan({ status: 'published' })]);
+    d.mcpDescriptor = { content: '{"tools": 3}' };
+    expect(validateDraft(d).warnings.map((w) => w.code)).toContain('mcp_descriptor_unreadable');
+    d.mcpDescriptor.content = '{"tools": []}';
+    expect(validateDraft(d).warnings.map((w) => w.code)).toContain('mcp_descriptor_unused');
+    d.type = 'mcp';
+    expect(validateDraft(d).warnings.map((w) => w.code).filter((c) => c.startsWith('mcp_descriptor'))).toEqual([]);
   });
 });
 

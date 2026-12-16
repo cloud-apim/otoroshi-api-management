@@ -13,8 +13,7 @@ import { useI18n } from '../i18n.jsx';
 
 // the version of the MCP Apps protocol the portal speaks
 export const MCP_APPS_PROTOCOL = '2026-01-26';
-export const MCP_APPS_EXTENSION = 'io.modelcontextprotocol/ui';
-export const MCP_APP_MIME = 'text/html;profile=mcp-app';
+export { MCP_APPS_EXTENSION, MCP_APP_MIME } from '../../shared/mcp-client.js';
 
 // the app of a tool: its `ui://` resource
 export const appOf = (tool) => tool?._meta?.ui?.resourceUri || tool?._meta?.['ui/resourceUri'] || tool?._meta?.['openai/outputTemplate'] || null;

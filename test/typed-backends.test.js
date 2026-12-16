@@ -811,21 +811,19 @@ describe('the chat of the portal: an MCP server tried with the LLM of the portal
         await page.goto(`${ROOT}/${WS}/`, { waitUntil: 'networkidle2' });
         await page.evaluate(async (who) => fetch(location.pathname.replace(/\/$/, '') + '/front/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(who) }), { email: CHATTER.email, password: CHATTER.password });
         const sent = mcpSent(page, apis.mcp.id);
-        // the MCP tab: connected, the revision it speaks said
-        await page.goto(`${ROOT}/${WS}/apis/${apis.mcp.id}/mcp?with=${sub}`, { waitUntil: 'networkidle2' });
-        await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.innerText.trim() === 'Connect')?.click());
-        await page.waitForSelector('button.pt-tool', { timeout: 20000 });
-        expect(await page.evaluate(() => document.body.innerText)).toContain('MCP 2026-07-28');
-        // a tool called by hand: its app shows the result, and calls a tool of the server itself
-        await page.click('button.pt-tool');
-        await page.waitForSelector('#mcp-args');
-        await page.click('#mcp-args');
+        // a tool tried in the modal over the reference (a link to it: the server listed at once, the modal open)
+        await page.goto(`${ROOT}/${WS}/apis/${apis.mcp.id}/reference?with=${sub}&test=tool-greet_${RUN}`, { waitUntil: 'networkidle2' });
+        await page.waitForSelector('.pt-mtest #mtest-input', { timeout: 20000 });
+        // its app shows the result, and calls a tool of the server itself
+        await page.click('#mtest-input');
         await page.keyboard.down('Control');
         await page.keyboard.press('KeyA');
         await page.keyboard.up('Control');
         await page.keyboard.press('Backspace');
         await page.keyboard.type('{"name": "Lin"}');
-        await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.innerText.trim() === 'Call')?.click());
+        await page.evaluate(() => [...document.querySelectorAll('.pt-mtest button')].find((b) => b.innerText.trim() === 'Send')?.click());
+        // the revision the server speaks, said once it answered
+        await page.waitForFunction(() => document.querySelector('.pt-mtest-request')?.innerText.includes('MCP 2026-07-28'), { timeout: 20000 });
         await page.waitForSelector('.pt-app-host iframe', { timeout: 20000 });
         const appText = async () => {
           const f = page.frames().find((x) => x.url().endsWith('/_mcp-app'));
@@ -852,6 +850,52 @@ describe('the chat of the portal: an MCP server tried with the LLM of the portal
       }
     } finally {
       await oto.upsertEntity(`${AI}/mcp-virtual-servers`, server);
+    }
+  });
+
+  test.skipIf(!served('mcp') || !UI)('the reference of an MCP server: listed by the server once connected; then from its MCP descriptor, filled from the server, without calling it', async () => {
+    const id = apis.mcp.id;
+    // an api that is no MCP server has no descriptor; a descriptor that does not read is refused
+    const other = Object.values(apis).find((x) => x?.id && x.id !== id);
+    if (other) expect((await call('POST', `/workspaces/${WS}/apis/${other.id}/design/mcp-descriptor?dry_run=true`, { content: '{"tools": []}' })).status).toBe(400);
+    expect((await call('POST', `/workspaces/${WS}/apis/${id}/design/mcp-descriptor?dry_run=true`, { content: '{"tools": 3}' })).status).toBe(400);
+    // listed by the deployed server, through the gateway, with a subscription: nothing saved by a dry run
+    const listed = await ok('POST', `/workspaces/${WS}/apis/${id}/design/mcp-descriptor?dry_run=true`, { from_server: true, subscription_id: apis.mcp.sub });
+    expect(JSON.parse(listed.content).tools.map((x) => x.name)).toContain(`greet_${RUN}`);
+    expect(listed.server.info).toBeTruthy();
+    expect((await ok('GET', `/workspaces/${WS}/apis/${id}`)).draft.mcpDescriptor.content).toBe('');
+    const puppeteer = (await import('puppeteer-core')).default;
+    const browser = await puppeteer.launch({ executablePath: CHROMIUM, args: ['--no-sandbox'] });
+    try {
+      const page = await browser.newPage();
+      await page.goto(`${ROOT}/${WS}/`, { waitUntil: 'networkidle2' });
+      await page.evaluate(async (who) => fetch(location.pathname.replace(/\/$/, '') + '/front/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(who) }), { email: CHATTER.email, password: CHATTER.password });
+      // no descriptor: the reader connects, the server lists its tools
+      await page.goto(`${ROOT}/${WS}/apis/${id}/reference?with=${sub}`, { waitUntil: 'networkidle2' });
+      await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.innerText.trim() === 'Connect')?.click());
+      await page.waitForFunction((tool) => document.getElementById(`tool-${tool}`), { timeout: 20000 }, `greet_${RUN}`);
+      const section = await page.evaluate((tool) => document.getElementById(`tool-${tool}`).innerText, `greet_${RUN}`);
+      expect(section).toContain('greets a person');
+      expect(section).toContain('name');
+      expect(section).toContain('required');
+      expect(section).toContain('tools/call');
+      // the descriptor filled from the server, published: the reference shows it, the server not called
+      const saved = await ok('POST', `/workspaces/${WS}/apis/${id}/design/mcp-descriptor`, { from_server: true, subscription_id: apis.mcp.sub });
+      expect(saved.summary.tools).toBeGreaterThan(0);
+      await ok('POST', `/workspaces/${WS}/apis/${id}/publish`, { comment: 'its MCP descriptor', deploy: true });
+      const portal = (path) => page.evaluate(async (p) => {
+        const r = await fetch(location.pathname.split('/apis/')[0] + '/front/api' + p);
+        return { status: r.status, body: await r.json().catch(() => null) };
+      }, path);
+      expect(await until(async () => (await portal(`/apis/${id}`)).body?.has_mcp_descriptor === true)).toBe(true);
+      expect((await portal(`/apis/${id}/mcp-descriptor`)).body.tools.map((x) => x.name)).toContain(`greet_${RUN}`);
+      const sent = mcpSent(page, id);
+      await page.goto(`${ROOT}/${WS}/apis/${id}/reference`, { waitUntil: 'networkidle2' });
+      await page.waitForFunction((tool) => document.getElementById(`tool-${tool}`), { timeout: 20000 }, `greet_${RUN}`);
+      expect(await page.evaluate(() => document.body.innerText)).toContain('MCP descriptor');
+      expect(sent).toEqual([]);
+    } finally {
+      await browser.close();
     }
   });
 });

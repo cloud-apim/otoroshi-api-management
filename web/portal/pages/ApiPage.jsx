@@ -11,7 +11,7 @@ import { Reviews } from './Reviews.jsx';
 import { Announcements } from './Announcements.jsx';
 import { AsyncReference } from './AsyncApi.jsx';
 import { EventsTry } from './EventsTry.jsx';
-import { Mcp } from './Mcp.jsx';
+import { McpReference } from './McpReference.jsx';
 import { Chat } from './Chat.jsx';
 import { Stars } from '../../shared/stars.jsx';
 import { RequestComposer } from '../../shared/composer.jsx';
@@ -50,11 +50,11 @@ function ApiView({ a, tab, page }) {
   const tabs = [
     { id: 'overview', label: t('api.tab.overview'), to: base },
     { id: 'docs', label: t('api.tab.docs'), to: `${base}/docs` },
-    // the reference, by Scalar: the OpenAPI of the api, which it tries, its AsyncAPI, or both
-    ...(a.has_openapi || a.has_asyncapi ? [{ id: 'reference', label: t('api.tab.reference'), to: `${base}/reference` }] : []),
+    // the reference, by Scalar: the OpenAPI of the api, which it tries, its AsyncAPI, or both; of an MCP server, its
+    // tools (from its MCP descriptor, or listed by the server)
+    ...(a.has_openapi || a.has_asyncapi || a.type === 'mcp' ? [{ id: 'reference', label: t('api.tab.reference'), to: `${base}/reference` }] : []),
     // what Scalar does not try: the channels of an event broker proxy, the calls of an http api without OpenAPI (the composer)
     ...(a.type === 'events' || (!a.has_openapi && (!a.type || a.type === 'http')) ? [{ id: 'try', label: t('api.tab.try'), to: `${base}/try` }] : []),
-    ...(a.type === 'mcp' ? [{ id: 'mcp', label: t('api.tab.mcp'), to: `${base}/mcp` }] : []),
     // a small chat, in the browser, for an AI inference API and an MCP server
     ...(['ai', 'mcp'].includes(a.type) && (a.endpoints || []).length ? [{ id: 'chat', label: t('api.tab.chat'), to: `${base}/chat` }] : []),
     { id: 'plans', label: t('api.tab.plans'), to: `${base}/plans`, count: a.plans.length },
@@ -141,12 +141,12 @@ function ApiView({ a, tab, page }) {
         )}
         {tab === 'overview' && <OverviewOrTemplate a={a} />}
         {tab === 'docs' && <Docs a={a} page={page} />}
-        {tab === 'reference' && <Reference a={a} doc={page} />}
+        {/* an MCP server: its reference, each of its tools tried in a modal over it (the former tab of its tester too) */}
+        {(tab === 'reference' || (tab === 'mcp' && a.type === 'mcp')) && (a.type === 'mcp' ? <McpReference a={a} /> : <Reference a={a} doc={page} />)}
         {tab === 'try' && (a.type === 'events' ? <EventsTry a={a} /> : <Try a={a} />)}
         {tab === 'plans' && <Plans a={a} />}
         {tab === 'reviews' && <Reviews a={a} />}
         {tab === 'announcements' && <Announcements a={a} id={page} />}
-        {tab === 'mcp' && <Mcp a={a} />}
         {tab === 'chat' && <Chat a={a} />}
       </div>
     </>

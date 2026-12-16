@@ -105,13 +105,58 @@ command, a `server/discover` (the stateless revision) and an `initialize` (the e
 
 ![An MCP server on the portal](/img/screens/portal-mcp-api.png)
 
-Its **MCP** tab tries it with one of the visitor's subscriptions: connected — in the revision of the
-protocol the server speaks, the stateless one (2026-07-28) or the `initialize` handshake of the earlier
-ones ([the revisions](./portal-chat.mdx#the-revisions-of-the-protocol)), the tab says which —, the server lists its
-tools; one is called with its arguments, as its input schema says them, and its result shown — in the
-app of the tool when it has one ([MCP Apps](./portal-chat.mdx#the-apps-of-its-tools-mcp-apps)).
+### Its reference
 
-![An MCP server tried on the portal](/img/screens/portal-mcp-tools.png)
+Its **API reference** shows what the server offers the way Scalar shows an OpenAPI: a menu of its
+**tools**, its **prompts**, its **resources** and resource templates, searched; then each of them — its
+title, its description, its annotations (read-only, destructive, idempotent, open world), the app it shows
+its result in, its **arguments** as its input schema says them (their types, the required ones, their
+values, their nested properties), its result when it has an output schema —, beside how to call it: the
+JSON-RPC message, `curl` in the stateless revision of the protocol, the official TypeScript and Python
+SDKs, with arguments made from its schema.
+
+It is read from the **MCP descriptor** of the version when it has one: the server is not called, and a
+visitor without a subscription reads it too. Without one, the visitor connects with one of their
+subscriptions and the server lists what it offers.
+
+![The reference of an MCP server](/img/screens/portal-mcp-reference.png)
+
+### Tried in a modal
+
+Each item has its **Test** button: a modal over the reference, as Scalar opens its client — what the server
+offers on the side, the subscription to call with, the arguments of a tool or of a prompt (made from its
+schema) or the uri of a resource, and what the server answered: its status, its content, and the app of a
+tool showing its result ([MCP Apps](./portal-chat.mdx#the-apps-of-its-tools-mcp-apps)). The request is sent
+in the revision of the protocol the server speaks — the stateless one (2026-07-28) or the `initialize`
+handshake of the earlier ones ([the revisions](./portal-chat.mdx#the-revisions-of-the-protocol)) —, which
+the modal says once it answered. A link opens it on an item (`?test=tool-<name>`).
+
+![An MCP server tried on the portal](/img/screens/portal-mcp-test.png)
+
+### Its MCP descriptor
+
+The MCP descriptor of a version is what its server lists: the result of `tools/list`
+(`{ "tools": [...] }`) — its JSON-RPC answer, or the list of the tools alone, are read too —, with, when the
+server has them, `prompts` (prompts/list), `resources` (resources/list) and `resourceTemplates`
+(resources/templates/list). It is kept with the documentation of the version, published in its snapshot,
+and never reaches the gateway.
+
+In the console, **Documentation › MCP descriptor** writes it in a code editor, from a file, or **lists the
+deployed server**: through the gateway, with one of the producer's subscriptions to it — or without a
+credential when a plan lets it —, in the revision of the protocol it speaks. Its outline lists its tools.
+A descriptor that does not read is said before it is published, and the portal then lists from the
+server.
+
+![The MCP descriptor of an MCP server](/img/screens/console-api-mcp-descriptor.png)
+
+```sh
+apim apis mcp-descriptor <ws> <api> --from-server --subscription <id>   # listed by the deployed server
+apim apis mcp-descriptor <ws> <api> -f tools.json                       # the result of tools/list
+apim apis mcp-descriptor <ws> <api> --clear
+```
+
+The admin API: `POST /api/workspaces/<ws>/apis/<api>/design/mcp-descriptor` with `{ "from_server": true,
+"subscription_id": "…" }` or `{ "content": "…" }` (`?dry_run=true`: what it would be, nothing saved).
 
 Its **Chat** lends its tools to the LLM of the portal: the visitor asks, the LLM calls the tools it
 needs, the browser runs them on the server, and the app of a tool shows its result in the conversation —

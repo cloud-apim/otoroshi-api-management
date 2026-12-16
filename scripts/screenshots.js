@@ -350,6 +350,12 @@ async function consoleTour(page) {
     await editors(page);
     await shot(page, 'console-api-asyncapi', 'API — AsyncAPI specification of an event-driven api, and its channels', { full: false });
   }
+  const tools = await api(page, `/backoffice/api/workspaces/${WS}/apis/platform-tools`);
+  if (tools?.id) {
+    await go(page, `${W}/apis/${tools.id}/mcp-descriptor`);
+    await editors(page);
+    await shot(page, 'console-api-mcp-descriptor', 'API — the MCP descriptor of an MCP server: what its server lists (tools/list), listed by the deployed server, for the reference of the portal', { full: false });
+  }
   await go(page, `${A}/catalogue`);
   await shot(page, 'console-api-catalogue', 'API — its place in the catalogue of the portal (categories, featured), and the reviews of its consumers');
   await go(page, `${A}/announcements`);
@@ -925,25 +931,28 @@ async function portalTour(page) {
     await go(page, `${P}/apis/platform-tools`);
     await withSubscription(page);
     await shot(page, 'portal-mcp-api', 'Portal — an MCP server: its endpoint, and the configuration of an MCP client — its JSON, claude mcp add, an initialize with curl');
-    await go(page, `${P}/apis/platform-tools/mcp`);
+    // its reference, as Scalar shows an OpenAPI: from its MCP descriptor, the server not called
+    await go(page, `${P}/apis/platform-tools/reference`);
+    await page.waitForSelector('.pt-mref-op', { timeout: 15000 }).catch(() => console.warn('    ! no reference'));
+    await shot(page, 'portal-mcp-reference', 'Portal — the reference of an MCP server, as Scalar shows an OpenAPI: its tools and resources, their arguments, how to call them (JSON-RPC, curl, TypeScript, Python), from its MCP descriptor', { full: false });
+    // a tool tried in a modal over it, its result shown in the app of the tool (MCP Apps)
+    await click(page, 'Test', { selector: '#tool-forecast button' });
+    await page.waitForSelector('#mtest-input', { timeout: 15000 }).catch(() => console.warn('    ! no test modal'));
+    // the subscription to call with, chosen in the modal
     await withSubscription(page);
-    await click(page, 'Connect');
-    await page.waitForSelector('button.pt-tool', { timeout: 15000 }).catch(() => console.warn('    ! no tool listed'));
-    await click(page, 'forecast', { selector: 'button.pt-tool' });
-    if (await page.$('#mcp-args')) {
-      await page.click('#mcp-args', { clickCount: 3 });
+    if (await page.$('#mtest-input')) {
+      await page.click('#mtest-input');
       await page.keyboard.down('Control');
       await page.keyboard.press('a');
       await page.keyboard.up('Control');
       await page.keyboard.press('Backspace');
-      await page.type('#mcp-args', '{ "city": "Lyon" }');
-      await click(page, 'Call');
-      await sleep(1500);
-      // its app (MCP Apps) shows its result
-      await page.waitForSelector('.pt-app-host iframe', { timeout: 15000 }).catch(() => console.warn('    ! no app shown'));
+      await page.type('#mtest-input', '{ "city": "Lyon" }');
+      await click(page, 'Send', { selector: '.pt-mtest button' });
+      await page.waitForSelector('.pt-mtest .pt-app-host iframe', { timeout: 15000 }).catch(() => console.warn('    ! no app shown'));
       await sleep(1500);
     }
-    await shot(page, 'portal-mcp-tools', 'Portal — an MCP server tried: connected with a subscription, its tools listed, one called with its arguments, its result shown in the app of the tool (MCP Apps)', { full: false });
+    await shot(page, 'portal-mcp-test', 'Portal — an MCP server tried in a modal over its reference: a subscription chosen, a tool called with its arguments, its result shown in its app (MCP Apps)', { full: false });
+    await page.keyboard.press('Escape');
     await go(page, `${P}/apis/platform-tools/chat`);
     await say('What is the forecast in Lyon', 'answered');
     await page.waitForSelector('.pt-app-host iframe', { timeout: 15000 }).catch(() => console.warn('    ! no app shown'));

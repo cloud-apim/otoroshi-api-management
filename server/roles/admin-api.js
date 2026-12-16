@@ -23,6 +23,8 @@ import { listAudit, searchAudit, audit } from '../domain/audit.js';
 import { likePattern, pageParams } from '../http/paging.js';
 import { validateDraft, resolutionOrder, normalizeDraft, AUTH_KINDS } from '../domain/model.js';
 import { MAX_SPEC_BYTES, designFromOpenapi, parseOpenapi, summaryOf } from '../domain/openapi-design.js';
+import { describeServer } from '../domain/mcp-descriptors.js';
+import { mcpDescriptorSummary, parseMcpDescriptor } from '../../web/shared/mcp-descriptor.js';
 import { searchTasks, queueStats, enqueue, dismissTask } from '../domain/tasks.js';
 import { oto, gatewaySettings, gatewayPlugins, invalidateGatewaySettings, META } from '../otoroshi/client.js';
 import { threatProtectionCatalog } from '../otoroshi/threats.js';
@@ -1072,6 +1074,59 @@ r.post('/workspaces/:ws/apis/:api/design/openapi', async ({ ctx, params, body, q
     summary: `draft of ${api.name} ${api.version} designed from its OpenAPI${url ? ` (${url})` : ''}: ${designed.report.resources} resource(s), the backend ${designed.report.backend.name}`,
   });
   return { draft: normalizeDraft(updated.draft), summary, report: designed.report, validation: await apis.validateWithMetadata(c.workspace.id, updated.draft, { apiId: api.id }) };
+});
+
+// the MCP descriptor of an MCP api, in its draft: listed by its deployed server (through the gateway, with a
+// subscription the caller sees, or without a credential when a plan lets it), or given; dry_run: what it would be,
+// nothing saved
+r.post('/workspaces/:ws/apis/:api/design/mcp-descriptor', async ({ ctx, params, body, query }) => {
+  const c = await ws(ctx, params);
+  const api = await apiOf(c, params, { manage: true });
+  if (normalizeDraft(api.draft).type !== 'mcp') throw badRequest('an MCP descriptor describes an MCP server: this api is not one');
+  const dryRun = query.get('dry_run') === 'true';
+  let content;
+  let server = null;
+  if (body.from_server) {
+    const snap = await deployments.deployedSnapshot(api.id);
+    if (!snap) throw badRequest('this api is not deployed: there is no server to list yet');
+    let authorization;
+    if (body.subscription_id) {
+      // only the credentials the caller can see: the subscriptions of its own applications
+      const sub = await subscriptions.getSubscription(c.workspace.id, body.subscription_id);
+      if (sub.api_id !== api.id) throw badRequest('this subscription is not to this api');
+      await applications.requireSeeApplication(c, await applications.getApplication(c.workspace.id, sub.application_id));
+      const cred = (await subscriptions.credentialsOf(sub.id)).find((x) => x.status === 'active');
+      if (!cred) throw badRequest('this subscription has no active credential');
+      authorization = 'Basic ' + Buffer.from(`${cred.client_id}:${cred.client_secret}`).toString('base64');
+    }
+    let described;
+    try {
+      described = await describeServer(normalizeDraft(snap.content.draft), { authorization });
+    } catch (e) {
+      if (e.status) throw e;
+      throw badRequest(`the server could not be listed: ${e.message}`);
+    }
+    content = JSON.stringify(described.descriptor, null, 2);
+    server = described.server;
+  } else {
+    if (typeof body.content !== 'string') throw badRequest('give the descriptor: its content, or from_server');
+    content = body.content;
+  }
+  const parsed = parseMcpDescriptor(content);
+  if (parsed.error) throw badRequest(`the MCP descriptor cannot be read: ${parsed.error}`);
+  const summary = parsed.descriptor ? mcpDescriptorSummary(parsed.descriptor) : null;
+  if (dryRun) return { dry_run: true, content, summary, server };
+  const updated = await apis.updateApi(c, api, { draft: { ...api.draft, mcpDescriptor: { content } }, force: body.force });
+  await audit(c, {
+    action: 'api.draft.mcp-descriptor',
+    workspaceId: api.workspace_id,
+    entityKind: 'api',
+    entityId: api.id,
+    summary: summary
+      ? `MCP descriptor of ${api.name} ${api.version}${body.from_server ? ' listed by its server' : ''}: ${summary.tools} tool(s), ${summary.prompts} prompt(s), ${summary.resources} resource(s)`
+      : `MCP descriptor of ${api.name} ${api.version} removed`,
+  });
+  return { draft: normalizeDraft(updated.draft), content, summary, server, validation: await apis.validateWithMetadata(c.workspace.id, updated.draft, { apiId: api.id }) };
 });
 
 r.post('/workspaces/:ws/apis/:api/validate', async ({ ctx, params, body }) => {

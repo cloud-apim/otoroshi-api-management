@@ -10,7 +10,7 @@ import { AdoptedRoutesTab } from './AdoptedRoutes.jsx';
 import { TypeBadge } from '../../api-type.jsx';
 import { TypedBackendsTab } from './TypedBackends.jsx';
 import { PlansTab } from './Plans.jsx';
-import { AsyncApiTab, DocsTab, OpenApiTab } from './Docs.jsx';
+import { AsyncApiTab, DocsTab, McpDescriptorTab, OpenApiTab } from './Docs.jsx';
 import { DeploymentTab } from './Deployment.jsx';
 import { CatalogueTab } from './Catalogue.jsx';
 import { AnnouncementsTab } from './Announcements.jsx';
@@ -143,6 +143,8 @@ function ApiEditor({ api, tab, item, reload }) {
     { id: 'documentation', label: tr('Pages') },
     { id: 'openapi', label: tr('OpenAPI') },
     { id: 'asyncapi', label: tr('AsyncAPI') },
+    // what the MCP server of an MCP api lists, for the reference of the portal
+    ...(draft.type === 'mcp' ? [{ id: 'mcp-descriptor', label: tr('MCP descriptor') }] : []),
     { id: 'catalogue', label: tr('Catalogue') },
     { id: 'announcements', label: tr('Announcements') },
     api.pending_subscriptions
@@ -158,7 +160,7 @@ function ApiEditor({ api, tab, item, reload }) {
   const groups = [
     { id: 'overview', label: tr('Overview'), tabs: ['overview'] },
     { id: 'design', label: tr('Design'), tabs: ['resources', 'adopted', 'backends', 'flows', 'plans'] },
-    { id: 'docs', label: tr('Documentation'), tabs: ['documentation', 'openapi', 'asyncapi'] },
+    { id: 'docs', label: tr('Documentation'), tabs: ['documentation', 'openapi', 'asyncapi', 'mcp-descriptor'] },
     { id: 'portal', label: tr('Portal'), tabs: ['catalogue', 'announcements'] },
     { id: 'subscriptions', label: tr('Subscriptions'), tabs: ['subscriptions'] },
     { id: 'operate', label: tr('Operate'), tabs: ['deployment', 'test', 'analytics'] },
@@ -264,6 +266,7 @@ function ApiEditor({ api, tab, item, reload }) {
       {tab === 'documentation' && <DocsTab {...ctx} />}
       {tab === 'openapi' && <OpenApiTab {...ctx} />}
       {tab === 'asyncapi' && <AsyncApiTab {...ctx} />}
+      {tab === 'mcp-descriptor' && <McpDescriptorTab {...ctx} />}
       {tab === 'catalogue' && <CatalogueTab api={api} readOnly={!api.can_manage} />}
       {tab === 'announcements' && <AnnouncementsTab api={api} readOnly={!api.can_manage} item={item} />}
       {tab === 'subscriptions' && <SubscriptionsTable query={`api=${api.id}`} showApi={false} onChanged={reload} grant={{ apiId: api.id }} />}

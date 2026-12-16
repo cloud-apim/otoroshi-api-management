@@ -156,6 +156,10 @@
     "title": "API — AsyncAPI specification of an event-driven api, and its channels"
   },
   {
+    "file": "console-api-mcp-descriptor.png",
+    "title": "API — the MCP descriptor of an MCP server: what its server lists (tools/list), listed by the deployed server, for the reference of the portal"
+  },
+  {
     "file": "console-api-catalogue.png",
     "title": "API — its place in the catalogue of the portal (categories, featured), and the reviews of its consumers"
   },
@@ -744,8 +748,12 @@
     "title": "Portal — an MCP server: its endpoint, and the configuration of an MCP client — its JSON, claude mcp add, an initialize with curl"
   },
   {
-    "file": "portal-mcp-tools.png",
-    "title": "Portal — an MCP server tried: connected with a subscription, its tools listed, one called with its arguments, its result shown in the app of the tool (MCP Apps)"
+    "file": "portal-mcp-reference.png",
+    "title": "Portal — the reference of an MCP server, as Scalar shows an OpenAPI: its tools and resources, their arguments, how to call them (JSON-RPC, curl, TypeScript, Python), from its MCP descriptor"
+  },
+  {
+    "file": "portal-mcp-test.png",
+    "title": "Portal — an MCP server tried in a modal over its reference: a subscription chosen, a tool called with its arguments, its result shown in its app (MCP Apps)"
   },
   {
     "file": "portal-mcp-chat.png",

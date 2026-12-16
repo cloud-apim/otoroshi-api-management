@@ -91,6 +91,10 @@ ${SETUP_HELP}
   apis snapshots <ws> <api>
   apis from-openapi <ws> <api> --spec <url> | -f <file> [--domain d] [--context-path p] [--backend url] [--whole] [--add] [--dry-run]
                                                    the draft designed from an OpenAPI specification
+  apis mcp-descriptor <ws> <api> --from-server [--subscription id] | -f <file> | --clear [--dry-run]
+                                       the MCP descriptor of an MCP api (what its server lists, for the reference
+                                       of the portal): listed by its deployed server, from a file (the result of
+                                       tools/list), or removed
   apis routes <ws> <api>               the routes of the gateway the api may adopt (made usable in the workspace,
                                        gateway-entities add <ws> proxy.otoroshi.io/routes <id>), and the ones it adopts
   apis adopt <ws> <api> <route>… [--release] [--own-urls | --mount]
@@ -607,6 +611,22 @@ async function main() {
           console.log(`${rep.resources} resource(s)${rep.resources_mode === 'replace' ? `, in place of ${rep.replaced}` : ' added'}`);
           if (rep.example) console.log(`${rep.example.method} ${rep.example.gateway} -> ${rep.example.backend}`);
           rep.warnings.forEach((x) => console.log(`warning: ${x.message}`));
+          return;
+        }
+        case 'mcp-descriptor': {
+          const body = flags['from-server']
+            ? { from_server: true, ...(typeof flags.subscription === 'string' ? { subscription_id: flags.subscription } : {}) }
+            : flags.clear
+              ? { content: '' }
+              : { content: readFileSync(need(flags.file, '--from-server, -f <file> or --clear'), 'utf8') };
+          const r = await call('POST', `${ws(w)}/apis/${need(api, '<api>')}/design/mcp-descriptor${flags['dry-run'] ? '?dry_run=true' : ''}`, body);
+          if (OUTPUT !== 'table') return print(flags['dry-run'] ? JSON.parse(r.content || 'null') : r);
+          if (r.server) console.log(`listed by ${r.server.info?.name || 'the server'} ${r.server.info?.version || ''}, MCP ${r.server.version}${r.server.era === 'stateless' ? ' (stateless)' : ''}`);
+          console.log(
+            r.summary
+              ? `${flags['dry-run'] ? 'dry run: ' : ''}${r.summary.tools} tool(s), ${r.summary.prompts} prompt(s), ${r.summary.resources} resource(s), ${r.summary.resourceTemplates} resource template(s)${flags['dry-run'] ? '' : ' — in the draft'}`
+              : `${flags['dry-run'] ? 'dry run: ' : ''}no descriptor${flags['dry-run'] ? '' : ' — removed from the draft'}`
+          );
           return;
         }
         case 'routes': {

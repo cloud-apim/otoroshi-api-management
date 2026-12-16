@@ -41,7 +41,8 @@ The browser speaks the **stateless revision** of MCP (2026-07-28) first: no hand
 request carries the version of the protocol, the client and its capabilities (in its `_meta`, mirrored in
 the `MCP-Protocol-Version`, `Mcp-Method`, `Mcp-Name` and `Mcp-Param-*` headers), and `server/discover` says
 what the server is. A server that does not speak it is spoken to as the earlier revisions want: the
-`initialize` handshake (2025-11-25 and before). The **MCP** tab says which revision the server speaks.
+`initialize` handshake (2025-11-25 and before). The modal that tries the server, over its reference, says
+which revision the server speaks.
 
 An MCP server of the LLM extension speaks the revision its configuration says (`protocol_version`), the
 earlier ones too on the same endpoint.
@@ -68,8 +69,8 @@ a tool, the app shows its result right in the conversation, above the call.
 - The model is told which tools show an app — to call them first, and not to repeat what the app shows.
   A tool only its app may call (`_meta.ui.visibility: ["app"]`) is not offered to the model.
 
-The **MCP** tab shows the app of a tool called by hand the same way: it calls the tools of the server
-and reads its resources there too.
+The modal that tries a tool, over the [reference of the server](./mcp-servers.mdx#its-reference), shows its
+app the same way: it calls the tools of the server and reads its resources there too.
 
 The apps of a server are written on the gateway — the MCP Studio of the LLM extension, an app bound to
 some tools of a virtual server (`app_bindings`) —: the product exposes the server as it is.

@@ -15,6 +15,7 @@ import { audit } from '../domain/audit.js';
 import { normalizeDraft, parseSpec } from '../domain/model.js';
 import { GATEWAY_SCHEMES, publicOperations, withGatewaySecurity } from '../domain/gateway-security.js';
 import { aiOpenapi, endpointKey, eventsAsyncapi, pluginEndpoints, typedEndpoints } from '../domain/typed-docs.js';
+import { parseMcpDescriptor } from '../../web/shared/mcp-descriptor.js';
 import { budgetSummary } from '../domain/ai-budgets.js';
 import { typedQuotaSummary } from '../domain/typed-quotas.js';
 import { accessSummary } from '../domain/plan-access.js';
@@ -177,6 +178,8 @@ async function apiView(entry, { full = false, sig = null } = {}) {
     // AsyncAPI of its channels, when its producer wrote none
     has_openapi: !!draft.openapi.content?.trim() || draft.type === 'ai',
     has_asyncapi: !!parseSpec(draft.asyncapi.content)?.asyncapi || draft.type === 'events',
+    // an MCP server described in its version: the portal shows its tools without calling it
+    has_mcp_descriptor: draft.type === 'mcp' && !!parseMcpDescriptor(draft.mcpDescriptor?.content).descriptor,
     ...(sig ? placementOf(row, sig) : {}),
   };
   if (!full) return base;
@@ -402,6 +405,15 @@ r.get('/apis/:api/asyncapi', async ({ ctx, params }) => {
     ? { gateway: { url: `${base.origin}${pathname}`, protocol: base.protocol.replace(':', ''), description: 'Otoroshi gateway' } }
     : { gateway: { host: base.host, pathname: pathname || undefined, protocol: base.protocol.replace(':', ''), description: 'Otoroshi gateway' } };
   return spec;
+});
+
+// the MCP descriptor of the deployed snapshot of an MCP api: what its server lists, as its producer kept it
+r.get('/apis/:api/mcp-descriptor', async ({ ctx, params }) => {
+  const entry = await findEntry(ctx, params.api);
+  const draft = normalizeDraft(entry.row.content.draft);
+  const { descriptor } = draft.type === 'mcp' ? parseMcpDescriptor(draft.mcpDescriptor?.content) : {};
+  if (!descriptor) throw notFound('this api has no MCP descriptor');
+  return descriptor;
 });
 
 // ---------------------------------------------------------------- teams (an individual gets an implicit one)

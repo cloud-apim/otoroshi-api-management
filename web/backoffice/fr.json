@@ -2959,5 +2959,20 @@
   "None.": "Aucune.",
   "{0}: given twice": "{0} : donné deux fois",
   "Add an entry": "Ajouter une entrée",
-  "Save its metadata": "Enregistrer ses métadonnées"
+  "Save its metadata": "Enregistrer ses métadonnées",
+  "MCP descriptor": "Descripteur MCP",
+  "Listed by {0}: {1} tools — in the draft, to save": "Listé par {0} : {1} outils — dans le brouillon, à enregistrer",
+  "the server": "le serveur",
+  "What the MCP server of this api lists — the result of tools/list, and of prompts/list, resources/list and resources/templates/list when it has them —, kept with the version: the portal shows the reference of its tools from it, without calling the server. Without it, a reader connects with a subscription to list them. It never reaches the gateway.": "Ce que liste le serveur MCP de cette api — le résultat de tools/list, et de prompts/list, resources/list et resources/templates/list quand il en a —, gardé avec la version : le portail en montre la référence de ses outils, sans appeler le serveur. Sans lui, un lecteur se connecte avec un abonnement pour les lister. Il n’atteint jamais la gateway.",
+  "the subscription to list the server with": "l’abonnement avec lequel lister le serveur",
+  "without a credential": "sans identifiant",
+  "List the deployed server": "Lister le serveur déployé",
+  "Deploy the api to list its server through the gateway, or": "Déployez l’api pour lister son serveur à travers la gateway, ou",
+  "Descriptor (JSON)": "Descripteur (JSON)",
+  "No descriptor: the portal lists the tools from the server, once its reader connects.": "Aucun descripteur : le portail liste les outils depuis le serveur, une fois son lecteur connecté.",
+  "{0} tools · {1} prompts · {2} resources · {3} resource templates": "{0} outils · {1} prompts · {2} ressources · {3} modèles de ressources",
+  "app": "app",
+  "read-only": "lecture seule",
+  "destructive": "destructif",
+  "No tool matches.": "Aucun outil ne correspond."
 }

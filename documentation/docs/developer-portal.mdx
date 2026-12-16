@@ -144,9 +144,10 @@ overview gives where it answers and how its clients call it, filled with the vis
   have yet is described all the same, and says it answers `404` until they are added. Scalar tries
   them **with** one of the visitor's subscriptions, as for any API.
 - **MCP server**: its endpoint, the configuration of an MCP client — its JSON, the `claude mcp add`
-  command, an `initialize` with `curl`. Its **MCP** tab tries it with one of the visitor's
-  subscriptions: connected, the server lists its tools; one is called with its arguments, as its
-  input schema says them, and its result shown.
+  command, a `server/discover` and an `initialize` with `curl`. Its **API reference** shows its tools,
+  prompts and resources as Scalar shows an OpenAPI — from its MCP descriptor when the version has one,
+  listed by the server otherwise —, each one tried in a modal over it with one of the visitor's
+  subscriptions ([its reference](./extension-apis/mcp-servers.mdx#its-reference)).
 - **Event broker**: the base URL of its channels, how to publish to one and consume it — `curl`,
   JavaScript, Python. Its **Reference** is the AsyncAPI of its channels, when its producer wrote none
   — each channel, what a consumer publishes, what it receives, as CloudEvents —, and its **Test** tab

@@ -12,6 +12,7 @@ import { aiBudgetProblems, defaultAiBudget, normalizeAiBudget } from './ai-budge
 import { defaultEventsQuota, defaultToolsQuota, normalizeEventsQuota, normalizeToolsQuota, typedQuotaProblems } from './typed-quotas.js';
 import { accessProblems, defaultAccess, normalizeAccess } from './plan-access.js';
 import { endpointKey, pluginEndpoints } from './typed-docs.js';
+import { parseMcpDescriptor } from '../../web/shared/mcp-descriptor.js';
 
 export const AUTH_KINDS = ['keyless', 'apikey', 'jwt', 'mtls', 'oauth2-local', 'oauth2-remote'];
 
@@ -335,6 +336,9 @@ export function defaultDraft({ type, domain, contextPath } = {}) {
     // the AsyncAPI specification of an event-driven api: its channels and messages, for the portal.
     // Like the documentation, it never reaches the gateway
     asyncapi: { content: '', format: 'yaml' },
+    // the MCP descriptor of an MCP api: what its server lists (the result of tools/list, in JSON), for the
+    // reference of the portal. Like the documentation, it never reaches the gateway
+    mcpDescriptor: { content: '' },
     documentation: { languages: ['en'], defaultLanguage: 'en' },
     // correlationId: the request id of the gateway sent to the backends (Otoroshi-Request-Id), the one
     // the caller gets back and the request log keeps
@@ -485,6 +489,7 @@ export function normalizeDraft(input = {}) {
   d.subscriptionFields = normalizeFieldDefs(input.subscriptionFields);
   d.openapi = { ...base.openapi, ...(input.openapi || {}) };
   d.asyncapi = { ...base.asyncapi, ...(input.asyncapi || {}) };
+  d.mcpDescriptor = { content: typeof input.mcpDescriptor?.content === 'string' ? input.mcpDescriptor.content : '' };
   d.documentation = { ...base.documentation, ...(input.documentation || {}) };
   if (!asArray(d.documentation.languages).length) d.documentation.languages = ['en'];
   d.settings = { ...base.settings, ...(input.settings || {}) };
@@ -732,6 +737,10 @@ export function validateDraft(draft) {
     if (!spec) warnings.push({ path: 'asyncapi', code: 'asyncapi_unreadable', message: 'the AsyncAPI specification cannot be parsed: the portal will not show it' });
     else if (!spec.asyncapi) warnings.push({ path: 'asyncapi', code: 'asyncapi_unreadable', message: 'the AsyncAPI specification has no "asyncapi" field: the portal will not show it' });
   }
+  // an MCP descriptor the portal cannot read, or of an api that is no MCP server
+  const mcp = parseMcpDescriptor(d.mcpDescriptor?.content);
+  if (mcp.error) warnings.push({ path: 'mcpDescriptor', code: 'mcp_descriptor_unreadable', message: `the MCP descriptor cannot be read (${mcp.error}): the portal will list the tools from the server` });
+  else if (mcp.descriptor && d.type !== 'mcp') warnings.push({ path: 'mcpDescriptor', code: 'mcp_descriptor_unused', message: 'an MCP descriptor describes an MCP server: this api is not one, the portal will not show it' });
   return { errors, warnings, ok: errors.length === 0 };
 }
 
