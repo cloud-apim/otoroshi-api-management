@@ -39,12 +39,26 @@ Backends**): one field, nothing else to describe.
 - **Streamable HTTP**: one JSON-RPC message per HTTP call, `POST …/mcp` with
   `Accept: application/json, text/event-stream`; the answer is JSON, or a stream of Server-Sent Events.
 - The server is stateless: an `Mcp-Session-Id` is optional.
-- The messages: `initialize`, `tools/list`, `tools/call`, `resources/list`, `prompts/list`…; a call
-  names a protocol version the server supports (`2025-11-25`, say).
+- The messages: `tools/list`, `tools/call`, `resources/list`, `prompts/list`…; a call names a protocol
+  version the server supports.
+- The revisions of the protocol: the server speaks the one its configuration says (`protocol_version`
+  of the virtual server) and the earlier ones on the same endpoint. In the **stateless revision**
+  (2026-07-28) there is no handshake: every request carries the version, the client and its
+  capabilities (its `_meta`, mirrored in the `MCP-Protocol-Version`, `Mcp-Method` and `Mcp-Name`
+  headers), and `server/discover` says what the server is; in the earlier ones (2025-11-25 and before),
+  a client starts with `initialize`.
 
 ```sh
+# 2026-07-28: stateless
 curl -X POST 'https://tools.example.com/mcp' -H 'Authorization: Bearer <the key of a subscription>' \
   -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
+  -H 'MCP-Protocol-Version: 2026-07-28' -H 'Mcp-Method: tools/list' \
+  -d '{"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {"_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientInfo": {"name": "curl", "version": "1.0.0"}, "io.modelcontextprotocol/clientCapabilities": {}}}}'
+
+# 2025-11-25
+curl -X POST 'https://tools.example.com/mcp' -H 'Authorization: Bearer <the key of a subscription>' \
+  -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
+  -H 'MCP-Protocol-Version: 2025-11-25' \
   -d '{"jsonrpc": "2.0", "id": 1, "method": "tools/list"}'
 ```
 
@@ -86,11 +100,14 @@ without a key.
 ## On the portal
 
 Its page gives the endpoint and the configuration of an MCP client — its JSON, the `claude mcp add`
-command, an `initialize` with `curl` —, filled with the visitor's credentials.
+command, a `server/discover` (the stateless revision) and an `initialize` (the earlier ones) with
+`curl` —, filled with the visitor's credentials.
 
 ![An MCP server on the portal](/img/screens/portal-mcp-api.png)
 
-Its **MCP** tab tries it with one of the visitor's subscriptions: connected, the server lists its
+Its **MCP** tab tries it with one of the visitor's subscriptions: connected — in the revision of the
+protocol the server speaks, the stateless one (2026-07-28) or the `initialize` handshake of the earlier
+ones ([the revisions](./portal-chat.mdx#the-revisions-of-the-protocol)), the tab says which —, the server lists its
 tools; one is called with its arguments, as its input schema says them, and its result shown — in the
 app of the tool when it has one ([MCP Apps](./portal-chat.mdx#the-apps-of-its-tools-mcp-apps)).
 

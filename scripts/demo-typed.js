@@ -98,10 +98,14 @@ document.getElementById('again').onclick = function () { var d = mcpApp.structur
       console.log('gateway   MCP app Forecast card updated');
     }
   }
+  // the server speaks the stateless revision of MCP (2026-07-28) — and the earlier ones, on the same endpoint
   const tools = await otoroshi('GET', `${AI}/mcp-virtual-servers/demo_platform_tools`);
-  if (tools && !(tools.config?.app_bindings || []).length) {
-    await otoroshi('PUT', `${AI}/mcp-virtual-servers/demo_platform_tools`, { ...tools, config: { ...tools.config, app_bindings: [{ app_ref: 'demo_forecast_app', tools: ['forecast'] }] } });
-    console.log('gateway   the forecast of Platform tools shown in its app');
+  if (tools && (!(tools.config?.app_bindings || []).length || tools.config?.protocol_version !== '2026-07-28')) {
+    await otoroshi('PUT', `${AI}/mcp-virtual-servers/demo_platform_tools`, {
+      ...tools,
+      config: { ...tools.config, protocol_version: '2026-07-28', app_bindings: (tools.config?.app_bindings || []).length ? tools.config.app_bindings : [{ app_ref: 'demo_forecast_app', tools: ['forecast'] }] },
+    });
+    console.log('gateway   Platform tools in MCP 2026-07-28, its forecast shown in its app');
   }
   usable.push({ type: 'ai-gateway.extensions.cloud-apim.com/mcp-virtual-servers', id: 'demo_platform_tools' });
 }

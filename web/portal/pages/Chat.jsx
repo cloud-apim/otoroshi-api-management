@@ -10,9 +10,9 @@ import { Badge, Callout, Code, Icon } from '../../shared/ui.jsx';
 import { api, usePortal } from '../context.jsx';
 import { useI18n } from '../i18n.jsx';
 import { TryWith, gatewayCall, relativeTo, useTryWith } from './TryWith.jsx';
-import { MCP_APPS_EXTENSION, MCP_APP_MIME, ToolApp, appOf, forModel } from './McpApp.jsx';
+import { ToolApp, appOf, forModel } from './McpApp.jsx';
+import { useMcpClient } from './McpClient.jsx';
 
-const MCP_PROTOCOL = '2025-11-25';
 const MAX_STEPS = 8;
 
 const parse = (text) => {
@@ -22,19 +22,6 @@ const parse = (text) => {
     return null;
   }
 };
-
-// the JSON-RPC answer of an MCP response: a JSON body, or the last event of a stream
-function rpcAnswer(res) {
-  const text = String(res.body || '').trim();
-  if (text.startsWith('{')) return parse(text);
-  const data = text
-    .split('\n')
-    .filter((l) => l.startsWith('data:'))
-    .map((l) => l.slice(5).trim())
-    .filter(Boolean)
-    .pop();
-  return data ? parse(data) : null;
-}
 
 const textOf = (content) => (typeof content === 'string' ? content : Array.isArray(content) ? content.map((c) => c.text || '').join('') : '');
 
@@ -212,57 +199,37 @@ function McpChat({ a, tryWith }) {
   const endpoint = (a.endpoints || []).find((e) => e.kind === 'mcp');
   const path = endpoint ? relativeTo(a, endpoint.url) : '/';
   const [tools, setTools] = useState(null);
-  const [session, setSession] = useState(null);
   const [history, setHistory] = useState([]);
   const [shown, setShown] = useState([]);
   const [busy, setBusy] = useState(null);
   // what an app said it shows, for the model
   const [appContext, setAppContext] = useState(null);
-  // what the apps call back later: the session of now, whether the chat is busy
+  // whether the chat is busy, for the apps that call back later
   const live = useRef({});
-  live.current = { session, busy };
+  live.current = { busy };
+  // the server, in the revision of the protocol it speaks (McpClient.jsx)
+  const client = useMcpClient(a, tryWith.chosen, path);
 
-  const rpc = (method, params, { id = Date.now(), sid = session } = {}) =>
-    gatewayCall(a, tryWith.chosen, {
-      method: 'POST',
-      path,
-      headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', 'mcp-protocol-version': MCP_PROTOCOL, ...(sid ? { 'mcp-session-id': sid } : {}) },
-      body: JSON.stringify({ jsonrpc: '2.0', ...(id ? { id } : {}), method, ...(params ? { params } : {}) }),
-    });
-
-  // the tools of the server, once per subscription
+  // what the server is and its tools, once per subscription
   const connect = async () => {
-    // the chat hosts MCP Apps: it says so
-    const init = await rpc('initialize', { protocolVersion: MCP_PROTOCOL, capabilities: { extensions: { [MCP_APPS_EXTENSION]: { mimeTypes: [MCP_APP_MIME] } } }, clientInfo: { name: 'developer portal', version: '1.0.0' } }, { sid: null });
-    if (init.status !== 200) throw new Error(`${init.status} ${String(init.body || '').slice(0, 300)}`);
-    const sid = init.headers?.['mcp-session-id'] || null;
-    await rpc('notifications/initialized', undefined, { id: null, sid });
-    const listed = rpcAnswer(await rpc('tools/list', {}, { sid }));
-    if (!listed?.result) throw new Error(listed?.error?.message || t('mcp.noTools'));
-    const list = listed.result.tools || [];
-    setSession(sid);
+    const server = await client.connect();
+    const list = await client.listTools();
     setTools(list);
-    return { sid, list };
+    return { server, list };
   };
   useEffect(() => {
     setTools(null);
-    setSession(null);
-  }, [tryWith.chosen]);
+  }, [client]);
 
-  const callTool = async (sid, call) => {
+  const callTool = async (call) => {
     const args = parse(call.function?.arguments) || {};
-    const res = rpcAnswer(await rpc('tools/call', { name: call.function?.name, arguments: args }, { sid }));
+    const res = (await client.call('tools/call', { name: call.function?.name, arguments: args })).answer;
     const result = res?.error ? `error: ${res.error.message}` : (res?.result?.content || []).map((c) => (c.type === 'text' ? c.text : JSON.stringify(c))).join('\n') || JSON.stringify(res?.result ?? null);
     return { args, result, raw: res?.result || null, error: !!res?.error || !!res?.result?.isError };
   };
 
   // what an app does, through the chat: the tools of the server and its resources, with the subscription
-  const rpcResult = async (method, params) => {
-    const res = rpcAnswer(await rpc(method, params, { sid: live.current.session }));
-    if (!res) throw new Error(t('app.noAnswer'));
-    if (res.error) throw new Error(res.error.message || JSON.stringify(res.error));
-    return res.result;
-  };
+  const rpcResult = (method, params) => client.result(method, params);
   const textsOf = (params) => (params?.content || []).map((c) => c?.text).filter(Boolean).join('\n');
   const renderApp = (m) => (
     <ToolApp
@@ -289,12 +256,15 @@ function McpChat({ a, tryWith }) {
     setShown((s) => [...s, { role: 'user', content: text }]);
     try {
       setBusy(t('chat.connecting'));
-      const { sid, list } = tools ? { sid: session, list: tools } : await connect();
+      const { list } = tools ? { list: tools } : await connect();
+      // what the server says of itself for the model (MCP instructions)
+      const instructions = client.server?.instructions;
       // a tool only its app calls is not the model's
       const offered = list.filter(forModel).map((x) => ({ type: 'function', function: { name: x.name, description: x.description || '', parameters: x.inputSchema || { type: 'object', properties: {} } } }));
       // the model is told which tools show an app, and what an app said it shows
       const apps = list.filter((x) => appOf(x) && forModel(x)).map((x) => x.name);
       const system = [
+        instructions ? `The MCP server whose tools you have says: ${instructions}` : null,
         apps.length ? `These tools show their result in an app, an interface the user sees right in the conversation: ${apps.join(', ')}. When one of them can answer, call it first rather than answering in text: its app is the best answer. The user sees what the app shows: do not repeat it, only add what it does not show.` : null,
         appContext ? `What the app shows now: ${appContext}` : null,
       ].filter(Boolean);
@@ -309,7 +279,7 @@ function McpChat({ a, tryWith }) {
         if (!calls.length) break;
         for (const call of calls) {
           setBusy(t('chat.calling', { tool: call.function?.name }));
-          const done = await callTool(sid, call);
+          const done = await callTool(call);
           const tool = list.find((x) => x.name === call.function?.name);
           // its app shows its result, unless the call failed before the tool answered
           const app = appOf(tool) && done.raw ? appOf(tool) : null;

@@ -272,7 +272,9 @@ export function typedSnippets({ type, url, kind, name = 'api', channel = 'events
     return {
       json: JSON.stringify({ mcpServers: { [name]: { type: 'http', url, ...(auth ? { headers: { Authorization: auth } } : {}) } } }, null, 2),
       cli: `claude mcp add --transport http ${name} '${url}'${auth ? ` \\\n  --header 'Authorization: ${auth}'` : ''}`,
-      curl: `curl -X POST '${url}'${h} \\\n  -H 'Content-Type: application/json' \\\n  -H 'Accept: application/json, text/event-stream' \\\n  -d '{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-11-25", "capabilities": {}, "clientInfo": {"name": "curl", "version": "1.0.0"}}}'`,
+      // the stateless revision of the protocol (2026-07-28): no handshake, what the client is on every request; the
+      // initialize handshake of the earlier ones
+      curl: `# MCP 2026-07-28, stateless: no handshake — the version, the client and its capabilities on every request\ncurl -X POST '${url}'${h} \\\n  -H 'Content-Type: application/json' \\\n  -H 'Accept: application/json, text/event-stream' \\\n  -H 'MCP-Protocol-Version: 2026-07-28' \\\n  -H 'Mcp-Method: server/discover' \\\n  -d '{"jsonrpc": "2.0", "id": 1, "method": "server/discover", "params": {"_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientInfo": {"name": "curl", "version": "1.0.0"}, "io.modelcontextprotocol/clientCapabilities": {}}}}'\n\n# MCP 2025-11-25 and before: the initialize handshake\ncurl -X POST '${url}'${h} \\\n  -H 'Content-Type: application/json' \\\n  -H 'Accept: application/json, text/event-stream' \\\n  -d '{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-11-25", "capabilities": {}, "clientInfo": {"name": "curl", "version": "1.0.0"}}}'`,
     };
   const events = `${url}/channels/${channel}/events`;
   return {

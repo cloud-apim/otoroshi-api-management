@@ -666,6 +666,21 @@ describe('on the portal: a reference for each type, tried with a subscription', 
   });
 });
 
+// the MCP messages a page of the portal sends a server, through the portal (`/apis/<api>/test`): their method,
+// their params, the headers they carry
+function mcpSent(page, api) {
+  const sent = [];
+  page.on('request', (r) => {
+    if (r.method() !== 'POST' || !r.url().endsWith(`/apis/${api}/test`)) return;
+    try {
+      const b = JSON.parse(r.postData());
+      const m = JSON.parse(b.body || '{}');
+      sent.push({ method: m.method, params: m.params, headers: b.headers || {} });
+    } catch {}
+  });
+  return sent;
+}
+
 describe('the chat of the portal: an MCP server tried with the LLM of the portal', () => {
   const { existsSync } = require('node:fs');
   const CHROMIUM = process.env.CHROMIUM || '/usr/bin/chromium';
@@ -739,6 +754,8 @@ describe('the chat of the portal: an MCP server tried with the LLM of the portal
       const page = await browser.newPage();
       await page.goto(`${ROOT}/${WS}/`, { waitUntil: 'networkidle2' });
       await page.evaluate(async (who) => fetch(location.pathname.replace(/\/$/, '') + '/front/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(who) }), { email: CHATTER.email, password: CHATTER.password });
+      // what the browser sends the server, through the portal
+      const sent = mcpSent(page, apis.mcp.id);
       await page.goto(`${ROOT}/${WS}/apis/${apis.mcp.id}/chat?with=${sub}`, { waitUntil: 'networkidle2' });
       await page.waitForSelector('textarea[aria-label]');
       // nothing to send yet: the button says so
@@ -769,8 +786,72 @@ describe('the chat of the portal: an MCP server tried with the LLM of the portal
       const asked = seen.filter((x) => x.path === '/v1/chat/completions').at(-1);
       expect(asked.body.messages[0]).toMatchObject({ role: 'system' });
       expect(asked.body.messages[0].content).toContain(`greet_${RUN}`);
+      // a server of the revisions with the initialize handshake (the default of the server): the stateless revision
+      // asked first, the handshake then
+      expect(sent.map((x) => x.method).slice(0, 2)).toEqual(['server/discover', 'initialize']);
     } finally {
       await browser.close();
+    }
+  });
+
+  test.skipIf(!served('mcp') || !UI)('in a browser, a server of the stateless revision (2026-07-28): no initialize, every request says what it is, its app shown', async () => {
+    const server = await oto.getEntity(`${AI}/mcp-virtual-servers`, ids.server);
+    await oto.upsertEntity(`${AI}/mcp-virtual-servers`, { ...server, config: { ...server.config, protocol_version: '2026-07-28' } });
+    try {
+      const key = (await ok('GET', `/workspaces/${WS}/subscriptions/${sub}`)).credentials[0].bearer;
+      const meta = { 'io.modelcontextprotocol/protocolVersion': '2026-07-28', 'io.modelcontextprotocol/clientInfo': { name: 'test', version: '1' }, 'io.modelcontextprotocol/clientCapabilities': {} };
+      // the gateway serves it once its state has it
+      expect(
+        await until(async () => (await gw(apis.mcp, '/mcp', { method: 'POST', body: { jsonrpc: '2.0', id: 1, method: 'server/discover', params: { _meta: meta } }, bearer: key, headers: { accept: 'application/json, text/event-stream', 'mcp-protocol-version': '2026-07-28', 'mcp-method': 'server/discover' } })).status === 200)
+      ).toBe(true);
+      const puppeteer = (await import('puppeteer-core')).default;
+      const browser = await puppeteer.launch({ executablePath: CHROMIUM, args: ['--no-sandbox'] });
+      try {
+        const page = await browser.newPage();
+        await page.goto(`${ROOT}/${WS}/`, { waitUntil: 'networkidle2' });
+        await page.evaluate(async (who) => fetch(location.pathname.replace(/\/$/, '') + '/front/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(who) }), { email: CHATTER.email, password: CHATTER.password });
+        const sent = mcpSent(page, apis.mcp.id);
+        // the MCP tab: connected, the revision it speaks said
+        await page.goto(`${ROOT}/${WS}/apis/${apis.mcp.id}/mcp?with=${sub}`, { waitUntil: 'networkidle2' });
+        await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.innerText.trim() === 'Connect')?.click());
+        await page.waitForSelector('button.pt-tool', { timeout: 20000 });
+        expect(await page.evaluate(() => document.body.innerText)).toContain('MCP 2026-07-28');
+        // a tool called by hand: its app shows the result, and calls a tool of the server itself
+        await page.click('button.pt-tool');
+        await page.waitForSelector('#mcp-args');
+        await page.click('#mcp-args');
+        await page.keyboard.down('Control');
+        await page.keyboard.press('KeyA');
+        await page.keyboard.up('Control');
+        await page.keyboard.press('Backspace');
+        await page.keyboard.type('{"name": "Lin"}');
+        await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.innerText.trim() === 'Call')?.click());
+        await page.waitForSelector('.pt-app-host iframe', { timeout: 20000 });
+        const appText = async () => {
+          const f = page.frames().find((x) => x.url().endsWith('/_mcp-app'));
+          return f ? f.evaluate(() => document.body?.innerText || '').catch(() => '') : '';
+        };
+        expect(await until(async () => ((await appText()).includes('shown: hello Lin') ? true : null), 20000)).toBe(true);
+        expect(await until(async () => ((await appText()).includes('called: hello Grace') ? true : null), 20000)).toBe(true);
+        // never the handshake; each request with its revision and its method, a call and a read with what they name
+        const methods = sent.map((x) => x.method);
+        expect(methods[0]).toBe('server/discover');
+        expect(methods).not.toContain('initialize');
+        expect(methods).toEqual(expect.arrayContaining(['tools/list', 'tools/call', 'resources/read']));
+        for (const x of sent) {
+          expect(x.headers['mcp-protocol-version']).toBe('2026-07-28');
+          expect(x.headers['mcp-method']).toBe(x.method);
+          expect(x.headers['mcp-session-id']).toBeUndefined();
+          expect(x.params?._meta?.['io.modelcontextprotocol/protocolVersion']).toBe('2026-07-28');
+          expect(x.params?._meta?.['io.modelcontextprotocol/clientCapabilities']?.extensions?.['io.modelcontextprotocol/ui']).toBeTruthy();
+        }
+        expect(sent.find((x) => x.method === 'tools/call').headers['mcp-name']).toBe(`greet_${RUN}`);
+        expect(sent.find((x) => x.method === 'resources/read').headers['mcp-name']).toBe(`ui://team-tools/greeting-${RUN}`);
+      } finally {
+        await browser.close();
+      }
+    } finally {
+      await oto.upsertEntity(`${AI}/mcp-virtual-servers`, server);
     }
   });
 });

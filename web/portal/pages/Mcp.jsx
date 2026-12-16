@@ -1,31 +1,12 @@
 // The MCP server of an api: where it answers, how a client connects to it, and its tools tried with one
 // of the consumer's subscriptions — listed, then one called with its arguments — over the streamable
-// HTTP transport, through the gateway.
+// HTTP transport, through the gateway — in the revision of the protocol the server speaks (McpClient.jsx).
 import React, { useState } from 'react';
 import { Badge, Callout, Code, CopyButton, Empty, Icon } from '../../shared/ui.jsx';
 import { useI18n } from '../i18n.jsx';
-import { TryWith, gatewayCall, relativeTo, useTryWith } from './TryWith.jsx';
-import { MCP_APPS_EXTENSION, MCP_APP_MIME, ToolApp, appOf } from './McpApp.jsx';
-
-const PROTOCOL = '2025-11-25';
-
-// the JSON-RPC answer of a response: a JSON body, or the last event of a stream
-function answerOf(res) {
-  const text = String(res.body || '').trim();
-  if (!text) return null;
-  try {
-    if (text.startsWith('{')) return JSON.parse(text);
-    const data = text
-      .split('\n')
-      .filter((l) => l.startsWith('data:'))
-      .map((l) => l.slice(5).trim())
-      .filter(Boolean)
-      .pop();
-    return data ? JSON.parse(data) : null;
-  } catch {
-    return null;
-  }
-}
+import { TryWith, relativeTo, useTryWith } from './TryWith.jsx';
+import { ToolApp, appOf } from './McpApp.jsx';
+import { useMcpClient } from './McpClient.jsx';
 
 // arguments to start from, as the input schema of a tool says them
 function exampleOf(schema) {
@@ -49,7 +30,6 @@ export function Mcp({ a }) {
   const endpoints = (a.endpoints || []).filter((e) => e.kind === 'mcp');
   const [endpoint, setEndpoint] = useState(endpoints[0]?.url || '');
   const tryWith = useTryWith(a);
-  const [session, setSession] = useState(null);
   const [tools, setTools] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -57,24 +37,11 @@ export function Mcp({ a }) {
   const [args, setArgs] = useState('{}');
   const [result, setResult] = useState(null);
   const path = relativeTo(a, endpoint);
-
-  const rpc = async (method, params, { id = Date.now(), sid = session } = {}) =>
-    gatewayCall(a, tryWith.chosen, {
-      method: 'POST',
-      path,
-      headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', 'mcp-protocol-version': PROTOCOL, ...(sid ? { 'mcp-session-id': sid } : {}) },
-      body: JSON.stringify({ jsonrpc: '2.0', ...(id ? { id } : {}), method, ...(params ? { params } : {}) }),
-    });
-
+  const client = useMcpClient(a, tryWith.chosen, path);
   // what an app does here: the tools of the server and its resources, with the subscription
-  const rpcResult = async (method, params) => {
-    const answer = answerOf(await rpc(method, params));
-    if (!answer) throw new Error(t('app.noAnswer'));
-    if (answer.error) throw new Error(answer.error.message || JSON.stringify(answer.error));
-    return answer.result;
-  };
+  const rpcResult = (method, params) => client.result(method, params);
 
-  // a session, then its tools
+  // what the server is, then its tools
   const connect = async () => {
     setBusy(true);
     setError(null);
@@ -82,16 +49,9 @@ export function Mcp({ a }) {
     setTool(null);
     setResult(null);
     try {
-      // the portal hosts MCP Apps: it says so
-      const init = await rpc('initialize', { protocolVersion: PROTOCOL, capabilities: { extensions: { [MCP_APPS_EXTENSION]: { mimeTypes: [MCP_APP_MIME] } } }, clientInfo: { name: 'developer portal', version: '1.0.0' } }, { sid: null });
-      if (init.status !== 200) throw new Error(`${init.status} ${String(init.body || '').slice(0, 300)}`);
-      const sid = init.headers?.['mcp-session-id'] || null;
-      setSession(sid);
-      await rpc('notifications/initialized', undefined, { id: null, sid });
-      const listed = await rpc('tools/list', {}, { sid });
-      const answer = answerOf(listed);
-      if (listed.status !== 200 || !answer?.result) throw new Error(answer?.error?.message || `${listed.status} ${String(listed.body || '').slice(0, 300)}`);
-      setTools({ server: answerOf(init)?.result?.serverInfo || null, list: answer.result.tools || [] });
+      const server = await client.connect();
+      const list = await client.listTools();
+      setTools({ server, list });
     } catch (e) {
       setError(e.message);
     }
@@ -108,9 +68,8 @@ export function Mcp({ a }) {
       } catch {
         throw new Error(t('mcp.badArgs'));
       }
-      const res = await rpc('tools/call', { name: tool.name, arguments: parsed });
-      const answer = answerOf(res);
-      setResult({ status: res.status, durationMs: res.durationMs, answer, args: parsed, raw: answer ? null : res.body });
+      const res = await client.call('tools/call', { name: tool.name, arguments: parsed });
+      setResult({ status: res.status, durationMs: res.durationMs, answer: res.answer, args: parsed, raw: res.raw });
     } catch (e) {
       setResult({ error: e.message });
     }
@@ -159,8 +118,11 @@ export function Mcp({ a }) {
           {tools && (
             <>
               {tools.server && (
-                <div className="small muted">
-                  {t('mcp.connected', { name: tools.server.name || '—', version: tools.server.version || '—' })}
+                <div className="row gap-6 small muted">
+                  <span>{t('mcp.connected', { name: tools.server.info?.name || '—', version: tools.server.info?.version || '—' })}</span>
+                  {/* the revision of the protocol it speaks: stateless, or with the initialize handshake */}
+                  <Badge kind={tools.server.era === 'stateless' ? 'info' : ''}>{t('mcp.protocol', { version: tools.server.version })}</Badge>
+                  <span>{t(tools.server.era === 'stateless' ? 'mcp.stateless' : 'mcp.handshake')}</span>
                 </div>
               )}
               {!tools.list.length && <Empty title={t('mcp.noTools')} />}

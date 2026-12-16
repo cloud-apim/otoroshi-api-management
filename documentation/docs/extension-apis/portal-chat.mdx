@@ -24,7 +24,8 @@ from the browser with the key of the subscription chosen.
 An MCP server has no model of its own: the **LLM of the portal** answers, and asks for the tools of the
 server when it needs them.
 
-1. The browser connects to the server with the subscription and lists its tools.
+1. The browser connects to the server with the subscription — in the revision of the protocol the server
+   speaks (see below) — and lists its tools.
 2. It sends the conversation and the tools to the LLM of the portal.
 3. The LLM answers, or asks for a tool with its arguments: the browser calls it on the server with the
    subscription, gives the LLM what it answered, and goes on — eight rounds at most — until the LLM
@@ -34,12 +35,23 @@ Each tool call is shown with its arguments and its result: the visitor sees what
 
 ![The chat of an MCP server](/img/screens/portal-mcp-chat.png)
 
+### The revisions of the protocol
+
+The browser speaks the **stateless revision** of MCP (2026-07-28) first: no handshake, no session — every
+request carries the version of the protocol, the client and its capabilities (in its `_meta`, mirrored in
+the `MCP-Protocol-Version`, `Mcp-Method`, `Mcp-Name` and `Mcp-Param-*` headers), and `server/discover` says
+what the server is. A server that does not speak it is spoken to as the earlier revisions want: the
+`initialize` handshake (2025-11-25 and before). The **MCP** tab says which revision the server speaks.
+
+An MCP server of the LLM extension speaks the revision its configuration says (`protocol_version`), the
+earlier ones too on the same endpoint.
+
 ### The apps of its tools (MCP Apps)
 
 A tool may show its result in an **app**: an interface of the server — a `ui://` resource of type
 `text/html;profile=mcp-app`, named by the tool (`_meta.ui.resourceUri`) — that the hosts of MCP Apps
 (Claude, ChatGPT, VS Code…) show in the conversation. The chat of the portal is one: the browser says so
-to the server (the `io.modelcontextprotocol/ui` extension, at `initialize`), and when the LLM calls such
+to the server (the `io.modelcontextprotocol/ui` extension in its capabilities), and when the LLM calls such
 a tool, the app shows its result right in the conversation, above the call.
 
 - The app runs in a **frame of its own**: a page the portal serves for it (`<portal>/_mcp-app`, its own
