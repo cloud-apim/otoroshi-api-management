@@ -154,14 +154,33 @@ Its **Chat** talks to its models in the browser — see [the chat of the portal]
 ## Its figures
 
 Every call is audited by the extension (`LLMUsageAudit`) and exported to the product: its model, its
-tokens, its cost, its footprint. **Operate › Analytics** shows them under the calls of the API — the
-spend, per completion, per thousand tokens and at this pace for a month; the completions and the tokens
-over time; by model and by subscription; the environmental footprint. **Observability › AI** has
-them for all the AI APIs of the workspace, split by API too. The reports have them too, and
+tokens, its cost, its footprint, what was called, why its answer ended, its error. **Operate ›
+Analytics** shows them under the calls of the API, in four views, each figure beside what it was the
+period before:
+
+- **Overview**: the spend (per completion, per thousand tokens, at this pace for a month), the
+  completions, the tokens — in, out, reasoning, and the share of the prompts read from the cache of the
+  provider —, the p95 latency, the failure rate; the spend and the tokens over time; the spend (or the
+  tokens) of the most used models over time; the **budgets** of its plans, with the subscriptions
+  closest to theirs, as the gateway counts them now;
+- **Models and consumers**: each model — its calls, tokens, spend, cost for a thousand tokens, share
+  from the cache, p95, failure rate —, what was called (the chat, blocking or streamed, the
+  embeddings…), the subscriptions, and **what moved most** against the period before (models,
+  subscriptions, APIs; the new ones said so);
+- **Performance and errors**: the percentiles of the time of a completion over time, the completions
+  and their failures, the answers a content filter of the provider cut, those the length cut, the
+  most frequent errors and why the answers ended;
+- **Footprint**: emissions, energy, water, by model.
+
+**Observability › AI** has them for all the AI APIs of the workspace, split by API too. The reports have them too, and
 the portal for the subscriptions of each consumer — their spend only if the portal shows it
 (**Developer portal › Settings › AI spend**): [spend and footprint](./spend-and-footprint.mdx).
 
-![The spend of an AI inference API](/img/screens/console-ai-analytics.png)
+![The overview of the figures of an AI inference API](/img/screens/console-ai-analytics.png)
+
+![Its models and consumers, what moved most](/img/screens/console-ai-models.png)
+
+![Its performance and its errors](/img/screens/console-ai-performance.png)
 
 ## Good to know
 

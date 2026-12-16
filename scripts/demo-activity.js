@@ -420,16 +420,37 @@ const typedPast = async (c) => {
   const t = await call('GET', `${W}/analytics/typed?api=${c.api.id}&from=${new Date(Date.now() - 14 * DAY).toISOString()}&to=${new Date(Date.now() - DAY).toISOString()}`).catch(() => null);
   return t?.totals ? (t.totals.calls ?? t.totals.tool_calls ?? t.totals.published ?? 0) : 0;
 };
-const toFeed = [];
-for (const c of typedCallers) if ((await typedPast(c)) < 50) toFeed.push(c);
-if (toFeed.length) {
-  const events = [];
-  const now = Date.now();
+// whether the last day already says what the figures of a type are kept by now: what an AI call called, the
+// client of an MCP call, the topic of an event
+const typedToday = async (c) => {
+  const t = await call('GET', `${W}/analytics/typed?api=${c.api.id}&from=${new Date(Date.now() - DAY).toISOString()}`).catch(() => null);
+  const said = (list, n) => (list || []).some((x) => x.key !== '—' && n(x) >= 10);
+  return c.type === 'ai' ? said(t?.byEndpoint, (x) => x.calls) : c.type === 'mcp' ? said(t?.byClient, (x) => x.messages) : said(t?.byTopic, (x) => x.published);
+};
+const weighted = (pairs) => {
+  const total = pairs.reduce((a, [, w]) => a + w, 0);
+  let r = rnd() * total;
+  for (const [v, w] of pairs) if ((r -= w) < 0) return v;
+  return pairs[pairs.length - 1][0];
+};
+const MCP_CLIENTS = [['Claude', 35], ['ChatGPT', 30], ['Cursor', 20], ['VS Code', 10], ['Otoroshi-ahc', 5]];
+const EVENT_TYPES = [['order.created', 50], ['order.paid', 35], ['order.shipped', 15]];
+
+// what the consumers of the APIs of the extensions did in a day — or in what is gone of today, `until` now:
+// the calls, the audits of the LLM extension (the tokens — some read from the cache —, the cost and the
+// footprint of a completion, as it reports them for the model the demo provider stands for, gpt-4o-mini; what
+// was called, why its answer ended), the MCP messages of their clients (initialize, tools/list, tools/call…,
+// a tool refused or in error now and then), the traffic reports of the Event Brokers extension (by topic, type
+// of event, node), an outage of the broker now and then
+function typedDay(c, events, day, tag, until = Infinity) {
+  const weekend = [0, 6].includes(day.getUTCDay());
+  const at = (hour) => Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate(), hour, Math.floor(rnd() * 60), Math.floor(rnd() * 60));
+  const hourOf = () => Math.min(23, Math.max(0, Math.round(8 + rnd() * 10 + (rnd() - 0.5) * 6)));
   const range = (avg, unit) => ({ value: { min: avg * 0.5, max: avg * 1.5, avg }, unit });
-  const gateway = (c, id, at, method, path, status, duration) => ({
+  const gateway = (id, t, method, path, status, duration) => ({
     '@type': 'GatewayEvent',
     '@id': `demo-${id}`,
-    '@timestamp': at,
+    '@timestamp': t,
     reqId: `demo-${id}`,
     url: `http://${c.base.host}${prefix(c)}${path}`,
     method,
@@ -444,108 +465,159 @@ if (toFeed.length) {
     route: { id: `demo_route_${c.api.id}`, name: c.api.name, metadata: { 'Otoroshi-Api-Ref': c.api.id } },
     err: false,
   });
-  const audit = (c, id, at, extra) => ({
+  const audit = (id, t, extra) => ({
     '@type': 'AuditEvent',
     '@id': `demo-${id}`,
-    '@timestamp': at,
+    '@timestamp': t,
     apikey: { clientId: c.key.client_id, clientName: c.sub.application_name },
     route: { id: `demo_route_${c.api.id}`, name: c.api.name, metadata: { 'Otoroshi-Api-Ref': c.api.id } },
     ...extra,
   });
-  const hourOf = () => Math.min(23, Math.max(0, Math.round(8 + rnd() * 10 + (rnd() - 0.5) * 6)));
-  for (let d = 14; d >= 1; d--) {
-    const day = new Date(now - d * DAY);
-    const weekend = [0, 6].includes(day.getUTCDay());
-    const at = (hour) => Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate(), hour, Math.floor(rnd() * 60), Math.floor(rnd() * 60));
-    for (const c of toFeed) {
-      const tag = `${c.sub.id.slice(-8)}-${d}`;
-      if (c.type === 'ai') {
-        // a completion: a prompt of a few hundred tokens, an answer of a few hundred; priced and estimated
-        // as gpt-4o-mini — $0.15 and $0.60 a million tokens, the footprint of its answer
-        const volume = Math.round((weekend ? 8 : 34) * (0.6 + rnd()));
-        for (let i = 0; i < volume; i++) {
-          const t = at(hourOf());
-          const failed = rnd() < 0.02;
-          const input = Math.round(180 + rnd() * 900);
-          const output = Math.round(60 + rnd() * 520);
-          const duration = Math.round(350 + output * (9 + rnd() * 6));
-          const gwp = output * 6.6e-8 * (0.8 + rnd() * 0.4);
-          events.push(gateway(c, `ai-${tag}-${i}`, t, 'POST', '/chat/completions', failed ? 502 : 200, duration));
-          events.push(
-            audit(c, `llm-${tag}-${i}`, t, {
-              audit: 'LLMUsageAudit',
-              provider_kind: 'openai',
-              model: 'fake-gpt',
-              call_duration: duration,
-              ...(failed
-                ? { error: { message: 'the provider did not answer in time' } }
-                : {
-                    usage: { prompt_tokens: input, generation_tokens: output, reasoning_tokens: 0 },
-                    costs: { input_cost: input * 0.15e-6, output_cost: output * 0.6e-6, reasoning_cost: 0, total_cost: input * 0.15e-6 + output * 0.6e-6, currency: 'dollar', source: 'price-table' },
-                    impacts: { energy: range(output * 1.27e-7, 'kWh'), gwp: range(gwp, 'kgCO2eq'), wcf: range(output * 5.6e-7, 'L'), embodied: { gwp: range(gwp * 0.1, 'kgCO2eq') } },
-                  }),
-            })
-          );
-        }
+  if (c.type === 'ai') {
+    // a completion: a prompt of a few hundred tokens — part of it read from the cache, often —, an answer of a
+    // few hundred; priced and estimated as gpt-4o-mini — $0.15 and $0.60 a million tokens, the footprint of its
+    // answer; now and then an embedding, an answer cut by its length or by a content filter, a provider failing
+    const volume = Math.round((weekend ? 8 : 34) * (0.6 + rnd()));
+    for (let i = 0; i < volume; i++) {
+      const t = at(hourOf());
+      if (t > until) continue;
+      const failed = rnd() < 0.02;
+      const endpoint = weighted([['chat/completion/blocking', 60], ['chat/completion/stream', 30], ['embeddings', 10]]);
+      const input = Math.round(180 + rnd() * 900);
+      const output = endpoint === 'embeddings' ? 0 : Math.round(60 + rnd() * 520);
+      const cached = rnd() < 0.4 ? Math.round(input * (0.5 + rnd() * 0.3)) : 0;
+      const duration = Math.round(350 + output * (9 + rnd() * 6));
+      const gwp = Math.max(output, 20) * 6.6e-8 * (0.8 + rnd() * 0.4);
+      events.push(gateway(`ai-${tag}-${i}`, t, 'POST', endpoint === 'embeddings' ? '/embeddings' : '/chat/completions', failed ? 502 : 200, duration));
+      events.push(
+        audit(`llm-${tag}-${i}`, t, {
+          audit: 'LLMUsageAudit',
+          provider_kind: 'openai',
+          model: 'fake-gpt',
+          call_duration: duration,
+          consumed_using: endpoint,
+          ...(failed
+            ? { error: { message: pick(['the provider did not answer in time', 'the provider is rate limited: 429 Too Many Requests']) } }
+            : {
+                finish_reason: endpoint === 'embeddings' ? null : weighted([['stop', 94], ['length', 4], ['content_filter', 2]]),
+                usage: { prompt_tokens: input, generation_tokens: output, reasoning_tokens: 0, cached_tokens: cached },
+                costs: { input_cost: input * 0.15e-6, output_cost: output * 0.6e-6, reasoning_cost: 0, total_cost: input * 0.15e-6 + output * 0.6e-6, currency: 'dollar', source: 'price-table' },
+                impacts: { energy: range(Math.max(output, 20) * 1.27e-7, 'kWh'), gwp: range(gwp, 'kgCO2eq'), wcf: range(Math.max(output, 20) * 5.6e-7, 'L'), embodied: { gwp: range(gwp * 0.1, 'kgCO2eq') } },
+              }),
+        })
+      );
+    }
+  }
+  if (c.type === 'mcp') {
+    // the sessions of the agents: initialize, then a list of the tools, then their tool calls — now and then a
+    // tool the server does not have (refused by the protocol), a forecast the tool cannot give
+    const sessions = Math.round((weekend ? 2 : 7) * (0.6 + rnd()));
+    for (let s = 0; s < sessions; s++) {
+      const client = weighted(MCP_CLIENTS);
+      const start = at(hourOf());
+      const calls = 2 + Math.floor(rnd() * 5);
+      const steps = ['initialize', 'notifications/initialized', 'tools/list', ...Array.from({ length: calls }, () => 'tools/call'), ...(rnd() < 0.3 ? ['resources/list'] : []), ...(rnd() < 0.3 ? ['ping'] : [])];
+      steps.forEach((method, i) => {
+        const t = start + i * 4000;
+        if (t > until) return;
+        const unknown = method === 'tools/call' && rnd() < 0.03;
+        const name = method === 'tools/call' ? (unknown ? 'search_cities' : 'forecast') : null;
+        const toolError = method === 'tools/call' && !unknown && rnd() < 0.04;
+        const duration = method === 'tools/call' ? Math.round(4 + rnd() * 60 + (rnd() < 0.05 ? rnd() * 400 : 0)) : 1 + Math.round(rnd() * 3);
+        events.push(gateway(`mcp-${tag}-${s}-${i}`, t, 'POST', '/mcp', 200, duration));
+        events.push(
+          audit(`mcpa-${tag}-${s}-${i}`, t, {
+            audit: 'McpAudit',
+            mcp_method: method,
+            mcp_request_payload: { method, params: name ? { name, arguments: {} } : {} },
+            status: unknown ? 'error' : 'success',
+            duration,
+            transport: 'http',
+            client_name: client,
+            mcp_protocol_version: '2025-11-25',
+            mcp_response: unknown ? { error: { code: -32602, message: `unknown tool: ${name}` } } : toolError ? { result: { isError: true, content: [{ type: 'text', text: 'no forecast for this city' }] } } : null,
+          })
+        );
+      });
+    }
+  }
+  if (c.type === 'events') {
+    // what moved through the channel, reported every hour of a working day: published over HTTP, consumed by a
+    // stream, by type of event; its broker lost for a few minutes now and then
+    const channel = channelOf(c);
+    const connection = { id: 'demo_redis', name: 'Shop Redis', broker: 'redis' };
+    const node = { id: 'otoroshi-leader', name: 'otoroshi-leader' };
+    for (let hour = 8; hour <= 19; hour++) {
+      const t = at(hour);
+      if (t > until) continue;
+      for (const [type] of EVENT_TYPES) {
+        const published = Math.round((weekend ? 2 : 12) * rnd() * (type === 'order.created' ? 1 : type === 'order.paid' ? 0.7 : 0.3));
+        if (!published) continue;
+        const failed = rnd() < 0.08 ? 1 : 0;
+        const consumed = Math.round(published * (0.8 + rnd() * 0.2));
+        const batches = Math.max(1, Math.ceil(published / 3));
+        const report = (id, access, counts) => ({
+          '@type': 'EventBrokerTrafficReport',
+          '@id': `demo-${id}`,
+          '@timestamp': t,
+          window: { from: t - 3600e3, to: t, duration_ms: 3600e3 },
+          route: { id: `demo_route_${c.api.id}`, name: c.api.name, groups: [`virtual_group_for_${c.api.id}`] },
+          node,
+          connection,
+          channel,
+          topic: 'shop-orders',
+          type,
+          content_type: 'application/json',
+          access,
+          apikey: { clientId: c.key.client_id, clientName: c.sub.application_name },
+          published: 0,
+          publish_failed: 0,
+          consumed: 0,
+          acked: 0,
+          bytes_in: 0,
+          bytes_out: 0,
+          ...counts,
+        });
+        const ms = Array.from({ length: batches }, () => Math.round(2 + rnd() * 8 + (rnd() < 0.05 ? rnd() * 80 : 0)));
+        events.push(report(`evp-${tag}-${hour}-${type}`, 'http', { published, publish_failed: failed, bytes_in: published * 52, publish: { batches, ms_sum: ms.reduce((a, b) => a + b, 0), ms_max: Math.max(...ms) } }));
+        const open = 1 + Math.floor(rnd() * 3);
+        events.push(report(`evc-${tag}-${hour}-${type}`, pick(['sse', 'ndjson', 'websocket']), { consumed, acked: consumed, bytes_out: consumed * 52, subscriptions: { opened: 1, open } }));
+        for (let b = 0; b < batches; b++) events.push(gateway(`ev-${tag}-${hour}-${type}-${b}`, t, 'POST', `/channels/${channel}/events`, 200, ms[b] + 3));
       }
-      if (c.type === 'mcp') {
-        // the tools an agent calls, a session now and then: initialize, tools/list, then its tool calls
-        const volume = Math.round((weekend ? 6 : 26) * (0.6 + rnd()));
-        for (let i = 0; i < volume; i++) {
-          const t = at(hourOf());
-          const method = i % 6 === 0 ? (i % 12 === 0 ? 'initialize' : 'tools/list') : 'tools/call';
-          const failed = method === 'tools/call' && rnd() < 0.04;
-          const duration = method === 'tools/call' ? Math.round(4 + rnd() * 60) : 2;
-          events.push(gateway(c, `mcp-${tag}-${i}`, t, 'POST', '/mcp', 200, duration));
-          events.push(
-            audit(c, `mcpa-${tag}-${i}`, t, {
-              audit: 'McpAudit',
-              mcp_method: method,
-              mcp_request_payload: { method, params: method === 'tools/call' ? { name: 'forecast', arguments: {} } : {} },
-              status: failed ? 'error' : 'success',
-              duration,
-              transport: 'http',
-              mcp_response: failed ? { isError: true } : null,
-            })
-          );
-        }
-      }
-      if (c.type === 'events') {
-        // what moved through the channel, reported every hour of a working day: published over HTTP,
-        // consumed by a stream
-        const channel = channelOf(c);
-        for (let hour = 8; hour <= 19; hour++) {
-          const published = Math.round((weekend ? 2 : 12) * rnd());
-          if (!published) continue;
-          const t = at(hour);
-          const failed = rnd() < 0.08 ? 1 : 0;
-          const consumed = Math.round(published * (0.8 + rnd() * 0.2));
-          const batches = Math.max(1, Math.ceil(published / 3));
-          const report = (id, access, counts) => ({
-            '@type': 'EventBrokerTrafficReport',
-            '@id': `demo-${id}`,
-            '@timestamp': t,
-            window: { from: t - 3600e3, to: t, duration_ms: 3600e3 },
-            route: { id: `demo_route_${c.api.id}`, name: c.api.name, groups: [`virtual_group_for_${c.api.id}`] },
-            channel,
-            access,
-            apikey: { clientId: c.key.client_id, clientName: c.sub.application_name },
-            published: 0,
-            publish_failed: 0,
-            consumed: 0,
-            acked: 0,
-            bytes_in: 0,
-            bytes_out: 0,
-            ...counts,
-          });
-          const ms = Array.from({ length: batches }, () => Math.round(2 + rnd() * 8 + (rnd() < 0.05 ? rnd() * 80 : 0)));
-          events.push(report(`evp-${tag}-${hour}`, 'http', { published, publish_failed: failed, bytes_in: published * 52, publish: { batches, ms_sum: ms.reduce((a, b) => a + b, 0), ms_max: Math.max(...ms) } }));
-          events.push(report(`evc-${tag}-${hour}`, pick(['sse', 'ndjson', 'websocket']), { consumed, acked: consumed, bytes_out: consumed * 52, subscriptions: { opened: 1, open: 1 } }));
-          for (let b = 0; b < batches; b++) events.push(gateway(c, `ev-${tag}-${hour}-${b}`, t, 'POST', `/channels/${channel}/events`, 200, ms[b] + 3));
-        }
+    }
+    // an outage of its broker, some days
+    if (rnd() < 0.35) {
+      const lost = at(9 + Math.floor(rnd() * 9));
+      if (lost + 180e3 < until) {
+        const state = (id, t, previous, current, error) => ({ '@type': 'EventBrokerConnectionEvent', '@id': `demo-${id}`, '@timestamp': t, connection, node, previous_state: previous, state: current, status: error ? { error } : {} });
+        events.push(state(`bs-${tag}-1`, lost, 'connected', 'unavailable', 'Connection refused: redis:6379'));
+        events.push(state(`bs-${tag}-2`, lost + 60e3 + Math.round(rnd() * 120e3), 'unavailable', 'connected'));
       }
     }
   }
+}
+
+const toFeed = [];
+for (const c of typedCallers) if ((await typedPast(c)) < 50) toFeed.push(c);
+if (toFeed.length) {
+  const events = [];
+  const now = Date.now();
+  for (let d = 14; d >= 1; d--) for (const c of toFeed) typedDay(c, events, new Date(now - d * DAY), `${c.sub.id.slice(-8)}-${d}`);
   await ingest(events);
   console.log(`default   ${events.length} calls, audits and traffic reports of the APIs of the extensions, the last fourteen days, fed to the ingester`);
+}
+// the last day, when it does not say yet what the figures are kept by now (a demo fed before)
+const toFeedToday = [];
+for (const c of typedCallers) if (!(await typedToday(c))) toFeedToday.push(c);
+if (toFeedToday.length) {
+  const events = [];
+  const now = Date.now();
+  for (const c of toFeedToday) {
+    const today = new Date(now);
+    typedDay(c, events, today, `${c.sub.id.slice(-8)}-t${today.toISOString().slice(0, 10)}`, now - 60e3);
+    // the hours of yesterday within the last day
+    typedDay(c, events, new Date(now - DAY), `${c.sub.id.slice(-8)}-y${today.toISOString().slice(0, 10)}`, now);
+  }
+  await ingest(events.filter((e) => e['@timestamp'] >= now - DAY));
+  console.log(`default   the last day of the APIs of the extensions, with what their figures are kept by, fed to the ingester`);
 }

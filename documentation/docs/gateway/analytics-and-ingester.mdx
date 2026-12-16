@@ -8,7 +8,7 @@ description: The two storage paths of the ingester, attribution to the catalogue
 
 The ingester receives the events Otoroshi exports — `GatewayEvent`, the `CloudApimSecurityEvent` of
 the Threat Protection Suite, the `LLMUsageAudit` and `McpAudit` audits of the LLM extension, and the
-`EventBrokerTrafficReport` of the Event Brokers extension — and stores them twice, for two purposes. Install the exporter as described
+`EventBrokerTrafficReport` and `EventBrokerConnectionEvent` of the Event Brokers extension — and stores them twice, for two purposes. Install the exporter as described
 in [Install](../install.mdx#the-data-exporter).
 
 ## `/ingest`
@@ -61,8 +61,13 @@ The LLM extension audits every call of an LLM provider (`LLMUsageAudit`) and of 
 (`McpAudit`, when the MCP endpoint has `emit_audit_events`): they are generic Otoroshi audit events
 (`@type: AuditEvent`, the kind in `audit`). They go to an AI usage table, attributed like the calls —
 the API, the subscription and the application of the key that called (its `apiRef`) —, with the
-provider, the model, the tool an MCP call called, the tokens (prompt and generation), the cost (the
-extension counts it in dollars, kept in micro-dollars). Their **usage is kept, never their content**:
+provider, the model, the tool an MCP call called, the tokens (prompt and generation, the part of the
+prompt read from the cache of the provider, the reasoning tokens), the cost (the extension counts it in
+dollars, kept in micro-dollars); for an LLM call, what was called (`chat/completion/blocking`,
+`chat/completion/stream`, `embeddings`…) and why its answer ended (`stop`, `length`, `content_filter`…);
+for an MCP call, its method (`initialize`, `tools/list`, `tools/call`…) and its client as its `clientInfo`
+names it (Claude, ChatGPT, Cursor…); its error, a short message, and for an MCP call whose it is — the
+protocol's (an unknown tool, a JSON-RPC error) or the tool's (a result in error). Their **usage is kept, never their content**:
 neither the prompt nor the answer, neither the arguments nor the result of a tool, and the key is
 named, not copied (it would carry its secret); the address of the caller and the end user are
 pseudonymised like the calls'. An MCP audit names the tool of a `tools/call`; the other messages of
@@ -73,7 +78,10 @@ model in the extension's price table, or the cost its provider reports; a model 
 price of has none, and is counted *unpriced* —, its **environmental footprint** as the extension
 estimates it with the [EcoLogits](https://ecologits.ai) methodology — greenhouse gases (kgCO2eq, the
 part of making the hardware apart), energy (kWh), water (L); the middle of each range —, its duration,
-and whether it failed (for an MCP call, an error of the protocol or of the tool). A self-hosted model,
+and whether it failed (for an MCP call, an error of the protocol or of the tool). The rollups keep them
+by hour — by method, client and what was called too —, with the histogram of their durations: the
+percentiles of an hour, as the calls have them. The errors and the reasons an answer ended are read from
+the calls still kept (`aiDays`). A self-hosted model,
 or an alias, is priced and estimated as the model its provider names in its metadata
 (`costs-tracking-model`, `eco-impacts-model`, and `…-provider`).
 
@@ -82,9 +90,15 @@ or an alias, is priced and estimated as the model its provider names in its meta
 The Event Brokers extension does not report each event: every 30 seconds, it reports what moved for
 a key through a channel (`EventBrokerTrafficReport`) — the events published, those that could not be,
 the events consumed and acknowledged to the broker, their bytes, the batches published and the time the
-broker took for them, how they went (`http`, `ndjson`, `sse`, `websocket`…). Reports are
-aggregates already: they are added to their hour on arrival, attributed to the API of their route and
-to the subscription of their key, by channel. Nothing of the events themselves is kept.
+broker took for them, how they went (`http`, `ndjson`, `sse`, `websocket`…), the subscriptions open, and
+for what: the broker (its connection and its kind), the topic, the type and the content type of the
+events, the node of the gateway. Reports are aggregates already: they are added to their hour on
+arrival, attributed to the API of their route and to the subscription of their key, by channel, access
+mode, broker, topic, type and content type of event, node. Nothing of the events themselves is kept.
+
+The extension also says when a connection to a broker changes state (`EventBrokerConnectionEvent`:
+`connecting`, `connected`, `unavailable`, `closed`, with its error): kept as they come, as long as the
+rollups — the outages of a broker, on the figures of the APIs whose traffic goes through it.
 
 ## The raw path — optional, sampled
 

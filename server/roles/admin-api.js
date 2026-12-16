@@ -1681,7 +1681,13 @@ r.get('/workspaces/:ws/analytics/typed', async ({ ctx, params, query }) => {
         ? [subscription]
         : null;
   const { typedUsage } = await import('../domain/typed-analytics.js');
-  return typedUsage({ workspaceId: c.workspace.id, apiId: a?.id || null, type, subscriptionIds, from: query.get('from'), to: query.get('to') });
+  const d = await typedUsage({ workspaceId: c.workspace.id, apiId: a?.id || null, type, subscriptionIds, from: query.get('from'), to: query.get('to') });
+  // an AI api: the subscriptions closest to the budget of their plan, as the gateway counts them now
+  if (a && type === 'ai') {
+    const { apiBudgets } = await import('../otoroshi/ai-budgets.js');
+    d.budgets = await apiBudgets(a.id, { subscriptionIds }).catch(() => []);
+  }
+  return d;
 });
 
 // the endpoints called in a range, what the dashboards are filtered on: a method and a templated path

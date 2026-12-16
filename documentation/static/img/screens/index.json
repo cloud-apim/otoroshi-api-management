@@ -253,11 +253,19 @@
   },
   {
     "file": "console-ai-analytics.png",
-    "title": "AI inference API — what it cost: its spend per completion, per thousand tokens and at this pace for a month, by model and by subscription, beside its calls"
+    "title": "AI inference API — its overview: spend, completions, tokens (in, out, reasoning, from the cache), latency and failures against the period before; its models over time; the subscriptions closest to their budget"
+  },
+  {
+    "file": "console-ai-models.png",
+    "title": "AI inference API — its models (calls, tokens, spend, cache, p95, failures), what was called, its subscriptions, what moved most against the period before"
+  },
+  {
+    "file": "console-ai-performance.png",
+    "title": "AI inference API — its performance: the percentiles of a completion, its failures, the answers cut by a filter or the length, its most frequent errors"
   },
   {
     "file": "console-ai-footprint.png",
-    "title": "AI inference API — its environmental footprint, as the LLM extension estimates it: emissions (and making the hardware), energy, water"
+    "title": "AI inference API — its environmental footprint, as the LLM extension estimates it: emissions (and making the hardware), energy, water, by model"
   },
   {
     "file": "console-mcp-backend.png",
@@ -273,7 +281,15 @@
   },
   {
     "file": "console-mcp-analytics.png",
-    "title": "MCP server — its tool calls, their failures and their time, by tool and by subscription, beside its calls"
+    "title": "MCP server — its overview: its messages, tool calls, failures, p95 and clients against the period before; its tool calls by tool over time; the most called, failing and slowest tools"
+  },
+  {
+    "file": "console-mcp-tools.png",
+    "title": "MCP server — its tools: their errors (the protocol’s or the tool’s), their percentiles, the failure rate over time, the most frequent errors"
+  },
+  {
+    "file": "console-mcp-clients.png",
+    "title": "MCP server — its clients (Claude, ChatGPT, Cursor…), the methods of the protocol, its subscriptions"
   },
   {
     "file": "console-events-backend.png",
@@ -289,7 +305,15 @@
   },
   {
     "file": "console-events-analytics.png",
-    "title": "Event broker proxy — its events published, refused and consumed, the time the broker takes to publish, by channel, access mode and subscription"
+    "title": "Event broker proxy — its overview: events published, consumed, refused, publish latency, subscriptions open against the period before; the busiest channels, topics, subscriptions"
+  },
+  {
+    "file": "console-events-brokers.png",
+    "title": "Event broker proxy — its brokers, their kinds, the gateway nodes, the changes of state of the connections (their outages)"
+  },
+  {
+    "file": "console-events-types.png",
+    "title": "Event broker proxy — its events by type, content type and topic"
   },
   {
     "file": "console-policy-groups.png",

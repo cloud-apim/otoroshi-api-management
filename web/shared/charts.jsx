@@ -295,11 +295,30 @@ export function BarList({ items = [], formatValue = (v) => fmtNumber(v), empty =
   );
 }
 
-export function StatTile({ label, value, hint }) {
+// a figure, and what it was the period before: its change, an arrow and words — the color says whether it is
+// better or worse (better: 'up' or 'down'), never alone
+export function Delta({ now, before, better = 'up' }) {
+  const n = Number(now) || 0;
+  const b = Number(before) || 0;
+  if (before === undefined || before === null || (!n && !b)) return null;
+  if (!b) return <span className="tiny muted">{tr('new against the period before')}</span>;
+  const change = (n - b) / b;
+  if (Math.abs(change) < 0.0005) return <span className="tiny muted">{tr('= the period before')}</span>;
+  const up = change > 0;
+  const tone = better === 'none' ? 'muted' : (better === 'up') === up ? 'positive-text' : 'negative-text';
+  return (
+    <span className={`tiny ${tone}`}>
+      {up ? '↑' : '↓'} {tr('{0} % against the period before', [fmtNumber(Math.abs(change) * 100, Math.abs(change) < 0.1 ? 1 : 0)])}
+    </span>
+  );
+}
+
+export function StatTile({ label, value, hint, delta }) {
   return (
     <div className="card stat">
       <div className="l">{label}</div>
       <div className="v">{value}</div>
+      {delta && <div style={{ marginTop: 4 }}>{delta}</div>}
       {hint && <div className="faint tiny mt-8">{hint}</div>}
     </div>
   );

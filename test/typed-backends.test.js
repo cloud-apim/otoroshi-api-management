@@ -479,25 +479,36 @@ describe('on the portal: a reference for each type, tried with a subscription', 
       bytes_out: 0,
       ...counts,
     });
+    // the broker of the channel, its topic, the type and content type of its events, the node
+    const broker = { connection: { id: `conn_${RUN}`, name: `Shop broker ${RUN}`, broker: 'redis' }, topic: `orders-topic-${RUN}`, type: 'order.created', content_type: 'application/json', node: { name: `node-${RUN}` } };
     const body = [
       audit(`llm-${RUN}`, ai, apis.ai.id, {
         audit: 'LLMUsageAudit',
         provider_kind: 'openai',
         model,
         call_duration: 120,
-        usage: { prompt_tokens: 40, generation_tokens: 10 },
+        usage: { prompt_tokens: 40, generation_tokens: 10, cached_tokens: 30, reasoning_tokens: 4 },
+        finish_reason: 'stop',
+        consumed_using: 'chat/completion/blocking',
         costs: { input_cost: 0.0002, output_cost: 0.0003, total_cost: 0.0005, currency: 'dollar' },
         impacts: { energy: range(0.002, 'kWh'), gwp: range(0.001, 'kgCO2eq'), wcf: range(0.01, 'L'), embodied: { gwp: range(0.0002, 'kgCO2eq') } },
       }),
       // a model the extension knows no price of
-      audit(`llm-2-${RUN}`, ai, apis.ai.id, { audit: 'LLMUsageAudit', provider_kind: 'openai', model: `${model}-unpriced`, call_duration: 80, usage: { prompt_tokens: 10, generation_tokens: 10 } }),
-      mcpCall(`mcp-1-${RUN}`, 'tools/call', tool('forecast')),
+      audit(`llm-2-${RUN}`, ai, apis.ai.id, { audit: 'LLMUsageAudit', provider_kind: 'openai', model: `${model}-unpriced`, call_duration: 80, usage: { prompt_tokens: 10, generation_tokens: 10 }, finish_reason: 'content_filter', consumed_using: 'chat/completion/stream' }),
+      // a call its provider failed
+      audit(`llm-3-${RUN}`, ai, apis.ai.id, { audit: 'LLMUsageAudit', provider_kind: 'openai', model: `${model}-down`, call_duration: 40, consumed_using: 'embeddings', error: { message: `provider down ${RUN}` } }),
+      mcpCall(`mcp-1-${RUN}`, 'tools/call', tool('forecast'), { client_name: 'Claude' }),
       // a tool that answered an error
-      mcpCall(`mcp-2-${RUN}`, 'tools/call', tool('forecast'), { duration: 30, mcp_response: { isError: true, content: [] } }),
-      mcpCall(`mcp-3-${RUN}`, 'tools/call', tool('search')),
-      mcpCall(`mcp-4-${RUN}`, 'tools/list'),
-      traffic(`tr-1-${RUN}`, `orders-${RUN}`, { published: 3, consumed: 2, acked: 2, bytes_in: 60, bytes_out: 40, publish: { batches: 2, ms_sum: 30, ms_max: 20 } }),
-      traffic(`tr-2-${RUN}`, `orders-${RUN}`, { published: 1, publish_failed: 1, bytes_in: 20, publish: { batches: 1, ms_sum: 50, ms_max: 50 } }),
+      mcpCall(`mcp-2-${RUN}`, 'tools/call', tool('forecast'), { duration: 30, client_name: 'Claude', mcp_response: { isError: true, content: [{ type: 'text', text: `no forecast ${RUN}` }] } }),
+      mcpCall(`mcp-3-${RUN}`, 'tools/call', tool('search'), { client_name: 'ChatGPT' }),
+      mcpCall(`mcp-4-${RUN}`, 'tools/list', null, { client_name: 'Cursor' }),
+      // a tool the server does not have: refused by the protocol
+      mcpCall(`mcp-5-${RUN}`, 'tools/call', tool('nope'), { client_name: 'Cursor', status: 'error', mcp_response: { error: { code: -32602, message: `unknown tool nope_${RUN}` } } }),
+      traffic(`tr-1-${RUN}`, `orders-${RUN}`, { ...broker, published: 3, consumed: 2, acked: 2, bytes_in: 60, bytes_out: 40, publish: { batches: 2, ms_sum: 30, ms_max: 20 }, subscriptions: { opened: 1, open: 2 } }),
+      traffic(`tr-2-${RUN}`, `orders-${RUN}`, { ...broker, published: 1, publish_failed: 1, bytes_in: 20, publish: { batches: 1, ms_sum: 50, ms_max: 50 } }),
+      // its broker lost, then found again
+      { '@type': 'EventBrokerConnectionEvent', '@id': `cs-1-${RUN}`, '@timestamp': Date.now() - 2000, connection: broker.connection, node: broker.node, previous_state: 'connected', state: 'unavailable', status: { error: 'connection refused' } },
+      { '@type': 'EventBrokerConnectionEvent', '@id': `cs-2-${RUN}`, '@timestamp': Date.now() - 1000, connection: broker.connection, node: broker.node, previous_state: 'unavailable', state: 'connected', status: {} },
       traffic(`tr-3-${RUN}`, `refunds-${RUN}`, { consumed: 5, bytes_out: 100 }),
     ];
     const res = await fetch(`${ROOT}/ingest`, { method: 'POST', headers: { authorization: `Bearer ${config.ingest.token}` }, body: body.map((e) => JSON.stringify(e)).join('\n') });
@@ -518,11 +529,35 @@ describe('on the portal: a reference for each type, tried with a subscription', 
     expect(series.cost).toBeGreaterThanOrEqual(0.0005);
     expect(series.embodied).toBeGreaterThanOrEqual(0.2);
     expect(a.bySubscription.find((s) => s.key === subs.ai).label).toBe(`Reader app ${RUN}`);
+    // its tokens read from the cache, its reasoning, what was called, why its answers ended, its errors, its time
+    expect(priced).toMatchObject({ cached_tokens: 30, reasoning_tokens: 4, cache_rate: 0.75 });
+    expect(a.byEndpoint.map((x) => x.key)).toEqual(expect.arrayContaining(['chat/completion/blocking', 'chat/completion/stream', 'embeddings']));
+    expect(a.totals.filtered).toBeGreaterThanOrEqual(1);
+    expect(a.finishReasons.map((x) => x.key)).toEqual(expect.arrayContaining(['stop', 'content_filter']));
+    expect(a.errors.map((x) => x.key)).toContain(`provider down ${RUN}`);
+    expect(a.totals.p95).toBeGreaterThan(0);
+    // against the period before: its models new, the series of the most used ones, by tokens and by spend
+    expect(a.previous).toBeTruthy();
+    expect(a.trending.models.tokens.find((x) => x.key === `openai / ${model}`)).toMatchObject({ new: true });
+    expect(a.modelSeries.tokens.keys.map((k) => k.label)).toContain(`openai / ${model}`);
+    expect(a.modelSeries.spend).toBeTruthy();
+    expect(Array.isArray(a.budgets)).toBe(true);
     const m = await typed('mcp');
     expect(m.byTool.filter((t) => [tool('forecast'), tool('search')].includes(t.key)).map((t) => [t.key, t.tool_calls, t.failed, t.avg_ms])).toEqual([
       [tool('forecast'), 2, 1, 20],
       [tool('search'), 1, 0, 10],
     ]);
+    // the errors of a tool call: the tool's, the protocol's
+    expect(m.byTool.find((t) => t.key === tool('forecast'))).toMatchObject({ tool_errors: 1, protocol_errors: 0 });
+    expect(m.byTool.find((t) => t.key === tool('nope'))).toMatchObject({ tool_calls: 1, protocol_errors: 1, tool_errors: 0 });
+    expect(m.errors.map((x) => x.key)).toEqual(expect.arrayContaining([`no forecast ${RUN}`, `unknown tool nope_${RUN}`]));
+    // its clients, the methods of the protocol
+    expect(m.byClient.find((c) => c.key === 'Claude')).toMatchObject({ messages: 2, tool_calls: 2, failed: 1 });
+    expect(m.byClient.map((c) => c.key)).toEqual(expect.arrayContaining(['ChatGPT', 'Cursor']));
+    expect(m.byMethod.find((x) => x.key === 'tools/call').messages).toBeGreaterThanOrEqual(4);
+    expect(m.byMethod.find((x) => x.key === 'tools/list').messages).toBeGreaterThanOrEqual(1);
+    expect(m.totals.clients).toBeGreaterThanOrEqual(3);
+    expect(m.toolSeries.keys.map((k) => k.label)).toContain(tool('forecast'));
     const e = await typed('events');
     expect(e.byChannel.filter((c) => c.key.endsWith(RUN)).map((c) => [c.key, c.published, c.publish_failed, c.consumed])).toEqual([
       [`orders-${RUN}`, 4, 1, 2],
@@ -533,6 +568,20 @@ describe('on the portal: a reference for each type, tried with a subscription', 
     expect(e.byAccess.find((x) => x.key === 'http').published).toBeGreaterThanOrEqual(4);
     expect(e.bySubscription.find((s) => s.key === subs.events)).toMatchObject({ label: `Reader app ${RUN}` });
     expect(e.series.length).toBeGreaterThan(20);
+    // its broker, named as it said, its topic, the type and content type of its events, the node; its outage
+    expect(e.byBroker.find((x) => x.key === `conn_${RUN}`)).toMatchObject({ label: `Shop broker ${RUN}`, published: 4, publish_failed: 1 });
+    expect(e.byBrokerKind.find((x) => x.key === 'redis').published).toBeGreaterThanOrEqual(4);
+    expect(e.byTopic.find((x) => x.key === `orders-topic-${RUN}`).published).toBe(4);
+    expect(e.byEventType.find((x) => x.key === 'order.created').published).toBeGreaterThanOrEqual(4);
+    expect(e.byContentType.find((x) => x.key === 'application/json').published).toBeGreaterThanOrEqual(4);
+    expect(e.byNode.find((x) => x.key === `node-${RUN}`).published).toBe(4);
+    expect(e.totals.subscriptions_open_max).toBeGreaterThanOrEqual(2);
+    expect(e.totals.outages).toBeGreaterThanOrEqual(1);
+    expect(e.brokerStates.filter((c) => c.connection === `conn_${RUN}`).map((c) => [c.state, c.previous, c.label])).toEqual([
+      ['connected', 'unavailable', `Shop broker ${RUN}`],
+      ['unavailable', 'connected', `Shop broker ${RUN}`],
+    ]);
+    expect(e.brokerStates.find((c) => c.state === 'unavailable' && c.connection === `conn_${RUN}`).error).toBe('connection refused');
     // of one api: no split by api
     expect(a.byApi).toBeUndefined();
 
@@ -575,7 +624,11 @@ describe('on the portal: a reference for each type, tried with a subscription', 
     expect(hidden.totals.tokens).toBeGreaterThanOrEqual(50);
     expect(hidden.totals.gwp_kgco2eq).toBeGreaterThanOrEqual(0.001);
     const amounts = (o) => Object.keys(o).filter((k) => /cost|priced|projected/.test(k));
-    expect([hidden.totals, ...hidden.series, ...hidden.byModel, ...hidden.bySubscription].flatMap(amounts)).toEqual([]);
+    expect([hidden.totals, hidden.previous, ...hidden.series, ...hidden.byModel, ...hidden.byEndpoint, ...hidden.bySubscription].flatMap(amounts)).toEqual([]);
+    // what moved and the models over time: by their tokens only
+    expect(hidden.trending.models.spend).toBeUndefined();
+    expect(hidden.modelSeries.spend).toBeUndefined();
+    expect(hidden.modelSeries.tokens.keys.length).toBeGreaterThan(0);
     await ok('PUT', `/workspaces/${WS}`, { portal: { aiSpend: true } });
     const shown = await spend();
     expect(shown.spend).toBe(true);
@@ -584,6 +637,11 @@ describe('on the portal: a reference for each type, tried with a subscription', 
     expect((await spend()).spend).toBe(false);
     const mine = (await portal('GET', `/analytics/typed?api=${apis.events.id}`)).body;
     expect(mine.byChannel.find((c) => c.key === `refunds-${RUN}`).consumed).toBe(5);
+    // the brokers and their outages are the gateway's, not the consumer's
+    expect(mine.byBroker).toBeUndefined();
+    expect(mine.brokerStates).toBeUndefined();
+    expect(mine.totals.outages).toBeUndefined();
+    expect(mine.byTopic.find((x) => x.key === `orders-topic-${RUN}`)).toBeTruthy();
     expect((await portal('GET', `/analytics/typed?api=${apis.mcp.id}`)).body.totals.tool_calls).toBeGreaterThanOrEqual(3);
     // someone else's subscription is not theirs to read
     const listed = await ok('GET', `/workspaces/${WS}/subscriptions`);

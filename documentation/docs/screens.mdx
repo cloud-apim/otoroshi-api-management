@@ -268,13 +268,21 @@ of a portal). Regenerate them with
 
 ![The AI budget of a subscription — its period, what it spent and has left, its top-ups, its calls by model; its consumption reset, a top-up given](/img/screens/console-subscription-budget.png)
 
-### AI inference API — what it cost: its spend per completion, per thousand tokens and at this pace for a month, by model and by subscription, beside its calls
+### AI inference API — its overview: spend, completions, tokens (in, out, reasoning, from the cache), latency and failures against the period before; its models over time; the subscriptions closest to their budget
 
-![AI inference API — what it cost: its spend per completion, per thousand tokens and at this pace for a month, by model and by subscription, beside its calls](/img/screens/console-ai-analytics.png)
+![AI inference API — its overview: spend, completions, tokens (in, out, reasoning, from the cache), latency and failures against the period before; its models over time; the subscriptions closest to their budget](/img/screens/console-ai-analytics.png)
 
-### AI inference API — its environmental footprint, as the LLM extension estimates it: emissions (and making the hardware), energy, water
+### AI inference API — its models (calls, tokens, spend, cache, p95, failures), what was called, its subscriptions, what moved most against the period before
 
-![AI inference API — its environmental footprint, as the LLM extension estimates it: emissions (and making the hardware), energy, water](/img/screens/console-ai-footprint.png)
+![AI inference API — its models (calls, tokens, spend, cache, p95, failures), what was called, its subscriptions, what moved most against the period before](/img/screens/console-ai-models.png)
+
+### AI inference API — its performance: the percentiles of a completion, its failures, the answers cut by a filter or the length, its most frequent errors
+
+![AI inference API — its performance: the percentiles of a completion, its failures, the answers cut by a filter or the length, its most frequent errors](/img/screens/console-ai-performance.png)
+
+### AI inference API — its environmental footprint, as the LLM extension estimates it: emissions (and making the hardware), energy, water, by model
+
+![AI inference API — its environmental footprint, as the LLM extension estimates it: emissions (and making the hardware), energy, water, by model](/img/screens/console-ai-footprint.png)
 
 ### MCP server — its backend: an MCP virtual server of the gateway, its tools and connectors its own
 
@@ -288,9 +296,17 @@ of a portal). Regenerate them with
 
 ![Plan editor — the quotas of tool calls of each subscription: a minute, a day, a month](/img/screens/console-plan-tool-calls.png)
 
-### MCP server — its tool calls, their failures and their time, by tool and by subscription, beside its calls
+### MCP server — its overview: its messages, tool calls, failures, p95 and clients against the period before; its tool calls by tool over time; the most called, failing and slowest tools
 
-![MCP server — its tool calls, their failures and their time, by tool and by subscription, beside its calls](/img/screens/console-mcp-analytics.png)
+![MCP server — its overview: its messages, tool calls, failures, p95 and clients against the period before; its tool calls by tool over time; the most called, failing and slowest tools](/img/screens/console-mcp-analytics.png)
+
+### MCP server — its tools: their errors (the protocol’s or the tool’s), their percentiles, the failure rate over time, the most frequent errors
+
+![MCP server — its tools: their errors (the protocol’s or the tool’s), their percentiles, the failure rate over time, the most frequent errors](/img/screens/console-mcp-tools.png)
+
+### MCP server — its clients (Claude, ChatGPT, Cursor…), the methods of the protocol, its subscriptions
+
+![MCP server — its clients (Claude, ChatGPT, Cursor…), the methods of the protocol, its subscriptions](/img/screens/console-mcp-clients.png)
 
 ### Event broker proxy — its backend: its channels, their operations, their broker connection and their options
 
@@ -304,9 +320,17 @@ of a portal). Regenerate them with
 
 ![Plan editor — the quotas of the events each subscription publishes and consumes: a minute, a day, a month](/img/screens/console-plan-events-quotas.png)
 
-### Event broker proxy — its events published, refused and consumed, the time the broker takes to publish, by channel, access mode and subscription
+### Event broker proxy — its overview: events published, consumed, refused, publish latency, subscriptions open against the period before; the busiest channels, topics, subscriptions
 
-![Event broker proxy — its events published, refused and consumed, the time the broker takes to publish, by channel, access mode and subscription](/img/screens/console-events-analytics.png)
+![Event broker proxy — its overview: events published, consumed, refused, publish latency, subscriptions open against the period before; the busiest channels, topics, subscriptions](/img/screens/console-events-analytics.png)
+
+### Event broker proxy — its brokers, their kinds, the gateway nodes, the changes of state of the connections (their outages)
+
+![Event broker proxy — its brokers, their kinds, the gateway nodes, the changes of state of the connections (their outages)](/img/screens/console-events-brokers.png)
+
+### Event broker proxy — its events by type, content type and topic
+
+![Event broker proxy — its events by type, content type and topic](/img/screens/console-events-types.png)
 
 ### Shared policy groups
 

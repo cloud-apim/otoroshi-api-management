@@ -6,7 +6,7 @@
 // back — on the counter of this subscription only. Never in the request path of a call.
 
 import { DERIVED_PATHS, oto, otoroshi } from './client.js';
-import { adb } from '../db/index.js';
+import { adb, db } from '../db/index.js';
 import { badRequest, conflict } from '../http/router.js';
 import { aiBudgetRef, budgetPeriod, normalizeAiBudget, SUBSCRIPTION_PARTITION } from '../domain/ai-budgets.js';
 import { runningDraft } from '../domain/subscription-fields.js';
@@ -146,4 +146,38 @@ export async function cancelSubscriptionTopUps(sub) {
   const { of, q } = await actionable(sub, 'take its top-ups back');
   await otoroshi('DELETE', `${BUDGET(of.ref)}/consumption/_extend${q}`);
   return { budget: of.ref, cancelled: true };
+}
+
+// The budgets of the plans of an AI api, each with the subscriptions closest to it (the most spent of what
+// they may spend first), as the gateway counts them in its current period: a budget that counts its
+// consumers by subscription only. Read for the figures of the api, never in the request path of a call
+export async function apiBudgets(apiId, { subscriptionIds = null, limit = 5 } = {}) {
+  const draft = await runningDraft(apiId);
+  if (draft?.type !== 'ai') return [];
+  const out = [];
+  for (const plan of draft.plans || []) {
+    const ref = aiBudgetRef(apiId, plan, draft.type);
+    if (!ref) continue;
+    const entity = await oto.getEntity(DERIVED_PATHS.AiBudget, ref).catch(() => null);
+    if (!entity || entity.scope?.partition_by !== SUBSCRIPTION_PARTITION) continue;
+    const r = await otoroshi('GET', `${BUDGET(ref)}/partitions?limit=1000`).catch(() => null);
+    const counted = (r?.items || []).map((x) => ({ subscription: x.partition, ...consumptionOf(x.consumption || {}) }));
+    if (!counted.length) {
+      out.push({ id: ref, name: entity.name, plan_id: plan.id, plan_name: plan.name, period: budgetPeriod(entity), partitions: [] });
+      continue;
+    }
+    // the subscriptions of this api (a budget a plan references may count others), named by their application
+    const ids = `{${counted.map((x) => x.subscription).join(',')}}`;
+    const mine = await db`select s.id, a.name from subscriptions s join applications a on a.id = s.application_id
+      where s.api_id = ${apiId} and s.id = any(${ids}::text[])`;
+    const names = new Map(mine.map((x) => [x.id, x.name]));
+    const share = (x) => Math.max(0, ...[x.tokens.allowed ? x.tokens.used / x.tokens.allowed : null, x.usd.allowed ? x.usd.used / x.usd.allowed : null].filter((v) => v !== null));
+    const partitions = counted
+      .filter((x) => names.has(x.subscription) && (!subscriptionIds || subscriptionIds.includes(x.subscription)))
+      .map((x) => ({ subscription: x.subscription, label: names.get(x.subscription), share: share(x), tokens: x.tokens, usd: x.usd, top_ups: x.top_ups }))
+      .sort((a, b) => b.share - a.share)
+      .slice(0, limit);
+    out.push({ id: ref, name: entity.name, plan_id: plan.id, plan_name: plan.name, period: budgetPeriod(entity), partitions });
+  }
+  return out;
 }

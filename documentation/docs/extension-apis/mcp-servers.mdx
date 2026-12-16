@@ -102,14 +102,28 @@ needs, the browser runs them on the server — see [the chat of the portal](./po
 
 ## Its figures
 
-The virtual server audits each message (`McpAudit`): its method, the tool it called, its time, whether
-it failed — an error of the protocol, or a tool that answered an error (`isError`). Their content — the
-arguments, the result — is never kept. **Operate › Analytics** shows, under the calls of the API: the
-tool calls (and how many messages in all), the failure rate, the average time of a call, the tools
-called; the tool calls and their failures over time; by tool and by subscription. **Observability ›
-MCP** has them for all the MCP servers of the workspace, split by API too. The reports count the
+The virtual server audits each message (`McpAudit`): its method, the tool it called, its client (as its
+`clientInfo` names it: Claude, ChatGPT, Cursor…), its time, whether it failed — an error of the
+protocol (an unknown tool, a JSON-RPC error), or a tool that answered an error (`isError`) —, its
+error. Their content — the arguments, the result — is never kept. **Operate › Analytics** shows them
+under the calls of the API, in three views, each figure beside what it was the period before:
+
+- **Overview**: the MCP messages (every method), the tool calls, the failure rate, the p95 of a tool
+  call, the MCP clients; the messages answered and failed over time; the tool calls of the most called
+  tools over time; the most called, failing and slowest tools;
+- **Tools**: each tool — its calls, its errors of the protocol and of the tool, its failure rate, its
+  p50, p95 and p99 —, the percentiles and the failure rate over time, the most frequent errors, what
+  moved most;
+- **Clients and methods**: the clients — their messages, tool calls, failures, time —, the methods of
+  the protocol, by subscription.
+
+**Observability › MCP** has them for all the MCP servers of the workspace, split by API too. The reports count the
 tool calls of each row; the consumers see theirs on the portal (**Usage**, the API chosen).
 
-![The tool calls of an MCP server](/img/screens/console-mcp-analytics.png)
+![The overview of the figures of an MCP server](/img/screens/console-mcp-analytics.png)
+
+![Its tools: their errors, the protocol's or the tool's, their percentiles](/img/screens/console-mcp-tools.png)
+
+![Its clients and the methods of the protocol](/img/screens/console-mcp-clients.png)
 
 ![The tool calls of my subscriptions, on the portal](/img/screens/portal-usage-mcp.png)

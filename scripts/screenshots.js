@@ -515,25 +515,32 @@ async function consoleTour(page) {
         await shot(page, 'console-subscription-budget', 'The AI budget of a subscription — its period, what it spent and has left, its top-ups, its calls by model; its consumption reset, a top-up given', { full: false });
       }
     }
-    await go(page, `${T}/analytics?range=7d`);
+    // its own figures, view by view: the overview, then the others
+    const VIEWS = {
+      ai: [
+        ['', 'console-ai-analytics', 'AI inference API — its overview: spend, completions, tokens (in, out, reasoning, from the cache), latency and failures against the period before; its models over time; the subscriptions closest to their budget'],
+        ['models', 'console-ai-models', 'AI inference API — its models (calls, tokens, spend, cache, p95, failures), what was called, its subscriptions, what moved most against the period before'],
+        ['performance', 'console-ai-performance', 'AI inference API — its performance: the percentiles of a completion, its failures, the answers cut by a filter or the length, its most frequent errors'],
+        ['footprint', 'console-ai-footprint', 'AI inference API — its environmental footprint, as the LLM extension estimates it: emissions (and making the hardware), energy, water, by model'],
+      ],
+      mcp: [
+        ['', 'console-mcp-analytics', 'MCP server — its overview: its messages, tool calls, failures, p95 and clients against the period before; its tool calls by tool over time; the most called, failing and slowest tools'],
+        ['tools', 'console-mcp-tools', 'MCP server — its tools: their errors (the protocol’s or the tool’s), their percentiles, the failure rate over time, the most frequent errors'],
+        ['clients', 'console-mcp-clients', 'MCP server — its clients (Claude, ChatGPT, Cursor…), the methods of the protocol, its subscriptions'],
+      ],
+      events: [
+        ['', 'console-events-analytics', 'Event broker proxy — its overview: events published, consumed, refused, publish latency, subscriptions open against the period before; the busiest channels, topics, subscriptions'],
+        ['brokers', 'console-events-brokers', 'Event broker proxy — its brokers, their kinds, the gateway nodes, the changes of state of the connections (their outages)'],
+        ['events', 'console-events-types', 'Event broker proxy — its events by type, content type and topic'],
+      ],
+    }[type];
     await page.setViewport({ width: 1440, height: 1100 });
-    await settle(page, 600);
-    await page.evaluate(() => document.querySelector('#typed-usage')?.scrollIntoView({ block: 'start' }));
-    await settle(page, 400);
-    await shot(
-      page,
-      `console-${type}-analytics`,
-      {
-        ai: 'AI inference API — what it cost: its spend per completion, per thousand tokens and at this pace for a month, by model and by subscription, beside its calls',
-        mcp: 'MCP server — its tool calls, their failures and their time, by tool and by subscription, beside its calls',
-        events: 'Event broker proxy — its events published, refused and consumed, the time the broker takes to publish, by channel, access mode and subscription',
-      }[type],
-      { full: false }
-    );
-    if (type === 'ai') {
-      await page.evaluate(() => [...document.querySelectorAll('h3')].find((h) => h.innerText.trim() === 'Environmental footprint')?.scrollIntoView({ block: 'start' }));
+    for (const [tv, name, title] of VIEWS) {
+      await go(page, `${T}/analytics?range=7d${tv ? `&tv=${tv}` : ''}`);
+      await settle(page, 600);
+      await page.evaluate(() => document.querySelector('#typed-usage')?.scrollIntoView({ block: 'start' }));
       await settle(page, 400);
-      await shot(page, 'console-ai-footprint', 'AI inference API — its environmental footprint, as the LLM extension estimates it: emissions (and making the hardware), energy, water', { full: false });
+      await shot(page, name, title, { full: false });
     }
     await page.setViewport({ width: 1440, height: 900 });
   }

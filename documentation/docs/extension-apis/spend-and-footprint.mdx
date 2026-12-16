@@ -56,10 +56,13 @@ three days, by day beyond):
 | **Spend a month, at this pace** | the spend of the range brought to 30 days |
 | completions of a model without a known price | the completions that had no cost: the spend is short of them |
 | **Completions**, failed, on average | the calls, those that failed, their average time |
-| **Tokens** | in (the prompts) and out (the answers) |
+| **Tokens** | in (the prompts) and out (the answers), reasoning, and the share of the prompts read from the cache of the provider |
 
-The spend and the tokens over time; **spend by model** (its provider) and **by subscription**, each with
-its tokens, its cost for a thousand tokens and its emissions.
+Each beside what it was the period before, of the same length. The spend and the tokens over time — in,
+from the cache, out, reasoning —; the spend of the most used models over time; **by model** (its
+provider), **by what was called** and **by subscription**, each with its tokens, its cost for a
+thousand tokens and its emissions, and **what moved most** against the period before (**Models and
+consumers**).
 
 **Observability › AI** has the same for all the AI APIs of the workspace — what the business asks:
 what AI costs us, and which API spends it —, with **spend by API** beside the models and the
@@ -68,9 +71,9 @@ subscriptions (each one named with its API), filtered on an API, a plan, an appl
 
 ![The spend of an AI API](/img/screens/console-ai-analytics.png)
 
-Then its **environmental footprint**: the emissions (and the part of making the hardware), the energy,
-the water, the emissions for a thousand tokens; the emissions over time, running the models and making
-the hardware stacked.
+Its **Footprint** view: the emissions (and the part of making the hardware), the energy, the water,
+the emissions for a thousand tokens; the emissions over time, running the models and making the
+hardware stacked; the emissions of each model.
 
 ![The environmental footprint of an AI API](/img/screens/console-ai-footprint.png)
 

@@ -126,14 +126,31 @@ comes in.
 The extension reports every 30 seconds what moved through a channel for a key
 (`EventBrokerTrafficReport`): the events published, those that could not be, the events consumed and
 acknowledged to the broker, their bytes, the batches published and the time the broker took for them,
-how they went — `http`, `ndjson`, `sse`, `websocket`… The product adds them to their hour, attributed to
+how they went — `http`, `ndjson`, `sse`, `websocket`…, the subscriptions open, the broker, the topic,
+the type and content type of the events, the node. The product adds them to their hour, attributed to
 the API of their route and to the subscription of their key; nothing of the events themselves is kept.
+It also keeps the changes of state of the connections to the brokers (`EventBrokerConnectionEvent`).
 
-**Operate › Analytics** shows, under the calls of the API: the events published, refused and consumed
-over time, the failure rate of the publications, the events acknowledged, the time it takes the broker
-to publish a batch (on average, the slowest), the data; by channel, by access mode and by subscription.
-**Observability › Events** has them for all the event broker proxies of the workspace, split by API too.
+**Operate › Analytics** shows them under the calls of the API, in four views, each figure beside what it
+was the period before:
+
+- **Overview**: the events published, consumed and refused, the publish latency, the subscriptions open,
+  the data, the **outages** of its brokers; the events, the publish latency (on average, the slowest)
+  and the subscriptions open over time; the busiest channels, topics and subscriptions; what moved most;
+- **Channels and access**: each channel and access mode — published, consumed, refused, failure rate,
+  latency, subscriptions, bytes —, by API and by subscription;
+- **Brokers**: each broker (its connection, named as it last said), each kind of broker, each node of
+  the gateway, and the **changes of state** of their connections — `connected`, `unavailable` with its
+  error, `closed`;
+- **Events and topics**: by type of event (the type of the CloudEvents), content type and topic.
+
+**Observability › Events** has them for all the event broker proxies of the workspace, split by API
+too. The brokers and their outages are the gateway's: the portal does not show them to the consumers.
 The reports count the events of each row; the consumers see theirs on the portal (**Usage**, the API
 chosen).
 
-![The events of an event broker API](/img/screens/console-events-analytics.png)
+![The overview of the figures of an event broker API](/img/screens/console-events-analytics.png)
+
+![Its brokers, the nodes, the changes of state of the connections](/img/screens/console-events-brokers.png)
+
+![Its events by type, content type and topic](/img/screens/console-events-types.png)
