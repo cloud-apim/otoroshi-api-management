@@ -3,6 +3,9 @@
 // inference proxy, the AsyncAPI of the channels of an event broker proxy — both made from what its
 // backends serve —, and where each one answers. Pure.
 
+import { producerChannelOf } from '../../web/shared/asyncapi.js';
+export { producerChannelOf, unmatchedProducerChannels } from '../../web/shared/asyncapi.js';
+
 const join = (base, path) => `${String(base).replace(/\/$/, '')}${path === '/' ? '' : path}`;
 
 // where the backends that are plugins answer: the base url of the api, then the path of their resources
@@ -186,49 +189,198 @@ export function aiOpenapi(draft, api, baseUrl) {
   };
 }
 
-// the channels of an event broker proxy, as the gateway serves them: published, consumed (ndjson, or
-// Server-Sent Events), over a websocket, in request-reply
-export function eventsAsyncapi(draft, api, baseUrl) {
+// The AsyncAPI of an event broker proxy: what the gateway serves, made from its backends — the plugin of its
+// route (EventsGateway) publishes with POST, streams as ndjson or Server-Sent Events, over a websocket, in
+// request-reply, each event a CloudEvent —, and the events of its channels, from the AsyncAPI its producer
+// wrote: only its messages, matched to the channels of the gateway by their name, their address or the topic of
+// the channel; a channel without any has the CloudEvent alone. The producer may serve their own document instead
+// (`asyncapi.override`): not this one.
+const OPTS = 'x-ca-event-broker-opts-';
+// what a consumer may ask of a stream (the overrides the plugin allows by default), as query parameters or as
+// headers, prefixed
+const STREAM_OPTIONS = {
+  take: { type: 'integer', minimum: 0, description: 'the events to read at most: the stream ends after them' },
+  drop: { type: 'integer', minimum: 0, description: 'the events to skip first' },
+  duration: { type: 'integer', minimum: 0, description: 'how long the stream stays open, in milliseconds' },
+  format: { type: 'string', enum: ['cloudevents', 'raw'], default: 'cloudevents', description: 'each event as a CloudEvent, or its data alone (application/octet-stream)' },
+  heartbeat: { type: 'integer', minimum: 0, description: 'in milliseconds: an empty line (ndjson) or a comment (Server-Sent Events) that often, so that idle proxies keep the stream — 15000 by default for Server-Sent Events, none for ndjson' },
+};
+const streamQuery = { type: 'object', properties: Object.fromEntries(Object.entries(STREAM_OPTIONS).map(([k, v]) => [`${OPTS}${k}`, v])) };
+const CLOUDEVENT = {
+  specversion: { type: 'string', const: '1.0' },
+  id: { type: 'string' },
+  source: { type: 'string', format: 'uri-reference' },
+  type: { type: 'string' },
+  subject: { type: 'string' },
+  time: { type: 'string', format: 'date-time' },
+  datacontenttype: { type: 'string' },
+  dataschema: { type: 'string', format: 'uri' },
+  data: {},
+  data_base64: { type: 'string', contentEncoding: 'base64' },
+};
+const envelope = (data, contentType) => ({
+  type: 'object',
+  required: ['specversion', 'id', 'source', 'type'],
+  properties: { ...CLOUDEVENT, ...(contentType ? { datacontenttype: { type: 'string', const: contentType } } : {}), ...(data ? { data } : {}) },
+});
+const key = (s) => String(s).replace(/[^A-Za-z0-9._-]/g, '_');
+
+// an event of the producer as the gateway carries it: a CloudEvent whose data is its payload — or its payload
+// itself, when it is a CloudEvent already
+function eventMessage(name, m) {
+  const payload = m.payload && typeof m.payload === 'object' ? m.payload : null;
+  const cloudevent = payload?.properties?.specversion && payload?.properties?.type;
+  const examples = (Array.isArray(m.examples) ? m.examples : [])
+    .map((ex) => (ex && typeof ex === 'object' && 'payload' in ex ? ex : { payload: ex }))
+    .map((ex) => ({
+      ...(ex.name ? { name: ex.name } : {}),
+      ...(ex.summary ? { summary: ex.summary } : {}),
+      payload: cloudevent ? ex.payload : { specversion: '1.0', id: '1', source: `/${name}`, type: m.name || name, ...(m.contentType ? { datacontenttype: m.contentType } : {}), data: ex.payload },
+    }));
+  return {
+    name: m.name || name,
+    ...(m.title ? { title: m.title } : {}),
+    ...(m.summary ? { summary: m.summary } : {}),
+    ...(m.description ? { description: m.description } : {}),
+    contentType: 'application/cloudevents+json',
+    payload: cloudevent ? payload : envelope(payload || undefined, m.contentType),
+    ...(examples.length ? { examples } : {}),
+  };
+}
+
+export function eventsAsyncapi(draft, api, baseUrl, own = null) {
   const base = new URL(baseUrl);
-  const endpoints = typedEndpoints(draft, baseUrl).filter((e) => e.kind === 'events');
+  const secured = base.protocol === 'https:';
   const channels = {};
   const operations = {};
-  const message = { $ref: '#/components/messages/cloudevent' };
-  for (const e of endpoints) {
-    const prefix = new URL(e.url).pathname.replace(/\/$/, '');
-    for (const c of e.channels) {
-      channels[c.name] = { address: `${prefix}/channels/${c.name}/events`, title: c.name, description: c.description || undefined, messages: { cloudevent: message } };
-      if (c.operations.includes('publish'))
-        operations[`${c.name}.publish`] = { action: 'receive', channel: { $ref: `#/channels/${c.name}` }, summary: `Publish to ${c.name}: POST the events, as CloudEvents or as their data alone`, messages: [{ $ref: `#/channels/${c.name}/messages/cloudevent` }] };
-      if (c.operations.includes('subscribe'))
-        operations[`${c.name}.subscribe`] = { action: 'send', channel: { $ref: `#/channels/${c.name}` }, summary: `Consume ${c.name}: GET the events as they come, as ndjson, or as Server-Sent Events (Accept: text/event-stream)`, messages: [{ $ref: `#/channels/${c.name}/messages/cloudevent` }] };
-      if (c.operations.includes('request')) {
-        channels[`${c.name}_request`] = { address: `${prefix}/channels/${c.name}/request`, title: `${c.name} (request-reply)`, messages: { cloudevent: message } };
-        operations[`${c.name}.request`] = { action: 'receive', channel: { $ref: `#/channels/${c.name}_request` }, summary: `Request ${c.name}: POST an event, the reply is the answer`, messages: [{ $ref: `#/channels/${c.name}_request/messages/cloudevent` }] };
+  const messages = {
+    cloudevent: {
+      name: 'cloudevent',
+      title: 'CloudEvent',
+      contentType: 'application/cloudevents+json',
+      summary: 'An event as a CloudEvent: its data, its type, its source — published, a body of another type is the data of a new event',
+      payload: envelope(),
+      examples: [{ payload: { specversion: '1.0', id: '1', source: '/shop', type: 'order.created', datacontenttype: 'application/json', data: { order: 42 } } }],
+    },
+  };
+  const ref = (path) => ({ $ref: path });
+  let ws = false;
+  // what the channels offer, said in the introduction
+  const offered = new Set();
+  for (const b of draft.backends.filter((x) => x.kind === 'events')) {
+    const resources = draft.resources.filter((r) => r.enabled !== false && r.backendId === b.id);
+    for (const r of resources) {
+      const prefix = new URL(join(baseUrl, r.path || '/')).pathname.replace(/\/$/, '');
+      for (const c of b.events.channels.filter((x) => x.enabled)) {
+        const n = c.name;
+        const publish = c.operations.includes('publish');
+        const subscribe = c.operations.includes('subscribe');
+        c.operations.forEach((o) => offered.add(o));
+        // its events: the producer's, or the CloudEvent alone
+        const mine = own ? producerChannelOf(own, c) : null;
+        const events = {};
+        for (const [name, m] of mine?.messages || []) {
+          const k = key(`${n}.${name}`);
+          messages[k] = eventMessage(name, m);
+          events[key(name)] = ref(`#/components/messages/${k}`);
+        }
+        if (!Object.keys(events).length) events.cloudevent = ref('#/components/messages/cloudevent');
+        const refsOf = (channel, keys = Object.keys(events)) => keys.map((k) => ref(`#/channels/${channel}/messages/${k}`));
+        const description = c.description || undefined;
+        if (publish || subscribe) {
+          channels[n] = { address: `${prefix}/channels/${n}/events`, title: n, description, servers: [ref('#/servers/http')], messages: { ...events, ...(publish ? { batch: ref('#/components/messages/batch') } : {}) } };
+          if (publish)
+            operations[`${n}.publish`] = {
+              action: 'receive',
+              channel: ref(`#/channels/${n}`),
+              summary: `Publish to ${n}`,
+              description:
+                'POST one event — a CloudEvent (`Content-Type: application/cloudevents+json`) —, a batch of them (`application/cloudevents-batch+json`, a JSON array), or its data alone: a body of any other type is the data of a new event. The answer: one JSON line per event published, in order.',
+              bindings: { http: { method: 'POST', bindingVersion: '0.3.0' } },
+              messages: refsOf(n, [...Object.keys(events), 'batch']),
+            };
+          if (subscribe) {
+            operations[`${n}.consume`] = {
+              action: 'send',
+              channel: ref(`#/channels/${n}`),
+              summary: `Consume ${n} as ndjson`,
+              description: `GET the events as they come, one JSON line each (\`application/x-ndjson\`). The stream options, as query parameters or as headers: ${Object.keys(STREAM_OPTIONS).map((k) => `\`${OPTS}${k}\``).join(', ')}.`,
+              bindings: { http: { method: 'GET', query: streamQuery, bindingVersion: '0.3.0' } },
+              messages: refsOf(n),
+            };
+            operations[`${n}.consume.sse`] = {
+              action: 'send',
+              channel: ref(`#/channels/${n}`),
+              summary: `Consume ${n} as Server-Sent Events`,
+              description: 'GET with `Accept: text/event-stream`: each event a Server-Sent Event, its id given back in `Last-Event-ID` resumes right after it where the broker replays; a comment every 15 seconds keeps the stream. The same stream options as ndjson.',
+              bindings: { http: { method: 'GET', query: streamQuery, bindingVersion: '0.3.0' } },
+              messages: refsOf(n),
+            };
+          }
+          // the websocket: what the client sends published, what the channel delivers sent
+          ws = true;
+          channels[`${n}_ws`] = {
+            address: `${prefix}/channels/${n}/ws`,
+            title: `${n} (websocket)`,
+            description,
+            servers: [ref('#/servers/websocket')],
+            messages: { ...events },
+            bindings: {
+              ws: {
+                method: 'GET',
+                query: { type: 'object', properties: { mode: { type: 'string', enum: ['publish', 'subscribe'], description: 'one side only: publish what the client sends, or send what the channel delivers — both by default' } } },
+                bindingVersion: '0.1.0',
+              },
+            },
+          };
+          if (publish) operations[`${n}.websocket.publish`] = { action: 'receive', channel: ref(`#/channels/${n}_ws`), summary: `Publish to ${n} over a websocket`, description: 'Each message the client sends is an event, as a POST publishes it.', messages: refsOf(`${n}_ws`) };
+          if (subscribe) operations[`${n}.websocket.subscribe`] = { action: 'send', channel: ref(`#/channels/${n}_ws`), summary: `Consume ${n} over a websocket`, description: 'Each event the channel delivers is a message of the socket.', messages: refsOf(`${n}_ws`) };
+        }
+        if (c.operations.includes('request')) {
+          channels[`${n}_request`] = { address: `${prefix}/channels/${n}/request`, title: `${n} (request-reply)`, description, servers: [ref('#/servers/http')], messages: { ...events } };
+          operations[`${n}.request`] = {
+            action: 'receive',
+            channel: ref(`#/channels/${n}_request`),
+            summary: `Request ${n}`,
+            description: 'POST an event: it is published with a correlation id, and the answer of the call is the event that replies to it — the same `correlationid`, published where `replyto` says.',
+            bindings: { http: { method: 'POST', bindingVersion: '0.3.0' } },
+            messages: refsOf(`${n}_request`),
+            reply: { channel: ref(`#/channels/${n}_request`), messages: refsOf(`${n}_request`) },
+          };
+        }
       }
     }
   }
+  messages.batch = {
+    name: 'batch',
+    title: 'A batch of CloudEvents',
+    contentType: 'application/cloudevents-batch+json',
+    summary: 'Several events published in one call, in order',
+    payload: { type: 'array', items: envelope() },
+  };
+  const description = own?.info?.description || api.description;
   return {
     asyncapi: '3.0.0',
     info: {
       title: api.name,
       version: api.version,
-      description: `${api.description ? `${api.description}\n\n` : ''}Channels of event brokers over HTTP, with the API key of your subscription.`,
+      description: `${description ? `${description}\n\n` : ''}Channels of event brokers, through the gateway, with the API key of your subscription: ${[
+        offered.has('publish') && 'published with POST',
+        offered.has('subscribe') && 'consumed as ndjson or as Server-Sent Events',
+        ws && 'over a websocket',
+        offered.has('request') && 'in request-reply',
+      ]
+        .filter(Boolean)
+        .join(', ')} — each event a CloudEvent.`,
     },
-    servers: { gateway: { host: base.host, protocol: base.protocol.replace(':', ''), description: 'Otoroshi gateway' } },
+    defaultContentType: 'application/cloudevents+json',
+    servers: {
+      http: { host: base.host, protocol: secured ? 'https' : 'http', description: 'Publish with POST, consume as ndjson or as Server-Sent Events (Accept: text/event-stream)' },
+      ...(ws ? { websocket: { host: base.host, protocol: secured ? 'wss' : 'ws', description: 'Publish and consume over one socket' } } : {}),
+    },
     channels,
     operations,
-    components: {
-      messages: {
-        cloudevent: {
-          name: 'cloudevent',
-          title: 'CloudEvent',
-          contentType: 'application/cloudevents+json',
-          summary: 'An event as a CloudEvent: its data, its type, its source — a body of another type is the data of a new event',
-          payload: { type: 'object', required: ['specversion', 'id', 'source', 'type'], properties: { specversion: { type: 'string', const: '1.0' }, id: { type: 'string' }, source: { type: 'string' }, type: { type: 'string' }, datacontenttype: { type: 'string' }, time: { type: 'string', format: 'date-time' }, data: {} } },
-          examples: [{ payload: { specversion: '1.0', id: '1', source: '/shop', type: 'order.created', datacontenttype: 'application/json', data: { order: 42 } } }],
-        },
-      },
-    },
+    // the schemas the producer's events refer to, as they wrote them
+    components: { messages, ...(own?.components?.schemas ? { schemas: own.components.schemas } : {}) },
   };
 }

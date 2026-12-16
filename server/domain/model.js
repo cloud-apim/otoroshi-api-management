@@ -13,6 +13,7 @@ import { defaultEventsQuota, defaultToolsQuota, normalizeEventsQuota, normalizeT
 import { accessProblems, defaultAccess, normalizeAccess } from './plan-access.js';
 import { endpointKey, pluginEndpoints } from './typed-docs.js';
 import { parseMcpDescriptor } from '../../web/shared/mcp-descriptor.js';
+import { unmatchedProducerChannels } from './typed-docs.js';
 
 export const AUTH_KINDS = ['keyless', 'apikey', 'jwt', 'mtls', 'oauth2-local', 'oauth2-remote'];
 
@@ -334,8 +335,10 @@ export function defaultDraft({ type, domain, contextPath } = {}) {
     plans: [],
     openapi: { content: '', format: 'yaml' },
     // the AsyncAPI specification of an event-driven api: its channels and messages, for the portal.
-    // Like the documentation, it never reaches the gateway
-    asyncapi: { content: '', format: 'yaml' },
+    // Like the documentation, it never reaches the gateway. Of an event broker proxy, only its messages are
+    // read — the events of its channels —, the rest made from what the gateway serves; override: served as
+    // it is, in place of the one made
+    asyncapi: { content: '', format: 'yaml', override: false },
     // the MCP descriptor of an MCP api: what its server lists (the result of tools/list, in JSON), for the
     // reference of the portal. Like the documentation, it never reaches the gateway
     mcpDescriptor: { content: '' },
@@ -489,6 +492,7 @@ export function normalizeDraft(input = {}) {
   d.subscriptionFields = normalizeFieldDefs(input.subscriptionFields);
   d.openapi = { ...base.openapi, ...(input.openapi || {}) };
   d.asyncapi = { ...base.asyncapi, ...(input.asyncapi || {}) };
+  d.asyncapi.override = d.asyncapi.override === true;
   d.mcpDescriptor = { content: typeof input.mcpDescriptor?.content === 'string' ? input.mcpDescriptor.content : '' };
   d.documentation = { ...base.documentation, ...(input.documentation || {}) };
   if (!asArray(d.documentation.languages).length) d.documentation.languages = ['en'];
@@ -736,6 +740,13 @@ export function validateDraft(draft) {
     const spec = parseSpec(asyncapi);
     if (!spec) warnings.push({ path: 'asyncapi', code: 'asyncapi_unreadable', message: 'the AsyncAPI specification cannot be parsed: the portal will not show it' });
     else if (!spec.asyncapi) warnings.push({ path: 'asyncapi', code: 'asyncapi_unreadable', message: 'the AsyncAPI specification has no "asyncapi" field: the portal will not show it' });
+    else if (d.type === 'events' && !d.asyncapi.override) {
+      // of an event broker proxy, the events of its channels: the channels of the document no channel of the gateway is
+      const gateway = d.backends.filter((b) => b.kind === 'events').flatMap((b) => b.events?.channels || []);
+      const unmatched = unmatchedProducerChannels(spec, gateway);
+      if (unmatched.length)
+        warnings.push({ path: 'asyncapi', code: 'asyncapi_unmatched', message: `the AsyncAPI has channels the gateway does not serve, their events not shown: ${unmatched.join(', ')} (a channel is matched by its name, its address or its topic)` });
+    }
   }
   // an MCP descriptor the portal cannot read, or of an api that is no MCP server
   const mcp = parseMcpDescriptor(d.mcpDescriptor?.content);

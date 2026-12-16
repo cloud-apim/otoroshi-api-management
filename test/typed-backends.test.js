@@ -448,9 +448,15 @@ describe('on the portal: a reference for each type, tried with a subscription', 
     const spec = (await portal('GET', `/apis/${apis.events.id}/asyncapi`)).body;
     expect(spec.asyncapi).toBe('3.0.0');
     expect(spec.channels.orders.address).toBe('/v1/channels/orders/events');
+    // as the plugin of the route serves it: published, consumed as ndjson or Server-Sent Events, over a websocket
+    expect(spec.channels.orders_ws.address).toBe('/v1/channels/orders/ws');
+    expect(Object.keys(spec.servers).sort()).toEqual(['http', 'websocket']);
     expect(Object.entries(spec.operations).map(([k, o]) => [k, o.action])).toEqual([
       ['orders.publish', 'receive'],
-      ['orders.subscribe', 'send'],
+      ['orders.consume', 'send'],
+      ['orders.consume.sse', 'send'],
+      ['orders.websocket.publish', 'receive'],
+      ['orders.websocket.subscribe', 'send'],
     ]);
     await until(async () => (await tryIt('events', { method: 'GET', path: '/channels' })).body.status === 200);
     // listened to for a few seconds — the stream does not end —, an event published meanwhile
@@ -874,6 +880,8 @@ describe('the chat of the portal: an MCP server tried with the LLM of the portal
       await page.goto(`${ROOT}/${WS}/apis/${id}/reference?with=${sub}`, { waitUntil: 'networkidle2' });
       await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.innerText.trim() === 'Connect')?.click());
       await page.waitForFunction((tool) => document.getElementById(`tool-${tool}`), { timeout: 20000 }, `greet_${RUN}`);
+      // how to call it, in a read-only editor loaded on first use
+      await page.waitForFunction((tool) => document.getElementById(`tool-${tool}`)?.querySelector('.monaco-editor .view-lines')?.textContent.includes('tools/call'), { timeout: 20000 }, `greet_${RUN}`);
       const section = await page.evaluate((tool) => document.getElementById(`tool-${tool}`).innerText, `greet_${RUN}`);
       expect(section).toContain('greets a person');
       expect(section).toContain('name');

@@ -111,15 +111,41 @@ JavaScript, Python —, filled with the visitor's credentials.
 
 ![An event broker API on the portal](/img/screens/portal-events-api.png)
 
-Its **Reference** is the **AsyncAPI** of its channels when its producer wrote none, rendered by
-Scalar — each channel, what a consumer publishes, what it receives, as CloudEvents. Scalar sends
-nothing for an AsyncAPI: its **Test** tab tries a channel with one of the visitor's subscriptions, the
-channel listened to for a few seconds, an event published meanwhile — from there or from elsewhere —
-comes in.
+Its **Reference** is its **AsyncAPI**, rendered by Scalar. Scalar sends nothing for an AsyncAPI: its
+**Test** tab tries a channel with one of the visitor's subscriptions, the channel listened to for a few
+seconds, an event published meanwhile — from there or from elsewhere — comes in.
 
 ![The AsyncAPI of an event broker proxy on the portal, rendered by Scalar](/img/screens/portal-events-reference.png)
 
 ![A channel tried on the portal](/img/screens/portal-events-try.png)
+
+### Its AsyncAPI
+
+The AsyncAPI of an event broker API is **made from what the gateway serves**, its channels as the plugin
+of its route serves them:
+
+- the servers: the gateway over `http(s)`, and over `ws(s)` for the websockets — the brokers stay private;
+- for each channel, its operations as the consumer calls them: **publish** (`POST …/channels/<name>/events`:
+  a CloudEvent, a batch of them as `application/cloudevents-batch+json`, or the data alone — a body of any
+  other type is the data of a new event), **consume as ndjson** (`GET`, one event a line) and **as
+  Server-Sent Events** (`Accept: text/event-stream`, resumed with `Last-Event-ID`), with the options of the
+  stream (`x-ca-event-broker-opts-take`, `-drop`, `-duration`, `-format`, `-heartbeat`, as query
+  parameters or headers), **over a websocket** (`…/channels/<name>/ws`, `mode=publish` or `subscribe` for
+  one side only), in **request-reply** (`POST …/channels/<name>/request`, the reply the answer);
+- each event a **CloudEvent**.
+
+What belongs to each API is its **events**: the producer gives them with an AsyncAPI of their own —
+written in **Documentation › AsyncAPI**, or imported as it is, the AsyncAPI their team keeps of the topics
+of its broker. Only its **messages** are read: the ones of each of its channels become the events of the
+channel of the gateway it matches — by its name, its address or the topic the channel reads —, each one a
+CloudEvent whose `data` is its payload (its schemas, its examples kept); its servers, addresses and
+operations are not. A channel it does not describe has the CloudEvent alone; a channel of it the gateway
+does not serve is said before the version is published. The console lists what matched.
+
+![The events of the channels of an event broker API, from the AsyncAPI of its broker](/img/screens/console-api-asyncapi-events.png)
+
+The producer may also **serve their own document as it is**, in place of the one made — a switch beside
+it —: then it describes the whole API, its servers pointing at the gateway.
 
 ## Its figures
 

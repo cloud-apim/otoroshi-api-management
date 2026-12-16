@@ -2974,5 +2974,13 @@
   "app": "app",
   "read-only": "lecture seule",
   "destructive": "destructif",
-  "No tool matches.": "Aucun outil ne correspond."
+  "No tool matches.": "Aucun outil ne correspond.",
+  "No document: the events of every channel are the CloudEvent alone.": "Aucun document : les événements de chaque canal sont le CloudEvent seul.",
+  "The events of the channels of the gateway:": "Les événements des canaux de la gateway :",
+  "← {0}:": "← {0} :",
+  "no message": "aucun message",
+  "the CloudEvent alone": "le CloudEvent seul",
+  "Channels of this document the gateway does not serve, their events not shown: {0}": "Des canaux de ce document que la gateway ne sert pas, leurs événements non montrés : {0}",
+  "The AsyncAPI of an event broker api is made from what the gateway serves — its servers, its channels and their operations: published with POST, consumed as ndjson or as Server-Sent Events, over a websocket, in request-reply, each event a CloudEvent. This document gives its events: the messages of its channels, matched to the channels of the gateway by their name, their address or their topic — its servers, addresses and operations are not read: import the AsyncAPI of the topics of your broker as it is. It never reaches the gateway.": "L’AsyncAPI d’une api de broker d’événements est faite de ce que sert la gateway — ses serveurs, ses canaux et leurs opérations : publiés en POST, consommés en ndjson ou en Server-Sent Events, sur un websocket, en requête-réponse, chaque événement un CloudEvent. Ce document en donne les événements : les messages de ses canaux, associés aux canaux de la gateway par leur nom, leur adresse ou leur topic — ses serveurs, adresses et opérations ne sont pas lus : importez tel quel l’AsyncAPI des topics de votre broker. Il n’atteint jamais la gateway.",
+  "Serve this document as it is, in place of the one made from what the gateway serves": "Servir ce document tel quel, à la place de celui fait de ce que sert la gateway"
 }

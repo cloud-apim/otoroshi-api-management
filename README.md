@@ -145,7 +145,8 @@ plans count what they sell — an AI budget in tokens and dollars, tool calls, e
 consumed — each subscription apart; their portal pages give the SDKs of their kind, their whole
 reference — for an MCP server, its tools, prompts and resources shown as Scalar shows an OpenAPI, from
 the MCP descriptor of the version (what its server lists) or listed by the server, each one tried in a
-modal over it —, a try and a chat; their dashboards and the reports say what they did, and for an AI API
+modal over it; for an event broker API, an AsyncAPI made from what the gateway serves — POST, ndjson,
+Server-Sent Events, websockets, request-reply —, the events of its producer's AsyncAPI in it —, a try and a chat; their dashboards and the reports say what they did, and for an AI API
 what it **cost** and its **environmental footprint**.
 
 ## Operating it

@@ -67,3 +67,39 @@ export function channelsOf(spec) {
     };
   });
 }
+
+// The AsyncAPI an event broker proxy's producer wrote: only its messages are read — the events of the channels of
+// the gateway, which it matches by their name, their address or the topic they read.
+// the messages of each channel of a document the producer wrote, 2.x or 3.x, resolved
+export function producerChannels(spec) {
+  if (!spec || typeof spec !== 'object' || !spec.asyncapi) return [];
+  const resolve = resolver(spec);
+  const channels = spec.channels && typeof spec.channels === 'object' ? spec.channels : {};
+  const listed = (m) => {
+    const r = resolve(m);
+    return Array.isArray(r?.oneOf) ? r.oneOf.map((x) => resolve(x)) : r ? [r] : [];
+  };
+  return Object.entries(channels).map(([name, raw]) => {
+    const c = resolve(raw) || {};
+    const v2 = String(spec.asyncapi).startsWith('2');
+    const messages = v2
+      ? [...(c.publish ? listed(c.publish.message) : []), ...(c.subscribe ? listed(c.subscribe.message) : [])].map((m, i) => [m?.name || m?.messageId || `${name}_${i}`, m])
+      : Object.entries(c.messages || {}).map(([k, m]) => [m?.name || k, resolve(m)]);
+    const seen = new Set();
+    return { name, address: v2 ? name : (c.address ?? name), messages: messages.filter(([k, m]) => m && !seen.has(k) && seen.add(k)) };
+  });
+}
+
+// the channel of the producer's document a channel of the gateway is: by its name, its address, the topic it reads
+export function producerChannelOf(own, channel) {
+  const topic = channel.options?.topic || channel.options?.topics || channel.options?.queue || channel.options?.stream || channel.options?.address || '';
+  const names = [channel.name, topic].filter(Boolean);
+  return producerChannels(own).find((c) => names.includes(c.name) || names.includes(c.address)) || null;
+}
+// the channels of the producer's document no channel of the gateway is
+export function unmatchedProducerChannels(own, channels) {
+  return producerChannels(own)
+    .filter((c) => !channels.some((ch) => producerChannelOf(own, ch)?.name === c.name))
+    .map((c) => c.name);
+}
+

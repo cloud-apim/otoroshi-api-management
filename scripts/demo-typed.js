@@ -227,6 +227,81 @@ if (served.mcp) {
   }
 }
 
+// the events of Shop events: the AsyncAPI of the stream of its broker, as the team that writes it keeps it — its
+// server and its address are the broker's, which the portal does not show: only its messages are read, the channel
+// of the gateway that reads the stream matched by its topic
+if (served.events) {
+  const a = (await call('GET', `/workspaces/${WS}/apis?type=events`)).find((x) => x.name === 'Shop events');
+  const { draft } = a ? await call('GET', `/workspaces/${WS}/apis/${a.id}`) : {};
+  if (draft && !draft.asyncapi?.content?.trim()) {
+    draft.asyncapi = {
+      format: 'yaml',
+      override: false,
+      content: `asyncapi: 3.0.0
+info:
+  title: Shop orders
+  version: 1.2.0
+  description: The life of an order of the shop, from its creation to its delivery.
+servers:
+  redis:
+    host: redis.internal:6379
+    protocol: redis
+channels:
+  shopOrders:
+    address: shop-orders
+    messages:
+      orderCreated:
+        $ref: '#/components/messages/orderCreated'
+      orderShipped:
+        $ref: '#/components/messages/orderShipped'
+components:
+  messages:
+    orderCreated:
+      name: order.created
+      title: An order was made
+      summary: A customer confirmed their cart.
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/order'
+      examples:
+        - name: two books
+          payload: { order: 42, customer: carol, lines: [{ sku: BK-7, quantity: 2, price: 12.5 }], total: 25 }
+    orderShipped:
+      name: order.shipped
+      title: An order left the warehouse
+      summary: Its parcel is with the carrier.
+      contentType: application/json
+      payload:
+        type: object
+        required: [order, carrier]
+        properties:
+          order: { type: integer, description: the number of the order }
+          carrier: { type: string, enum: [colissimo, dhl, ups] }
+          tracking: { type: string, description: the tracking number of the parcel }
+  schemas:
+    order:
+      type: object
+      required: [order, customer, lines, total]
+      properties:
+        order: { type: integer, description: the number of the order }
+        customer: { type: string, description: who ordered }
+        lines:
+          type: array
+          items:
+            type: object
+            properties:
+              sku: { type: string }
+              quantity: { type: integer, minimum: 1 }
+              price: { type: number, description: in euros }
+        total: { type: number, description: in euros }
+`,
+    };
+    await call('PUT', `/workspaces/${WS}/apis/${a.id}/draft`, draft);
+    await call('POST', `/workspaces/${WS}/apis/${a.id}/publish`, { comment: 'the events of its channels', deploy: true });
+    console.log('default   Shop events: the events of its channel orders (order.created, order.shipped)');
+  }
+}
+
 // a partner whose contract says more than its plan: Carol's subscription to the AI API has its own access (the
 // models it uses) and its own AI budget — what the console and the portal show of a subscription of its own
 if (served.ai) {

@@ -149,8 +149,9 @@ overview gives where it answers and how its clients call it, filled with the vis
   listed by the server otherwise —, each one tried in a modal over it with one of the visitor's
   subscriptions ([its reference](./extension-apis/mcp-servers.mdx#its-reference)).
 - **Event broker**: the base URL of its channels, how to publish to one and consume it — `curl`,
-  JavaScript, Python. Its **Reference** is the AsyncAPI of its channels, when its producer wrote none
-  — each channel, what a consumer publishes, what it receives, as CloudEvents —, and its **Test** tab
+  JavaScript, Python. Its **Reference** is the AsyncAPI of its channels, made from what the gateway
+  serves — published, consumed as ndjson or Server-Sent Events, over a websocket, in request-reply —,
+  their events those of its producer's AsyncAPI ([its AsyncAPI](./extension-apis/event-brokers.mdx#its-asyncapi)), and its **Test** tab
   tries a channel with one of the visitor's subscriptions: an event published, the channel listened to for a few
   seconds — what is published meanwhile, from there or elsewhere, comes in.
 

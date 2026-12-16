@@ -395,8 +395,9 @@ r.get('/apis/:api/asyncapi', async ({ ctx, params }) => {
   const entry = await findEntry(ctx, params.api);
   const draft = normalizeDraft(entry.row.content.draft);
   const own = parseSpec(draft.asyncapi.content);
-  // an event broker proxy without a specification of its own: the one of its channels
-  if (!own?.asyncapi && draft.type === 'events') return eventsAsyncapi(draft, entry.row.content.api, await gatewayBaseUrl(draft));
+  // an event broker proxy: its channels as the gateway serves them, the events of its producer's document in
+  // them — unless the producer serves their own document instead
+  if (draft.type === 'events' && !(own?.asyncapi && draft.asyncapi.override)) return eventsAsyncapi(draft, entry.row.content.api, await gatewayBaseUrl(draft), own?.asyncapi ? own : null);
   const spec = own;
   if (!spec?.asyncapi) throw notFound('this api has no AsyncAPI specification');
   const base = new URL(await gatewayBaseUrl(draft));

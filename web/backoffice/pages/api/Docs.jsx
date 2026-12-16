@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import YAML from 'yaml';
-import { Badge, Callout, Empty, Field, FileButton, Icon, Input, Loader, Markdown, Select, Seg, TagsInput, errorMessage, useConfirm, useLoad, useToast } from '../../../shared/ui.jsx';
+import { Badge, Callout, Empty, Field, FileButton, Icon, Input, Loader, Markdown, Select, Seg, Switch, TagsInput, errorMessage, useConfirm, useLoad, useToast } from '../../../shared/ui.jsx';
 import { useWs } from '../../context.jsx';
 import { CodeEditor, codeLanguage } from '../../../shared/code-editor.jsx';
 import { ListToolbar, MiniPager, Pager, useLocalPaging } from '../../../shared/lists.jsx';
 import { tr, Tr } from '../../../shared/i18n.jsx';
-import { channelsOf } from '../../../shared/asyncapi.js';
+import { channelsOf, producerChannelOf, unmatchedProducerChannels } from '../../../shared/asyncapi.js';
 import { mcpDescriptorSummary, parseMcpDescriptor } from '../../../shared/mcp-descriptor.js';
 
 // documentation stays in the product, never in the gateway, and is multilingual from the
@@ -330,11 +330,34 @@ export function AsyncApiTab({ draft, setDraft, readOnly }) {
     text: (c) => `${c.name} ${c.address || ''} ${c.description || ''} ${c.operations.map((o) => `${sideOf(o)} ${o.summary || ''} ${(o.messages || []).map((m) => m?.name || m?.title || '').join(' ')}`).join(' ')}`,
   });
   const set = (v) => setDraft((d) => ({ ...d, asyncapi: { ...(d.asyncapi || { format: 'yaml' }), content: v } }));
+  // an event broker proxy: the document is made from what the gateway serves, this one gives its events — unless
+  // it is served as it is
+  const events = draft.type === 'events';
+  const override = !!draft.asyncapi?.override;
+  const gatewayChannels = events ? draft.backends.filter((b) => b.kind === 'events').flatMap((b) => b.events?.channels || []) : [];
+  const composed = events && !override;
+  const unmatched = composed && parsed && !error ? unmatchedProducerChannels(parsed, gatewayChannels) : [];
   return (
     <div className="col gap-16">
-      <p className="muted small">
-        {tr('The AsyncAPI specification of an event-driven api — its channels, its operations, its messages — is rendered on the portal with Scalar, its servers pointing at the gateway: the brokers stay private, the consumers reach them through the routes of the api. It never reaches the gateway.')}
-      </p>
+      {events ? (
+        <p className="muted small">
+          {tr('The AsyncAPI of an event broker api is made from what the gateway serves — its servers, its channels and their operations: published with POST, consumed as ndjson or as Server-Sent Events, over a websocket, in request-reply, each event a CloudEvent. This document gives its events: the messages of its channels, matched to the channels of the gateway by their name, their address or their topic — its servers, addresses and operations are not read: import the AsyncAPI of the topics of your broker as it is. It never reaches the gateway.')}
+        </p>
+      ) : (
+        <p className="muted small">
+          {tr('The AsyncAPI specification of an event-driven api — its channels, its operations, its messages — is rendered on the portal with Scalar, its servers pointing at the gateway: the brokers stay private, the consumers reach them through the routes of the api. It never reaches the gateway.')}
+        </p>
+      )}
+      {events && (
+        <div className="row gap-8">
+          <Switch
+            checked={override}
+            disabled={readOnly}
+            onChange={(v) => setDraft((d) => ({ ...d, asyncapi: { ...(d.asyncapi || { format: 'yaml', content: '' }), override: v } }))}
+            label={tr('Serve this document as it is, in place of the one made from what the gateway serves')}
+          />
+        </div>
+      )}
       {!readOnly && (
         <div className="row">
           <input className="input" style={{ maxWidth: 480 }} value={url} onChange={(e) => setUrl(e.target.value)} placeholder={tr('https://…/asyncapi.yaml — import from a url')} aria-label={tr('asyncapi url')} />
@@ -389,9 +412,33 @@ export function AsyncApiTab({ draft, setDraft, readOnly }) {
             <h3 className="grow">{tr('Outline')}</h3>
           </div>
           <div className="card-body col">
-            {!content.trim() && <p className="muted small">{tr('No specification yet.')}</p>}
+            {!content.trim() && <p className="muted small">{events ? tr('No document: the events of every channel are the CloudEvent alone.') : tr('No specification yet.')}</p>}
             {error && <Callout kind="negative">{error}</Callout>}
-            {parsed && !error && (
+            {composed && (
+              <div className="col gap-6">
+                <div className="small muted">{tr('The events of the channels of the gateway:')}</div>
+                {gatewayChannels.map((c) => {
+                  const mine = parsed && !error ? producerChannelOf(parsed, c) : null;
+                  return (
+                    <div key={c.name} className="small">
+                      <span className="mono bold">{c.name}</span>{' '}
+                      {mine ? (
+                        <>
+                          <span className="muted">
+                            <Tr text={'← {0}:'} args={[mine.address || mine.name]} />
+                          </span>{' '}
+                          {mine.messages.map(([name]) => name).join(', ') || <span className="faint">{tr('no message')}</span>}
+                        </>
+                      ) : (
+                        <span className="faint">{tr('the CloudEvent alone')}</span>
+                      )}
+                    </div>
+                  );
+                })}
+                {unmatched.length > 0 && <Callout kind="warning">{tr('Channels of this document the gateway does not serve, their events not shown: {0}', [unmatched.join(', ')])}</Callout>}
+              </div>
+            )}
+            {parsed && !error && !composed && (
               <>
                 <div>
                   <div className="bold">{parsed.info?.title}</div>
@@ -409,7 +456,7 @@ export function AsyncApiTab({ draft, setDraft, readOnly }) {
               </>
             )}
           </div>
-          {parsed && !error && channelPage.items.length > 0 && <Pager paging={channelPage} total={channelPage.total} />}
+          {!composed && parsed && !error && channelPage.items.length > 0 && <Pager paging={channelPage} total={channelPage.total} />}
         </div>
       </div>
     </div>

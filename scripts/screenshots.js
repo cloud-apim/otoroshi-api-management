@@ -350,6 +350,12 @@ async function consoleTour(page) {
     await editors(page);
     await shot(page, 'console-api-asyncapi', 'API — AsyncAPI specification of an event-driven api, and its channels', { full: false });
   }
+  const shopEvents = await api(page, `/backoffice/api/workspaces/${WS}/apis/shop-events`);
+  if (shopEvents?.id) {
+    await go(page, `${W}/apis/${shopEvents.id}/asyncapi`);
+    await editors(page);
+    await shot(page, 'console-api-asyncapi-events', 'API — the AsyncAPI of an event broker api: the events of its channels, from the AsyncAPI of the stream of its broker, matched to the channels of the gateway', { full: false });
+  }
   const tools = await api(page, `/backoffice/api/workspaces/${WS}/apis/platform-tools`);
   if (tools?.id) {
     await go(page, `${W}/apis/${tools.id}/mcp-descriptor`);

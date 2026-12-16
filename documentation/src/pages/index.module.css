@@ -144,6 +144,28 @@
   margin-bottom: 0.4rem;
 }
 
+.cardLink {
+  display: flex;
+  flex-direction: column;
+  color: inherit;
+  transition: border-color 0.15s, transform 0.15s;
+}
+
+.cardLink:hover {
+  color: inherit;
+  text-decoration: none;
+  border-color: var(--ifm-color-primary);
+  transform: translateY(-2px);
+}
+
+.cardMore {
+  margin-top: auto;
+  padding-top: 0.9rem;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--ifm-color-primary);
+}
+
 .cardBody {
   color: var(--apim-muted);
   font-size: 0.94rem;

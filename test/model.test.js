@@ -1,6 +1,6 @@
 // Unit tests of the model and the projection — no database, no gateway.
 import { describe, expect, test } from 'bun:test';
-import { normalizeDraft, validateDraft, resolutionOrder, plansAreEquivalent, defaultPlan, termEnd, termOf, termMs, normalizeDomainPatterns, domainAllowed, suggestDomain } from '../server/domain/model.js';
+import { defaultDraft, normalizeDraft, validateDraft, resolutionOrder, plansAreEquivalent, defaultPlan, termEnd, termOf, termMs, normalizeDomainPatterns, domainAllowed, suggestDomain } from '../server/domain/model.js';
 import { degradationCodes, remindersFor, startDates } from '../server/domain/subscriptions.js';
 import { buildOtoroshiApi, derivedEntities, buildOtoroshiSubscription, restrictionsFor, restrictionPath, rateLimitingFor, comparableApi, THREAT_PRESET, threatFromPreset, threatPresetConfig } from '../server/otoroshi/projection.js';
 import { diff } from '../server/domain/diff.js';
@@ -316,6 +316,18 @@ describe('asyncapi', () => {
     expect(validateDraft(d).warnings.map((w) => w.code)).toContain('asyncapi_unreadable');
     d.asyncapi.content = 'asyncapi: 3.0.0\ninfo: { title: x, version: 1.0.0 }';
     expect(validateDraft(d).warnings.map((w) => w.code)).not.toContain('asyncapi_unreadable');
+  });
+});
+
+describe('the AsyncAPI of an event broker proxy', () => {
+  test('its channels the gateway does not serve are said; served as it is, nothing to match', () => {
+    const d = defaultDraft({ type: 'events' });
+    d.backends[0].events.channels = [{ name: 'orders', description: '', enabled: true, operations: ['publish'], connection: 'c', options: { topic: 'shop.orders' }, allowedTopics: [] }];
+    d.asyncapi = { content: 'asyncapi: 3.0.0\ninfo: { title: x, version: "1" }\nchannels:\n  a: { address: shop.orders }\n  b: { address: nowhere }', format: 'yaml' };
+    const warned = (x) => validateDraft(x).warnings.filter((w) => w.code === 'asyncapi_unmatched');
+    expect(warned(d)[0].message).toContain(': b (');
+    d.asyncapi.override = true;
+    expect(warned(normalizeDraft(d))).toEqual([]);
   });
 });
 

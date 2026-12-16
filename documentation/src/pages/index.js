@@ -33,7 +33,7 @@ const capabilities = [
   {
     kicker: 'Portal',
     title: 'One developer portal per workspace',
-    body: 'A themable catalogue with multilingual documentation, an OpenAPI and AsyncAPI reference rendered by Scalar, with a try-it that uses the consumer\'s own credentials, the announcements of each API, applications, credentials, live quotas and usage, key by key, and a conversation with the workspace — the team of the API answering.',
+    body: 'A themable catalogue with multilingual documentation, an OpenAPI and AsyncAPI reference rendered by Scalar, the reference of MCP servers, with a try-it that uses the consumer\'s own credentials, the announcements of each API, applications, credentials, live quotas and usage, key by key, and a conversation with the workspace — the team of the API answering.',
   },
   {
     kicker: 'Analytics',
@@ -54,6 +54,28 @@ const capabilities = [
     kicker: 'Open',
     title: 'Apache 2.0 across the critical path',
     body: 'Audit, drift, API products, multi-tenancy, shared policy groups — what other platforms gate behind a licence ships open, on top of an open gateway.',
+  },
+];
+
+// the APIs the extensions of the gateway serve themselves, managed as any other
+const apiTypes = [
+  {
+    kicker: 'AI inference APIs',
+    title: 'An OpenAI-compatible API, sold by the token',
+    body: 'The providers and models of the gateway behind one API — chat, responses, embeddings, images, audio, moderation. Its plans choose the models each key may call and give each subscription a budget in tokens and dollars; its dashboards say what it cost and its environmental footprint.',
+    to: '/docs/extension-apis/ai-inference',
+  },
+  {
+    kicker: 'MCP servers',
+    title: 'Tools for agents, with a key each',
+    body: 'An MCP virtual server exposed as an API: its tools quoted per subscription, some kept away by name. The portal shows its reference as Scalar shows an OpenAPI, tries each tool, lends them to a chat, and shows the MCP Apps of the tools; its clients speak the stateless revision of MCP.',
+    to: '/docs/extension-apis/mcp-servers',
+  },
+  {
+    kicker: 'Event broker APIs',
+    title: 'Kafka, RabbitMQ, Pulsar, Redis, MQTT over HTTP',
+    body: 'Channels of event brokers published and consumed through the gateway — POST, ndjson, Server-Sent Events, websockets, request-reply —, each event a CloudEvent. Quotas of events per subscription; an AsyncAPI made from what the gateway serves, the events of the producer in it.',
+    to: '/docs/extension-apis/event-brokers',
   },
 ];
 
@@ -114,9 +136,36 @@ function Hero() {
   );
 }
 
-function Layers() {
+function ApiTypes() {
   return (
     <section className={styles.section}>
+      <div className="container">
+        <div className={styles.sectionTag}>Beyond HTTP</div>
+        <Heading as="h2" className={styles.sectionTitle}>
+          AI, MCP and event APIs
+        </Heading>
+        <p className={styles.sectionLede}>
+          Beside the HTTP APIs, the APIs the extensions of Otoroshi serve themselves: described, sold through plans,
+          subscribed to, documented and measured like the others — what their plans count is what they sell.
+        </p>
+        <div className={styles.grid}>
+          {apiTypes.map((c) => (
+            <Link className={`${styles.card} ${styles.cardLink}`} to={c.to} key={c.kicker}>
+              <div className={styles.cardKicker}>{c.kicker}</div>
+              <div className={styles.cardTitle}>{c.title}</div>
+              <p className={styles.cardBody}>{c.body}</p>
+              <span className={styles.cardMore}>Read more →</span>
+            </Link>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Layers() {
+  return (
+    <section className={`${styles.section} ${styles.sectionAlt}`}>
       <div className="container">
         <div className={styles.sectionTag}>How it works</div>
         <Heading as="h2" className={styles.sectionTitle}>
@@ -142,7 +191,7 @@ function Layers() {
 
 function Capabilities() {
   return (
-    <section className={`${styles.section} ${styles.sectionAlt}`}>
+    <section className={styles.section}>
       <div className="container">
         <div className={styles.sectionTag}>Capabilities</div>
         <Heading as="h2" className={styles.sectionTitle}>
@@ -168,7 +217,7 @@ function Capabilities() {
 
 function Start() {
   return (
-    <section className={styles.section}>
+    <section className={`${styles.section} ${styles.sectionAlt}`}>
       <div className="container">
         <div className={styles.sectionTag}>Get going</div>
         <Heading as="h2" className={styles.sectionTitle}>
@@ -194,6 +243,7 @@ export default function Home() {
       description="The API management console and developer portal for the Otoroshi API gateway: products, plans, subscriptions, credentials, a developer portal per workspace, analytics and GitOps.">
       <Hero />
       <main>
+        <ApiTypes />
         <Layers />
         <Capabilities />
         <Start />
