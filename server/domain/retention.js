@@ -69,16 +69,28 @@ async function rollCalls(tx, from, to) {
 }
 
 async function rollAi(tx, from, to) {
-  await tx`insert into ai_rollups (hour, workspace_id, api_id, subscription_id, type, provider, model, tool, events, input_tokens, output_tokens, cost_micro_usd,
-      priced, failed, duration_sum, energy_kwh, gwp_kgco2eq, gwp_embodied_kgco2eq, water_l)
-    select date_trunc('hour', at), coalesce(workspace_id, ''), coalesce(api_id, ''), coalesce(subscription_id, ''), coalesce(type, ''),
-      coalesce(provider, ''), coalesce(model, ''), coalesce(tool, ''),
-      count(*), coalesce(sum(input_tokens), 0), coalesce(sum(output_tokens), 0), coalesce(sum(cost_micro_usd), 0),
-      count(cost_micro_usd), count(*) filter (where failed), coalesce(sum(duration_ms), 0),
-      coalesce(sum(energy_kwh), 0), coalesce(sum(gwp_kgco2eq), 0), coalesce(sum(gwp_embodied_kgco2eq), 0), coalesce(sum(water_l), 0)
-    from ai_usage where id > ${from} and id <= ${to}
-    group by 1, 2, 3, 4, 5, 6, 7, 8
-    on conflict (hour, workspace_id, api_id, subscription_id, type, provider, model, tool) do update set
+  await tx`insert into ai_rollups (hour, workspace_id, api_id, subscription_id, type, provider, model, tool, method, client, endpoint,
+      events, input_tokens, output_tokens, cost_micro_usd, priced, failed, duration_sum, energy_kwh, gwp_kgco2eq, gwp_embodied_kgco2eq, water_l,
+      cached_tokens, reasoning_tokens, filtered, truncated, protocol_errors, durations)
+    select hour, workspace_id, api_id, subscription_id, type, provider, model, tool, method, client, endpoint,
+      sum(n), sum(it), sum(ot), sum(c), sum(pr), sum(f), sum(ds), sum(en), sum(g), sum(ge), sum(w), sum(ct), sum(rt), sum(fi), sum(tr), sum(pe),
+      jsonb_object_agg(b::text, n)
+    from (
+      select date_trunc('hour', at) as hour, coalesce(workspace_id, '') as workspace_id, coalesce(api_id, '') as api_id, coalesce(subscription_id, '') as subscription_id,
+        coalesce(type, '') as type, coalesce(provider, '') as provider, coalesce(model, '') as model, coalesce(tool, '') as tool,
+        coalesce(method, '') as method, coalesce(client, '') as client, coalesce(endpoint, '') as endpoint,
+        width_bucket(coalesce(duration_ms, 0), ${BOUNDS}::int[]) as b,
+        count(*) as n, coalesce(sum(input_tokens), 0) as it, coalesce(sum(output_tokens), 0) as ot, coalesce(sum(cost_micro_usd), 0) as c,
+        count(cost_micro_usd) as pr, count(*) filter (where failed) as f, coalesce(sum(duration_ms), 0) as ds,
+        coalesce(sum(energy_kwh), 0) as en, coalesce(sum(gwp_kgco2eq), 0) as g, coalesce(sum(gwp_embodied_kgco2eq), 0) as ge, coalesce(sum(water_l), 0) as w,
+        coalesce(sum(cached_tokens), 0) as ct, coalesce(sum(reasoning_tokens), 0) as rt,
+        count(*) filter (where finish_reason = 'content_filter') as fi, count(*) filter (where finish_reason = 'length') as tr,
+        count(*) filter (where error_kind = 'protocol') as pe
+      from ai_usage where id > ${from} and id <= ${to}
+      group by 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12
+    ) g
+    group by 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11
+    on conflict (hour, workspace_id, api_id, subscription_id, type, provider, model, tool, method, client, endpoint) do update set
       events = ai_rollups.events + excluded.events,
       input_tokens = ai_rollups.input_tokens + excluded.input_tokens,
       output_tokens = ai_rollups.output_tokens + excluded.output_tokens,
@@ -89,7 +101,14 @@ async function rollAi(tx, from, to) {
       energy_kwh = ai_rollups.energy_kwh + excluded.energy_kwh,
       gwp_kgco2eq = ai_rollups.gwp_kgco2eq + excluded.gwp_kgco2eq,
       gwp_embodied_kgco2eq = ai_rollups.gwp_embodied_kgco2eq + excluded.gwp_embodied_kgco2eq,
-      water_l = ai_rollups.water_l + excluded.water_l`;
+      water_l = ai_rollups.water_l + excluded.water_l,
+      cached_tokens = ai_rollups.cached_tokens + excluded.cached_tokens,
+      reasoning_tokens = ai_rollups.reasoning_tokens + excluded.reasoning_tokens,
+      filtered = ai_rollups.filtered + excluded.filtered,
+      truncated = ai_rollups.truncated + excluded.truncated,
+      protocol_errors = ai_rollups.protocol_errors + excluded.protocol_errors,
+      durations = (select jsonb_object_agg(k, coalesce((ai_rollups.durations ->> k)::bigint, 0) + coalesce((excluded.durations ->> k)::bigint, 0))
+        from jsonb_object_keys(ai_rollups.durations || excluded.durations) as k)`;
 }
 
 // one batch of a table rolled up, in one transaction with the move of its state: exactly once.
@@ -160,7 +179,9 @@ export async function sweep(p, now = new Date()) {
     rollups:
       (await purge(() => adb`delete from call_rollups where ctid in (select ctid from call_rollups where hour < ${rollups} limit 20000)`)) +
       (await purge(() => adb`delete from ai_rollups where ctid in (select ctid from ai_rollups where hour < ${rollups} limit 20000)`)) +
-      (await purge(() => adb`delete from event_rollups where ctid in (select ctid from event_rollups where hour < ${rollups} limit 20000)`)),
+      (await purge(() => adb`delete from event_rollups where ctid in (select ctid from event_rollups where hour < ${rollups} limit 20000)`)) +
+      // the changes of state of the brokers, as long as the traffic beside them
+      (await purge(() => adb`delete from broker_states where id in (select id from broker_states where at < ${rollups} limit 20000)`)),
     raw: await purge(() => adb`delete from raw_events where id in (select id from raw_events where at < ${raw} limit 20000)`),
     // the security events are kept as long as the calls they judged
     security: await purge(() => adb`delete from security_events where id in (select id from security_events where at < ${calls} limit 20000)`),
@@ -220,34 +241,45 @@ async function compactDay(day) {
     }
     if (ai) {
       await tx`create temp table compacted_ai on commit drop as
-        select workspace_id, api_id, subscription_id, type, provider, model, tool,
-          sum(events) as events, sum(input_tokens) as input_tokens, sum(output_tokens) as output_tokens, sum(cost_micro_usd) as cost_micro_usd,
-          sum(priced) as priced, sum(failed) as failed, sum(duration_sum) as duration_sum, sum(energy_kwh) as energy_kwh, sum(gwp_kgco2eq) as gwp_kgco2eq,
-          sum(gwp_embodied_kgco2eq) as gwp_embodied_kgco2eq, sum(water_l) as water_l
-        from ai_rollups where hour >= ${day} and hour < ${next} group by workspace_id, api_id, subscription_id, type, provider, model, tool`;
+        select s.*, coalesce(h.durations, '{}'::jsonb) as durations from (
+          select workspace_id, api_id, subscription_id, type, provider, model, tool, method, client, endpoint,
+            sum(events) as events, sum(input_tokens) as input_tokens, sum(output_tokens) as output_tokens, sum(cost_micro_usd) as cost_micro_usd,
+            sum(priced) as priced, sum(failed) as failed, sum(duration_sum) as duration_sum, sum(energy_kwh) as energy_kwh, sum(gwp_kgco2eq) as gwp_kgco2eq,
+            sum(gwp_embodied_kgco2eq) as gwp_embodied_kgco2eq, sum(water_l) as water_l, sum(cached_tokens) as cached_tokens, sum(reasoning_tokens) as reasoning_tokens,
+            sum(filtered) as filtered, sum(truncated) as truncated, sum(protocol_errors) as protocol_errors
+          from ai_rollups where hour >= ${day} and hour < ${next} group by workspace_id, api_id, subscription_id, type, provider, model, tool, method, client, endpoint
+        ) s left join (
+          select workspace_id, api_id, subscription_id, type, provider, model, tool, method, client, endpoint, jsonb_object_agg(b, n) as durations from (
+            select workspace_id, api_id, subscription_id, type, provider, model, tool, method, client, endpoint, e.key as b, sum(e.value::bigint) as n
+            from ai_rollups, jsonb_each_text(durations) e where hour >= ${day} and hour < ${next}
+            group by workspace_id, api_id, subscription_id, type, provider, model, tool, method, client, endpoint, e.key
+          ) x group by workspace_id, api_id, subscription_id, type, provider, model, tool, method, client, endpoint
+        ) h using (workspace_id, api_id, subscription_id, type, provider, model, tool, method, client, endpoint)`;
       const gone = await tx`delete from ai_rollups where hour >= ${day} and hour < ${next}`;
       const [{ n }] = await tx`with ins as (
-          insert into ai_rollups (hour, workspace_id, api_id, subscription_id, type, provider, model, tool, events, input_tokens, output_tokens, cost_micro_usd,
-            priced, failed, duration_sum, energy_kwh, gwp_kgco2eq, gwp_embodied_kgco2eq, water_l)
-          select ${day}, workspace_id, api_id, subscription_id, type, provider, model, tool, events, input_tokens, output_tokens, cost_micro_usd,
-            priced, failed, duration_sum, energy_kwh, gwp_kgco2eq, gwp_embodied_kgco2eq, water_l from compacted_ai returning 1
+          insert into ai_rollups (hour, workspace_id, api_id, subscription_id, type, provider, model, tool, method, client, endpoint, events, input_tokens, output_tokens, cost_micro_usd,
+            priced, failed, duration_sum, energy_kwh, gwp_kgco2eq, gwp_embodied_kgco2eq, water_l, cached_tokens, reasoning_tokens, filtered, truncated, protocol_errors, durations)
+          select ${day}, workspace_id, api_id, subscription_id, type, provider, model, tool, method, client, endpoint, events, input_tokens, output_tokens, cost_micro_usd,
+            priced, failed, duration_sum, energy_kwh, gwp_kgco2eq, gwp_embodied_kgco2eq, water_l, cached_tokens, reasoning_tokens, filtered, truncated, protocol_errors, durations
+          from compacted_ai returning 1
         ) select count(*)::int as n from ins`;
       out.before += gone.count;
       out.after += n;
     }
     if (events) {
       await tx`create temp table compacted_events on commit drop as
-        select workspace_id, api_id, plan_id, subscription_id, application_id, channel, access,
+        select workspace_id, api_id, plan_id, subscription_id, application_id, channel, access, connection, broker, topic, event_type, content_type, node,
           sum(published) as published, sum(publish_failed) as publish_failed, sum(consumed) as consumed, sum(bytes_in) as bytes_in, sum(bytes_out) as bytes_out,
           sum(acked) as acked, sum(publish_batches) as publish_batches, sum(publish_ms_sum) as publish_ms_sum, max(publish_ms_max) as publish_ms_max,
-          sum(subscriptions_opened) as subscriptions_opened
-        from event_rollups where hour >= ${day} and hour < ${next} group by workspace_id, api_id, plan_id, subscription_id, application_id, channel, access`;
+          sum(subscriptions_opened) as subscriptions_opened, max(subscriptions_open_max) as subscriptions_open_max
+        from event_rollups where hour >= ${day} and hour < ${next}
+        group by workspace_id, api_id, plan_id, subscription_id, application_id, channel, access, connection, broker, topic, event_type, content_type, node`;
       const gone = await tx`delete from event_rollups where hour >= ${day} and hour < ${next}`;
       const [{ n }] = await tx`with ins as (
-          insert into event_rollups (hour, workspace_id, api_id, plan_id, subscription_id, application_id, channel, access, published, publish_failed, consumed, bytes_in, bytes_out,
-            acked, publish_batches, publish_ms_sum, publish_ms_max, subscriptions_opened)
-          select ${day}, workspace_id, api_id, plan_id, subscription_id, application_id, channel, access, published, publish_failed, consumed, bytes_in, bytes_out,
-            acked, publish_batches, publish_ms_sum, publish_ms_max, subscriptions_opened
+          insert into event_rollups (hour, workspace_id, api_id, plan_id, subscription_id, application_id, channel, access, connection, broker, topic, event_type, content_type, node,
+            published, publish_failed, consumed, bytes_in, bytes_out, acked, publish_batches, publish_ms_sum, publish_ms_max, subscriptions_opened, subscriptions_open_max)
+          select ${day}, workspace_id, api_id, plan_id, subscription_id, application_id, channel, access, connection, broker, topic, event_type, content_type, node,
+            published, publish_failed, consumed, bytes_in, bytes_out, acked, publish_batches, publish_ms_sum, publish_ms_max, subscriptions_opened, subscriptions_open_max
           from compacted_events returning 1
         ) select count(*)::int as n from ins`;
       out.before += gone.count;

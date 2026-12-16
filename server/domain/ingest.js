@@ -114,6 +114,28 @@ function aiPayload(e) {
   };
 }
 const AI_TYPES = ['LLMUsageAudit', 'McpAudit'];
+// the message of an error, short: a text, or the message of an object
+const errText = (x) => {
+  if (x === null || x === undefined || x === false || x === '') return null;
+  const s = typeof x === 'string' ? x : x.message || x.error_description || (typeof x.error === 'string' ? x.error : null) || JSON.stringify(x);
+  return String(s).slice(0, 300) || null;
+};
+// the error of an AI call; of an MCP call, whose it is: the protocol's (a JSON-RPC error, a call refused) or
+// the tool's (a result in error)
+function aiError(type, e) {
+  if (type !== 'McpAudit') return { error: errText(e.error), error_kind: null };
+  const protocol = e.mcp_response?.error || (e.status === 'error' ? e.error || 'error' : null);
+  if (protocol) return { error: errText(protocol), error_kind: 'protocol' };
+  const result = e.mcp_response?.result ?? e.mcp_response;
+  if (result?.isError === true) return { error: errText((Array.isArray(result.content) ? result.content.find((c) => c?.type === 'text')?.text : null) || 'the tool answered an error'), error_kind: 'tool' };
+  return { error: errText(e.error), error_kind: e.error ? 'protocol' : null };
+}
+// the client of an MCP call: the name its clientInfo gave, else the product of its user agent
+const mcpClient = (e) => {
+  const n = e.client_name || (typeof e.user_agent === 'string' ? e.user_agent.split(/[\s/]/)[0] : null);
+  return n ? String(n).slice(0, 64) : null;
+};
+const short = (v, n = 64) => (v === null || v === undefined || v === '' ? null : String(v).slice(0, n));
 const num = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Math.round(Number(v)));
 // an impact of the extension: { value: { min, max, avg }, unit } (a bare number in older versions)
 const impact = (x) => {
@@ -130,6 +152,7 @@ export async function ingest(events) {
   const ai = [];
   const security = [];
   const traffic = [];
+  const states = [];
   const raws = [];
   for (const e of events) {
     if (!e || typeof e !== 'object') continue;
@@ -200,6 +223,15 @@ export async function ingest(events) {
         tool: e.mcp_method === 'tools/call' ? e.mcp_request_payload?.params?.name || null : null,
         input_tokens: usage.prompt_tokens ?? usage.input_tokens ?? null,
         output_tokens: usage.generation_tokens ?? usage.completion_tokens ?? usage.output_tokens ?? null,
+        // the tokens of the prompt the provider read from its cache, the reasoning tokens
+        cached_tokens: num(usage.cached_tokens ?? usage.prompt_tokens_details?.cached_tokens),
+        reasoning_tokens: num(usage.reasoning_tokens ?? usage.completion_tokens_details?.reasoning_tokens),
+        // why the answer ended, what was called (chat/completion/blocking…); an MCP call: its method, its client
+        finish_reason: type === 'LLMUsageAudit' ? short(e.finish_reason) : null,
+        endpoint: type === 'LLMUsageAudit' ? short(e.consumed_using) : null,
+        method: type === 'McpAudit' ? short(e.mcp_method) : null,
+        client: type === 'McpAudit' ? mcpClient(e) : null,
+        ...aiError(type, e),
         cost_micro_usd: cost === null || cost === undefined || !Number.isFinite(Number(cost)) ? null : Math.round(Number(cost) * 1e6),
         duration_ms: num(e.call_duration ?? e.duration),
         // an LLM call in error; an MCP call: an error of the protocol, or of the tool it called
@@ -239,6 +271,27 @@ export async function ingest(events) {
           publish_ms_sum: Math.round(Number(e.publish?.ms_sum) || 0),
           publish_ms_max: Math.round(Number(e.publish?.ms_max) || 0),
           subscriptions_opened: Number(e.subscriptions?.opened) || 0,
+          // its broker — the connection, its kind —, its topic, the type and content type of its events, the node
+          connection: String(e.connection?.id || ''),
+          broker: String(e.connection?.broker || ''),
+          topic: String(e.topic || '').slice(0, 256),
+          event_type: String(e.type || '').slice(0, 256),
+          content_type: String(e.content_type || '').slice(0, 128),
+          node: String(e.node?.name || e.node?.id || '').slice(0, 128),
+          subscriptions_open_max: Number(e.subscriptions?.open) || 0,
+        });
+    } else if (type === 'EventBrokerConnectionEvent') {
+      // a connection to a broker changing state: connected, connecting, failed… — its outages
+      if (e.connection?.id && e.state)
+        states.push({
+          at,
+          connection: String(e.connection.id),
+          name: e.connection.name ? String(e.connection.name).slice(0, 256) : null,
+          broker: e.connection.broker ? String(e.connection.broker) : null,
+          node: e.node?.name || e.node?.id ? String(e.node.name || e.node.id).slice(0, 128) : null,
+          state: String(e.state),
+          previous: e.previous_state ? String(e.previous_state) : null,
+          error: errText(e.status?.error ?? e.error),
         });
     } else if (type === 'CloudApimSecurityEvent') {
       // the event names the api of the route; the plan comes from the key that called, when one did
@@ -277,12 +330,14 @@ export async function ingest(events) {
   if (security.length) await adb`insert into security_events ${adb(security)}`;
   // the traffic reports are aggregates already: added to their hour
   for (const t of traffic)
-    await adb`insert into event_rollups ${adb(t)} on conflict (hour, workspace_id, api_id, plan_id, subscription_id, application_id, channel, access) do update set
+    await adb`insert into event_rollups ${adb(t)} on conflict (hour, workspace_id, api_id, plan_id, subscription_id, application_id, channel, access, connection, broker, topic, event_type, content_type, node) do update set
       published = event_rollups.published + excluded.published, publish_failed = event_rollups.publish_failed + excluded.publish_failed,
       consumed = event_rollups.consumed + excluded.consumed, bytes_in = event_rollups.bytes_in + excluded.bytes_in, bytes_out = event_rollups.bytes_out + excluded.bytes_out,
       acked = event_rollups.acked + excluded.acked, publish_batches = event_rollups.publish_batches + excluded.publish_batches,
       publish_ms_sum = event_rollups.publish_ms_sum + excluded.publish_ms_sum, publish_ms_max = greatest(event_rollups.publish_ms_max, excluded.publish_ms_max),
-      subscriptions_opened = event_rollups.subscriptions_opened + excluded.subscriptions_opened`;
+      subscriptions_opened = event_rollups.subscriptions_opened + excluded.subscriptions_opened,
+      subscriptions_open_max = greatest(event_rollups.subscriptions_open_max, excluded.subscriptions_open_max)`;
+  if (states.length) await adb`insert into broker_states ${adb(states)}`;
   if (raws.length) await adb`insert into raw_events ${adb(raws)}`;
   observeEvents({ received: events.length, calls, ai, security });
   return { received: events.length, calls: calls.length, ai: ai.length, security: security.length, traffic: traffic.length, raw: raws.length };

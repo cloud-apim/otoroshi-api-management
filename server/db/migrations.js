@@ -1158,4 +1158,63 @@ alter table event_rollups
   add column subscriptions_opened bigint not null default 0;
 `,
   },
+  {
+    version: '0009_typed_details',
+    sql: `
+-- what more the calls of the apis of the extensions say, for their figures:
+--  - an AI call: the tokens of its prompt read from the cache of the provider, its reasoning tokens, why
+--    its answer ended (finish_reason: content_filter, length…), what it called (chat/completion/blocking,
+--    embeddings…), its error;
+--  - an MCP call: its method (initialize, tools/list, tools/call…), the client that made it (its clientInfo:
+--    Claude, ChatGPT, Cursor…), its error and whether it is the protocol's or the tool's;
+-- kept by the rollups as dimensions (method, client, endpoint) and sums, with the histogram of the durations
+-- (the percentiles of an hour, as the calls have it)
+alter table ai_usage
+  add column cached_tokens bigint,
+  add column reasoning_tokens bigint,
+  add column finish_reason text,
+  add column endpoint text,
+  add column method text,
+  add column client text,
+  add column error text,
+  add column error_kind text;
+alter table ai_rollups
+  add column method text not null default '',
+  add column client text not null default '',
+  add column endpoint text not null default '',
+  add column cached_tokens bigint not null default 0,
+  add column reasoning_tokens bigint not null default 0,
+  add column filtered bigint not null default 0,
+  add column truncated bigint not null default 0,
+  add column protocol_errors bigint not null default 0,
+  add column durations jsonb not null default '{}';
+alter table ai_rollups drop constraint ai_rollups_pkey;
+alter table ai_rollups add primary key (hour, workspace_id, api_id, subscription_id, type, provider, model, tool, method, client, endpoint);
+-- the traffic of an event broker proxy by its broker (its connection, its kind), its topic, the type and the
+-- content type of its events, the node of the gateway; the subscriptions open at most
+alter table event_rollups
+  add column connection text not null default '',
+  add column broker text not null default '',
+  add column topic text not null default '',
+  add column event_type text not null default '',
+  add column content_type text not null default '',
+  add column node text not null default '',
+  add column subscriptions_open_max bigint not null default 0;
+alter table event_rollups drop constraint event_rollups_pkey;
+alter table event_rollups add primary key (hour, workspace_id, api_id, plan_id, subscription_id, application_id, channel, access, connection, broker, topic, event_type, content_type, node);
+-- the changes of state of the connections to the brokers (EventBrokerConnectionEvent): their outages
+create table broker_states (
+  id bigserial primary key,
+  at timestamptz not null,
+  connection text not null,
+  name text,
+  broker text,
+  node text,
+  state text not null,
+  previous text,
+  error text
+);
+create index broker_states_connection_at on broker_states (connection, at);
+`,
+  },
 ];
