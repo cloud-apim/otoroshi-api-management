@@ -19,6 +19,29 @@ const RESERVED = new Set([
 ]);
 export const reservedKeyName = (n) => RESERVED.has(n) || /^(apim_|otoroshi)/i.test(n);
 
+// The metadata a subscription is given by hand, outside its fields, which its keys carry: each a name of the
+// metadata of a key — not one the gateway, the extensions or the product put there, not one a field of the
+// subscription puts there (taken) —, its value as text; an empty value is no entry. At most OWN_METADATA_MAX
+export const OWN_METADATA_MAX = 50;
+const OWN_VALUE_MAX = 4096;
+export function normalizeOwnMetadata(input, taken = new Set()) {
+  const errors = [];
+  if (input !== null && input !== undefined && (typeof input !== 'object' || Array.isArray(input))) return { values: {}, errors: ['its metadata are an object of names and values'] };
+  const values = {};
+  for (const [raw, v] of Object.entries(input || {})) {
+    const name = String(raw).trim();
+    if (v === null || v === undefined || v === '') continue;
+    if (typeof v === 'object') errors.push(`${name}: a value is text, a number or a boolean`);
+    else if (!KEY_NAME.test(name)) errors.push(`${name}: a name of the metadata of a key is letters, digits, _ . -, 64 at most`);
+    else if (reservedKeyName(name)) errors.push(`${name}: the gateway, its extensions or the product put that name on the keys`);
+    else if (taken.has(name)) errors.push(`${name}: a field of the subscription puts that name on its keys`);
+    else if (String(v).length > OWN_VALUE_MAX) errors.push(`${name}: a value is ${OWN_VALUE_MAX} characters at most`);
+    else values[name] = String(v);
+  }
+  if (Object.keys(values).length > OWN_METADATA_MAX) errors.push(`${OWN_METADATA_MAX} entries at most`);
+  return { values, errors };
+}
+
 export function coerce(f, v) {
   if (v === undefined || v === null || v === '') return null;
   switch (f.type) {

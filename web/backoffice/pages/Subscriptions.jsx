@@ -13,6 +13,7 @@ import { termText } from './api/Plans.jsx';
 import { OtoroshiLink } from '../otoroshi.jsx';
 import { ACCESS_PARTS, SubscriptionAccess } from './api/Access.jsx';
 import { SubscriptionLimits } from './api/Limits.jsx';
+import { OwnMetadata } from './api/OwnMetadata.jsx';
 
 // a field whose value is written in hard on its definition
 const isFixed = (f) => f?.value !== undefined && f?.value !== null && f?.value !== '';
@@ -567,64 +568,68 @@ export function SubscriptionDrawer({ id, onClose, onChanged }) {
 
             {!s.can_manage && <Callout kind="info">{tr('Read only: the team of the API decides on its subscriptions.')}</Callout>}
             <fieldset disabled={!s.can_manage} className="ro-fieldset col gap-16">
-            {(s.metadata_fields || []).length > 0 && (
-              <div className="panel col gap-6">
-                <div className="label">{tr('Metadata')}</div>
-                <p className="faint small">{tr('The fields of the subscriptions of its plan — the workspace’s, the API’s, the plan’s. The ones asked form the request form; the others are filled here; the ones written in hard are the plan’s.')}</p>
-                <MetadataForm fields={s.metadata_fields.filter((f) => !isFixed(f))} values={meta || s.metadata} onChange={setMeta} />
-                {s.metadata_fields.filter(isFixed).length > 0 && (
-                  <dl className="kv">
-                    {s.metadata_fields.filter(isFixed).map((f) => (
-                      <React.Fragment key={f.key}>
-                        <dt>{f.label}</dt>
-                        <dd>
-                          {String(f.value)} <span className="faint small">{tr('written in hard')}</span>
-                        </dd>
-                      </React.Fragment>
-                    ))}
-                  </dl>
-                )}
-                {Object.keys(s.key_metadata || {}).length > 0 && (
-                  <div className="small">
-                    <Icon name="key" size={12} /> {tr('On its keys:')}{' '}
-                    <span className="mono" style={{ overflowWrap: 'anywhere' }}>
-                      {Object.entries(s.key_metadata)
-                        .map(([k, v]) => `${k}=${v}`)
-                        .join(' · ')}
-                    </span>
-                  </div>
-                )}
-                {meta && (
-                  <button
-                    className="btn sm primary"
-                    style={{ alignSelf: 'flex-start' }}
-                    onClick={async () => {
-                      try {
-                        // what lands on its keys changes, and it has keys: said before they are rebuilt
-                        const dry = await wapi.put(`/subscriptions/${id}/metadata?dry_run=true`, meta);
-                        if (dry.resync) {
-                          const changed = Object.keys({ ...dry.key_metadata.before, ...dry.key_metadata.after }).filter((k) => dry.key_metadata.before[k] !== dry.key_metadata.after[k]);
-                          const ok = await confirm({
-                            title: tr('Synchronise its keys again?'),
-                            message: tr('{0} on its keys changes. Saving synchronises this subscription again: Otoroshi rebuilds its keys with their new metadata. The application keeps calling with the same client id and secret, and reads the new value in the metadata of its key.', [changed.join(', ')]),
-                            confirmLabel: tr('Save and synchronise its keys'),
-                          });
-                          if (!ok) return;
+            {/* its metadata: its fields, the ones given by hand on its keys, what its keys carry */}
+            <div className="panel col gap-6">
+              <div className="label">{tr('Metadata')}</div>
+              {(s.metadata_fields || []).length > 0 && (
+                <>
+                  <p className="faint small">{tr('The fields of the subscriptions of its plan — the workspace’s, the API’s, the plan’s. The ones asked form the request form; the others are filled here; the ones written in hard are the plan’s.')}</p>
+                  <MetadataForm fields={s.metadata_fields.filter((f) => !isFixed(f))} values={meta || s.metadata} onChange={setMeta} />
+                  {s.metadata_fields.filter(isFixed).length > 0 && (
+                    <dl className="kv">
+                      {s.metadata_fields.filter(isFixed).map((f) => (
+                        <React.Fragment key={f.key}>
+                          <dt>{f.label}</dt>
+                          <dd>
+                            {String(f.value)} <span className="faint small">{tr('written in hard')}</span>
+                          </dd>
+                        </React.Fragment>
+                      ))}
+                    </dl>
+                  )}
+                  {meta && (
+                    <button
+                      className="btn sm primary"
+                      style={{ alignSelf: 'flex-start' }}
+                      onClick={async () => {
+                        try {
+                          // what lands on its keys changes, and it has keys: said before they are rebuilt
+                          const dry = await wapi.put(`/subscriptions/${id}/metadata?dry_run=true`, meta);
+                          if (dry.resync) {
+                            const changed = Object.keys({ ...dry.key_metadata.before, ...dry.key_metadata.after }).filter((k) => dry.key_metadata.before[k] !== dry.key_metadata.after[k]);
+                            const ok = await confirm({
+                              title: tr('Synchronise its keys again?'),
+                              message: tr('{0} on its keys changes. Saving synchronises this subscription again: Otoroshi rebuilds its keys with their new metadata. The application keeps calling with the same client id and secret, and reads the new value in the metadata of its key.', [changed.join(', ')]),
+                              confirmLabel: tr('Save and synchronise its keys'),
+                            });
+                            if (!ok) return;
+                          }
+                          const res = await wapi.put(`/subscriptions/${id}/metadata`, meta);
+                          setMeta(null);
+                          toast(res.resync ? tr('Metadata saved — its keys are synchronised again') : tr('Metadata saved'));
+                          state.reload();
+                        } catch (e) {
+                          toast(errorMessage(e), 'error');
                         }
-                        const res = await wapi.put(`/subscriptions/${id}/metadata`, meta);
-                        setMeta(null);
-                        toast(res.resync ? tr('Metadata saved — its keys are synchronised again') : tr('Metadata saved'));
-                        state.reload();
-                      } catch (e) {
-                        toast(errorMessage(e), 'error');
-                      }
-                    }}
-                  >
-                    {tr('Save metadata')}
-                  </button>
-                )}
-              </div>
-            )}
+                      }}
+                    >
+                      {tr('Save metadata')}
+                    </button>
+                  )}
+                </>
+              )}
+              <OwnMetadata key={JSON.stringify(s.own_metadata || {})} sub={s} canManage={s.can_manage} onSaved={state.reload} />
+              {Object.keys(s.key_metadata || {}).length > 0 && (
+                <div className="small">
+                  <Icon name="key" size={12} /> {tr('On its keys:')}{' '}
+                  <span className="mono" style={{ overflowWrap: 'anywhere' }}>
+                    {Object.entries(s.key_metadata)
+                      .map(([k, v]) => `${k}=${v}`)
+                      .join(' · ')}
+                  </span>
+                </div>
+              )}
+            </div>
 
             {/* what its keys may use: its plan's models, tools and scopes, channels — or its own */}
             {ACCESS_PARTS[s.api_type] && s.access && (

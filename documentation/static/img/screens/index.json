@@ -176,6 +176,10 @@
     "title": "Subscription — request, credentials, lifecycle, transfer"
   },
   {
+    "file": "console-subscription-metadata.png",
+    "title": "Subscription — its metadata: its fields, the ones given by hand on its keys, what its keys carry"
+  },
+  {
     "file": "console-grant.png",
     "title": "Subscribe an application — granted by a producer, for themselves or on behalf of a user of the console or of the portal: the validation skipped or not, a paid plan offered or paid by the consumer"
   },

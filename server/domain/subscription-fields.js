@@ -52,9 +52,10 @@ export async function subscriptionFields(workspaceId, apiId, planId) {
   return fieldsOf(await workspaceFields(workspaceId), await runningDraft(apiId), planId);
 }
 
-// what a subscription puts on its keys: its fields given a name there, the AI budget of its plan
-// (`ai_budget_ref`, how the LLM extension binds a budget to the keys), and its access — the models, tools,
-// scopes, channels of its plan, or its own (plan-access.js)
+// what a subscription puts on its keys: the metadata it was given by hand, its fields given a name there,
+// the AI budget of its plan (`ai_budget_ref`, how the LLM extension binds a budget to the keys), and its
+// access — the models, tools, scopes, channels of its plan, or its own (plan-access.js). What the product
+// puts there comes last: an entry given by hand never takes its place
 export async function keyMetadataFor(sub) {
   const draft = await runningDraft(sub.api_id);
   const fields = fieldsOf(await workspaceFields(sub.workspace_id), draft, sub.plan_id);
@@ -63,8 +64,11 @@ export async function keyMetadataFor(sub) {
   const access = plan ? accessMetadata(effectiveAccess(plan.access, sub.overrides?.access), draft.type) : {};
   // its own AI budget and quotas of tool calls or events, instead of its plan's
   const own = draft ? limitsMetadata(sub, draft.type) : {};
-  return { ...keyMetadata(fields, sub.metadata || {}), ...(budget ? { ai_budget_ref: budget } : {}), ...access, ...own };
+  return { ...ownKeyMetadata(sub), ...keyMetadata(fields, sub.metadata || {}), ...(budget ? { ai_budget_ref: budget } : {}), ...access, ...own };
 }
+
+// the metadata it was given by hand, as stored: names a field took since are its field's
+const ownKeyMetadata = (sub) => Object.fromEntries(Object.entries(sub.own_metadata || {}).filter(([k, v]) => typeof v === 'string' && v !== ''));
 
 // the subscriptions with keys on the gateway — of a workspace, of an API, of some of its plans
 export async function keyedSubscriptions(workspaceId, { apiId = null, planIds = null } = {}) {

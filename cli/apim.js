@@ -145,6 +145,9 @@ ${SETUP_HELP}
                                        what a subscription has of its own instead of its plan — the models, tools,
                                        scopes, channels its keys may use, its rate limit, quotas, AI budget (its
                                        quotas of tool calls and events with -f); without an option, what applies
+  subscriptions own-metadata <ws> <id> [--set name=value,…] [--unset name,…] [--clear] [-f metadata.json] [--dry-run]
+                                       the metadata a subscription is given by hand, outside its fields, which its
+                                       keys carry; without an option, them and what its keys carry
   subscriptions budget <ws> <id> [--reset] [--top-up] [--cancel-top-ups]
                                        its AI budget in the current period: what it spent of what it may spend,
                                        when the period ends, its top-ups, its calls by model; --reset: what it
@@ -968,6 +971,22 @@ async function main() {
       if (['accept', 'reject', 'suspend', 'resume', 'close', 'resync'].includes(sub)) {
         const r = await call('POST', `${ws(a1)}/subscriptions/${need(a2, '<id>')}/${sub}`, { message: flags.message || '' });
         return console.log(`subscription ${r.id || a2}: ${r.status || 'done'}`);
+      }
+      if (sub === 'own-metadata') {
+        const id = need(a2, '<id>');
+        const current = await call('GET', `${ws(a1)}/subscriptions/${id}`);
+        const pairs = (v) => (typeof v === 'string' ? v.split(',').map((x) => x.trim()).filter(Boolean) : []);
+        if (!flags.file && !flags.set && !flags.unset && !flags.clear) return print({ own_metadata: current.own_metadata || {}, key_metadata: current.key_metadata });
+        let body = flags.clear ? {} : flags.file ? JSON.parse(readFileSync(flags.file, 'utf8')) : { ...(current.own_metadata || {}) };
+        for (const p of pairs(flags.set)) {
+          const at = p.indexOf('=');
+          if (at < 1) throw new Error('--set name=value,…');
+          body[p.slice(0, at)] = p.slice(at + 1);
+        }
+        for (const n of pairs(flags.unset)) delete body[n];
+        const r = await call('PUT', `${ws(a1)}/subscriptions/${id}/own-metadata${flags['dry-run'] ? '?dry_run=true' : ''}`, body);
+        if (OUTPUT !== 'table') return print(r);
+        return console.log(r.dry_run ? `its keys would carry ${JSON.stringify(r.key_metadata.after)}` : `subscription ${id}: ${Object.keys(r.own_metadata || {}).join(', ') || 'no metadata'} of its own on its keys${r.resync ? ', its keys synchronised again' : ''}`);
       }
       if (sub === 'budget') {
         const id = need(a2, '<id>');

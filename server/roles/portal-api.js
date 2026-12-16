@@ -454,7 +454,7 @@ r.get('/applications/:app', async ({ ctx, params }) => {
     return accessView((draft?.plans || []).find((p) => p.id === s.plan_id), s.overrides, draft?.type).summary;
   };
   const withCreds = await Promise.all(
-    subs.map(async ({ overrides, ...s }) => ({
+    subs.map(async ({ overrides, own_metadata, ...s }) => ({
       ...s,
       credentials: await subscriptions.credentialsOf(s.id),
       renewal: await subscriptions.renewalState(s),

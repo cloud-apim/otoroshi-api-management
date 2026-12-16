@@ -13,7 +13,8 @@ import { aclAllows, isTeamMember, userAclTags } from './identity.js';
 import { oto } from '../otoroshi/client.js';
 import { buildOtoroshiSubscription } from '../otoroshi/projection.js';
 import { validateValues } from './metadata.js';
-import { keyMetadata } from './field-rules.js';
+import { keyMetadata, normalizeOwnMetadata } from './field-rules.js';
+import { stable } from './diff.js';
 import { keyMetadataFor, runningDraft, subscriptionFields } from './subscription-fields.js';
 import { normalizeOverrides, overridesProblems, ownBudget, ownBudgetId, ownLimits } from './subscription-overrides.js';
 import { derivedBudget } from './ai-budgets.js';
@@ -929,6 +930,31 @@ export async function setSubscriptionMetadata(ctx, sub, values, { dryRun = false
     entityId: sub.id,
     summary: `metadata of ${sub.id} updated${resync ? ', its keys synchronised again' : ''}`,
     data: resync ? { key_metadata: { before, after } } : undefined,
+  });
+  if (resync) await enqueue('sync_subscription', { subscription_id: sub.id }, { dedupeKey: `sub:${sub.id}` });
+  return { ...(await db`select * from subscriptions where id = ${sub.id}`)[0], resync };
+}
+
+// the metadata it is given by hand, outside its fields, on its keys — replaced as a whole: what lands on its
+// keys changed, and it has keys, it is synchronised again, its keys rebuilt by the gateway, their secrets
+// unchanged. A dry run says what its keys would carry
+export async function setOwnMetadata(ctx, sub, input = {}, { dryRun = false } = {}) {
+  const fields = await subscriptionFields(sub.workspace_id, sub.api_id, sub.plan_id);
+  const { values, errors } = normalizeOwnMetadata(input, new Set(fields.filter((f) => f.key_name).map((f) => f.key_name)));
+  if (errors.length) throw badRequest(`invalid metadata: ${errors.join(', ')}`, { errors: errors.map((message) => ({ message })) });
+  const before = await keyMetadataFor(sub);
+  const after = await keyMetadataFor({ ...sub, own_metadata: values });
+  const resync = PROJECTED_STATUSES.includes(sub.status) && JSON.stringify(stable(before)) !== JSON.stringify(stable(after));
+  if (dryRun) return { dry_run: true, key_metadata: { before, after }, resync };
+  await db`update subscriptions set own_metadata = ${values}, updated_at = now() where id = ${sub.id}`;
+  const names = Object.keys(values);
+  await audit(ctx, {
+    action: 'subscription.own_metadata',
+    workspaceId: sub.workspace_id,
+    entityKind: 'subscription',
+    entityId: sub.id,
+    summary: `metadata of ${sub.id} on its keys: ${names.length ? names.join(', ') : 'none'}${resync ? ', its keys synchronised again' : ''}`,
+    data: { before: sub.own_metadata || {}, after: values },
   });
   if (resync) await enqueue('sync_subscription', { subscription_id: sub.id }, { dedupeKey: `sub:${sub.id}` });
   return { ...(await db`select * from subscriptions where id = ${sub.id}`)[0], resync };

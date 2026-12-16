@@ -49,6 +49,14 @@ const keyOf = async (sub) => {
   const s = await ok('GET', w(`/subscriptions/${sub}`));
   return s.credentials[0] ? otoroshi('GET', `/api/apikeys/${s.credentials[0].client_id}`) : null;
 };
+// a condition on the gateway, met once it rebuilt the keys
+async function until(fn, ms = 20000) {
+  for (const end = Date.now() + ms; Date.now() < end; ) {
+    if (await fn().catch(() => false)) return true;
+    await Bun.sleep(500);
+  }
+  return false;
+}
 
 beforeAll(async () => {
   server = await start();
@@ -130,6 +138,29 @@ describe('the keys follow', () => {
     expect((await ok('PUT', w(`/subscriptions/${ids.subFree}/metadata`), { tier: 'gold' })).resync).toBe(true);
     await drain();
     expect((await keyOf(ids.subFree)).metadata.tier).toBe('gold');
+  });
+
+  test('metadata given by hand, outside its fields: on its key, after its fields and the product’s; removed, its key loses them', async () => {
+    const dry = await ok('PUT', w(`/subscriptions/${ids.subGold}/own-metadata?dry_run=true`), { tenant: 'acme-eu', seats: 12 });
+    expect(dry).toMatchObject({ dry_run: true, resync: true, key_metadata: { after: { tenant: 'acme-eu', seats: '12', tier: 'gold' } } });
+    // a name a field puts on its keys, or the product, is theirs
+    expect((await call('PUT', w(`/subscriptions/${ids.subGold}/own-metadata`), { tier: 'platinum' })).status).toBe(400);
+    expect((await call('PUT', w(`/subscriptions/${ids.subGold}/own-metadata`), { apim_subscription_id: 'other' })).status).toBe(400);
+    const saved = await ok('PUT', w(`/subscriptions/${ids.subGold}/own-metadata`), { tenant: 'acme-eu', seats: 12 });
+    expect(saved).toMatchObject({ resync: true, own_metadata: { tenant: 'acme-eu', seats: '12' } });
+    await drain();
+    expect((await otoroshi('GET', `${SUBS}/${ids.subGold}`)).metadata).toMatchObject({ tenant: 'acme-eu', seats: '12', tier: 'gold', apim_subscription_id: ids.subGold });
+    expect(await until(async () => (await keyOf(ids.subGold)).metadata.tenant === 'acme-eu')).toBe(true);
+    expect((await ok('GET', w(`/subscriptions/${ids.subGold}`))).key_metadata).toMatchObject({ tenant: 'acme-eu', seats: '12' });
+    // the same again: nothing to synchronise
+    expect((await ok('PUT', w(`/subscriptions/${ids.subGold}/own-metadata?dry_run=true`), { seats: '12', tenant: 'acme-eu' })).resync).toBe(false);
+    // one removed: its key loses it, keeps the other
+    await ok('PUT', w(`/subscriptions/${ids.subGold}/own-metadata`), { tenant: 'acme-eu' });
+    await drain();
+    expect(await until(async () => (await keyOf(ids.subGold)).metadata.seats === undefined)).toBe(true);
+    expect((await keyOf(ids.subGold)).metadata.tenant).toBe('acme-eu');
+    const audit = await ok('GET', w(`/audit?entity=${ids.subGold}`));
+    expect((audit.items || audit).map((a) => a.action)).toContain('subscription.own_metadata');
   });
 
   test('the workspace changes what it writes in hard: said by a dry run, every subscription with keys synchronised again', async () => {

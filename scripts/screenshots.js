@@ -368,6 +368,8 @@ async function consoleTour(page) {
   if (bookSub) {
     await go(page, `${A}/subscriptions?open=${bookSub.id}`);
     await shot(page, 'console-subscription-drawer', 'Subscription — request, credentials, lifecycle, transfer', { full: false });
+    await scrollTo(page, 'Metadata', { block: 'start' });
+    await shot(page, 'console-subscription-metadata', 'Subscription — its metadata: its fields, the ones given by hand on its keys, what its keys carry', { full: false });
   }
   // a subscription granted from the console, on behalf of a user of the portal
   await go(page, `${A}/subscriptions`);

@@ -101,6 +101,9 @@ rate limit and quotas, its AI budget, its quotas of tool calls and events
 ([limits](./plans.mdx#a-subscription-with-limits-of-its-own)) — the panel of the subscription, or
 `PUT …/subscriptions/<sub>/overrides`.
 
+Its keys carry its fields given a name on the key, and the [metadata of its own](./metadata.mdx#given-by-hand)
+it is given by hand — its panel, **Metadata**, or `PUT …/subscriptions/<sub>/own-metadata`.
+
 The panel of a subscription to an AI inference API also has [its AI budget](./plans.mdx#the-budget-of-a-subscription):
 what it spent in the current period and until when, its calls by model — its consumption reset, a top-up
 given, from there.

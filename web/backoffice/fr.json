@@ -2953,5 +2953,11 @@
   "video": "vidéo",
   "moderation": "modération",
   "ocr": "OCR",
-  "decision": "décisions"
+  "decision": "décisions",
+  "Its own, on its keys": "Les siennes, sur ses clés",
+  "Names and values given by hand, outside its fields: its keys carry them, where a plugin or the backend reads them (${apikey.metadata.<name>}). The names the gateway, its extensions and the product put there are theirs.": "Des noms et des valeurs donnés à la main, hors de ses champs : ses clés les portent, là où un plugin ou le backend les lit (${apikey.metadata.<nom>}). Les noms que la gateway, ses extensions et le produit y mettent sont les leurs.",
+  "None.": "Aucune.",
+  "{0}: given twice": "{0} : donné deux fois",
+  "Add an entry": "Ajouter une entrée",
+  "Save its metadata": "Enregistrer ses métadonnées"
 }

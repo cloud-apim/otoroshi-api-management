@@ -1632,6 +1632,8 @@ r.get('/workspaces/:ws/apis/:api/keys-impact', async ({ ctx, params }) => {
 
 // ?dry_run=true: whether its keys would be synchronised again
 r.put('/workspaces/:ws/subscriptions/:sub/metadata', subAction((c, s, b, q) => subscriptions.setSubscriptionMetadata(c, s, b, { dryRun: q?.get('dry_run') === 'true' })));
+// the metadata it is given by hand, outside its fields, on its keys: { "tenant": "acme" }, replaced as a whole; ?dry_run=true
+r.put('/workspaces/:ws/subscriptions/:sub/own-metadata', subAction((c, s, b, q) => subscriptions.setOwnMetadata(c, s, b, { dryRun: q?.get('dry_run') === 'true' })));
 // what it has of its own instead of its plan — its access: { access: { models, tools, scopes, channels } } —, replaced as a whole
 r.put('/workspaces/:ws/subscriptions/:sub/overrides', subAction((c, s, b, q) => subscriptions.setSubscriptionOverrides(c, s, b, { dryRun: q?.get('dry_run') === 'true' })));
 r.post('/workspaces/:ws/subscriptions/:sub/credentials/:cred/rotate', async ({ ctx, params }) => {

@@ -910,6 +910,14 @@ alter table workspaces add column gateway_location jsonb;
 alter table subscriptions add column overrides jsonb not null default '{}'::jsonb;
 `,
   },
+  {
+    version: '0037_subscription_own_metadata',
+    sql: `
+-- the metadata a subscription is given by hand, outside its fields: on its keys, as the gateway copies the
+-- metadata of a subscription. Empty: none, as before
+alter table subscriptions add column own_metadata jsonb not null default '{}'::jsonb;
+`,
+  },
 ];
 
 export const analyticsMigrations = [

@@ -180,6 +180,20 @@ if (entities.gateway && !(await call('GET', '/workspaces/default/shared-resource
   }
 }
 
+// metadata given by hand on the keys of the subscriptions to the Books API: the tenant of each consumer in
+// the backend, outside the fields of the workspace
+try {
+  const books = (await call('GET', '/workspaces/default/apis')).find?.((a) => a.slug === 'books' || a.name === 'Books');
+  const subs = books ? (await call('GET', `/workspaces/default/subscriptions?api=${books.id}`)) || [] : [];
+  for (const sub of subs.filter((x) => x.status === 'active' && !Object.keys(x.own_metadata || {}).length)) {
+    const tenant = String(sub.application_name || sub.application_id).toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    await call('PUT', `/workspaces/default/subscriptions/${sub.id}/own-metadata`, { tenant, region: 'eu-west' });
+    console.log(`default   Books: ${sub.application_name} carries tenant=${tenant} on its keys`);
+  }
+} catch (e) {
+  console.warn(`default   metadata of its own: ${e.message}`);
+}
+
 // the apis of the extensions of the gateway: an AI inference proxy, an MCP server, an event broker proxy
 await import('./demo-typed.js');
 

@@ -1,7 +1,7 @@
 ---
 sidebar_position: 5
 title: Metadata
-description: One typed key/value mechanism, the scope as a parameter; the metadata of a subscription given a name on the key land on its keys.
+description: One typed key/value mechanism, the scope as a parameter; the metadata of a subscription given a name on the key, or given by hand, land on its keys.
 ---
 
 # Metadata
@@ -73,10 +73,25 @@ there with the identity of its caller — a tier, a shop, a contract — without
 names the gateway and the product put on a key themselves (`created_by`, `id_ref`, `api_id`,
 `plan_id`, `apim_…`, `otoroshi…`) are refused.
 
+### Given by hand
+
+A subscription may also carry **metadata of its own, outside the fields**: names and values given by
+hand — the tenant of a partner in its backend, a flag for one consumer —, which its keys carry the same
+way. The panel of the subscription, **Metadata › Its own, on its keys**, or
+`PUT …/subscriptions/<sub>/own-metadata` (`{"tenant": "acme-eu", "seats": 12}`, replaced as a whole,
+`?dry_run=true`; audited `subscription.own_metadata`). A name is one of the metadata of a key (letters,
+digits, `_ . -`, 64 at most), a value text — a number or a boolean as text —, 50 entries at most. The
+names the gateway, its extensions and the product put on a key (`ai_budget_ref`, `mcp_scopes`,
+`apim_…`…) are refused, and so is a name a field of the subscription puts there: what the product puts
+on a key always comes after, and a field declared since with the same name takes its place.
+
+![The metadata of a subscription: its fields, the ones of its own on its keys, what its keys carry](/img/screens/console-subscription-metadata.png)
+
 **The keys follow, and say so first.** What a subscription puts on its keys changes when:
 
-- its metadata change — the page of the subscription says, before saving, that its keys will be
-  synchronised again (`PUT …/subscriptions/<sub>/metadata?dry_run=true`);
+- its metadata change, its fields or the ones of its own — the page of the subscription says, before
+  saving, that its keys will be synchronised again (`PUT …/subscriptions/<sub>/metadata?dry_run=true`,
+  `PUT …/subscriptions/<sub>/own-metadata?dry_run=true`);
 - the fields of the workspace change a name on the key or a value written in hard — the console
   says how many subscriptions with keys will be synchronised again, and asks
   (`PUT …/metadata-fields?dry_run=true`: `{"keys_change", "subscriptions"}`);
@@ -106,4 +121,5 @@ the gateway is a [drift](../gateway/drift-and-adopt.mdx).
 ## In the product
 
 Metadata serves display, notifications and the review of requests. It is never written to the
-gateway, whatever its scope — but the fields of the subscriptions given a name on the key, above.
+gateway, whatever its scope — but the fields of the subscriptions given a name on the key, and the
+metadata a subscription is given by hand on its keys, above.
