@@ -64,7 +64,7 @@ async function deployed(type, name, backend, path) {
   await ok('POST', `/workspaces/${WS}/apis/${created.id}/publish`, { comment: 'typed', deploy: true });
   const sub = await ok('POST', `/workspaces/${WS}/subscriptions`, { api_id: created.id, plan_id: `plan_${type}_${RUN}`, application_id: ids.app });
   const bearer = (await ok('GET', `/workspaces/${WS}/subscriptions/${sub.id}`)).credentials[0].bearer;
-  return { id: created.id, domain: `${name.toLowerCase()}-${RUN}.oto.tools`, bearer, path, draft: saved.draft };
+  return { id: created.id, domain: `${name.toLowerCase()}-${RUN}.oto.tools`, bearer, path, draft: saved.draft, sub: sub.id, plan: `plan_${type}_${RUN}` };
 }
 const gw = (a, path, { method = 'GET', body, headers = {}, bearer = a.bearer } = {}) =>
   fetch(`${GATEWAY}/v1${path}`, {
@@ -242,6 +242,88 @@ describe('the backends of the apis of the extensions', () => {
     } finally {
       await db`update api_snapshots set content = ${snap.content} where id = ${snap.id}`;
     }
+  });
+});
+
+describe('the access of the keys: what a plan lets them use, what a subscription has of its own', () => {
+  // the access of a subscription, replaced as a whole: its keys synchronised again by the queue
+  const own = (type, access) => ok('PUT', `/workspaces/${WS}/subscriptions/${apis[type].sub}/overrides`, { access });
+  const status = async (r) => ({ status: r.status, text: await r.text() });
+
+  test.skipIf(!served('ai'))('an AI inference API: the models its keys may call, a subscription with its own', async () => {
+    const chat = (model) => gw(apis.ai, '/chat/completions', { method: 'POST', body: { model, messages: [{ role: 'user', content: 'hi' }], mock_response: 'fine' } }).then(status);
+    expect((await own('ai', { models: { mode: 'selected', selected: ['another-model'] } })).resync).toBe(true);
+    const refused = await until(async () => {
+      const r = await chat('gpt-4o-mini');
+      return r.status >= 400 ? r : null;
+    });
+    expect(refused.text).toContain("can't use this model");
+    // its keys carry the rule, matched exactly
+    expect((await ok('GET', `/workspaces/${WS}/subscriptions/${apis.ai.sub}`)).key_metadata.ai_models_include).toBe('another-model');
+    // its own rules: allowed by an expression, one blocked
+    await own('ai', { models: { mode: 'rules', include: ['gpt-4o.*'], exclude: ['.*-preview'] } });
+    expect(await until(async () => ((await chat('gpt-4o-mini')).status === 200 ? true : null))).toBe(true);
+    expect((await chat('gpt-4o-preview')).status).toBeGreaterThanOrEqual(400);
+    // all of its plan again: every model, nothing left on its keys
+    await own('ai', {});
+    expect(await until(async () => ((await chat('gpt-4o-preview')).status === 200 ? true : null))).toBe(true);
+  });
+
+  test.skipIf(!served('mcp'))('an MCP server: the tools its keys see and call', async () => {
+    let session = null;
+    const rpc = (method, params, id) =>
+      gw(apis.mcp, '/mcp', {
+        method: 'POST',
+        body: { jsonrpc: '2.0', ...(id ? { id } : {}), method, ...(params ? { params } : {}) },
+        headers: { accept: 'application/json, text/event-stream', 'mcp-protocol-version': '2025-11-25', ...(session ? { 'mcp-session-id': session } : {}) },
+      });
+    const read = async (r) => {
+      const text = await r.text();
+      const data = text.trim().startsWith('{') ? text : text.split('\n').filter((l) => l.startsWith('data:')).map((l) => l.slice(5)).pop();
+      return JSON.parse(data);
+    };
+    const tools = async () => {
+      session = null;
+      const r = await rpc('initialize', { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'test', version: '1.0.0' } }, 1);
+      session = r.headers.get('mcp-session-id');
+      await rpc('notifications/initialized');
+      return (await read(await rpc('tools/list', {}, 2))).result.tools.map((t) => t.name);
+    };
+    await own('mcp', { tools: { mode: 'selected', selected: ['another_tool'] }, scopes: ['bookings'] });
+    expect(await until(async () => (!(await tools()).includes(`greet_${RUN}`) ? true : null))).toBe(true);
+    const called = await read(await rpc('tools/call', { name: `greet_${RUN}`, arguments: { name: 'Ada' } }, 3));
+    expect(called.error?.code).toBe(-32602);
+    expect((await ok('GET', `/workspaces/${WS}/subscriptions/${apis.mcp.sub}`)).key_metadata).toMatchObject({ mcp_tools_include: 'another_tool', mcp_scopes: 'bookings' });
+    await own('mcp', {});
+    expect(await until(async () => ((await tools()).includes(`greet_${RUN}`) ? true : null))).toBe(true);
+  });
+
+  test.skipIf(!served('events'))('an event broker proxy: the channels and operations of a plan, a subscription with its own', async () => {
+    const publish = () => gw(apis.events, '/channels/orders/events', { method: 'POST', body: { order: 1 } }).then(status);
+    // the plan: subscribe only, deployed — its subscriptions synchronised again
+    const api = await ok('GET', `/workspaces/${WS}/apis/${apis.events.id}`);
+    const draft = { ...api.draft, plans: api.draft.plans.map((p) => (p.id === apis.events.plan ? { ...p, access: { channels: { mode: 'selected', selected: ['orders:subscribe'] } } } : p)) };
+    expect((await ok('PUT', `/workspaces/${WS}/apis/${apis.events.id}/draft`, draft)).validation.errors).toEqual([]);
+    expect((await ok('GET', `/workspaces/${WS}/apis/${apis.events.id}/keys-impact`)).plans).toEqual([apis.events.plan]);
+    await ok('POST', `/workspaces/${WS}/apis/${apis.events.id}/publish`, { comment: 'subscribe only', deploy: true });
+    const refused = await until(async () => {
+      const r = await publish();
+      return r.status === 403 ? r : null;
+    });
+    expect(refused.text).toContain('cannot publish');
+    expect((await gw(apis.events, '/channels').then((r) => r.json())).channels.map((c) => [c.name, c.operations])).toEqual([['orders', ['subscribe']]]);
+    // a subscription with every channel of its own
+    await own('events', { channels: { mode: 'all' } });
+    expect(await until(async () => ((await publish()).status === 200 ? true : null))).toBe(true);
+    // the drift sees what the keys carry
+    const { checkSubscription } = await import('../server/otoroshi/drift.js');
+    expect((await checkSubscription(await ok('GET', `/workspaces/${WS}/subscriptions/${apis.events.sub}`))).status).toBe('in_sync');
+    // all of its plan again; the plan gives every channel back, deployed
+    await own('events', {});
+    const back = await ok('GET', `/workspaces/${WS}/apis/${apis.events.id}`);
+    await ok('PUT', `/workspaces/${WS}/apis/${apis.events.id}/draft`, { ...back.draft, plans: back.draft.plans.map((p) => (p.id === apis.events.plan ? { ...p, access: {} } : p)) });
+    await ok('POST', `/workspaces/${WS}/apis/${apis.events.id}/publish`, { comment: 'every channel', deploy: true });
+    expect(await until(async () => ((await publish()).status === 200 ? true : null))).toBe(true);
   });
 });
 

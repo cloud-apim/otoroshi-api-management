@@ -85,6 +85,50 @@ export function windowsLabel(q, t) {
     .join(' · ');
 }
 
+// what the keys of a plan, or of a subscription, may use of an API of an extension: one fact a part it
+// restricts — its models, its tools, its scopes, its channels and their operations
+export function AccessFacts({ access, t }) {
+  if (!access || !Object.keys(access).length) return null;
+  const names = (v) => (v.selected ? v.selected.join(', ') : [v.include?.length ? t('access.allowed', { list: v.include.join(', ') }) : null, v.exclude?.length ? t('access.blocked', { list: v.exclude.join(', ') }) : null].filter(Boolean).join(' · '));
+  const channels = (v) => {
+    if (v.rules) return v.rules.join(', ');
+    const by = new Map();
+    for (const s of v.selected) {
+      const [name, op] = s.split(':');
+      by.set(name, [...(by.get(name) || []), t(`access.op.${op}`)]);
+    }
+    return [...by.entries()].map(([name, ops]) => `${name} (${ops.join(', ')})`).join(' · ');
+  };
+  return (
+    <>
+      {access.models && (
+        <div>
+          <dt>{t('access.models')}</dt>
+          <dd className="mono small">{names(access.models)}</dd>
+        </div>
+      )}
+      {access.tools && (
+        <div>
+          <dt>{t('access.tools')}</dt>
+          <dd className="mono small">{names(access.tools)}</dd>
+        </div>
+      )}
+      {access.scopes && (
+        <div>
+          <dt>{t('access.scopes')}</dt>
+          <dd className="mono small">{access.scopes.join(', ')}</dd>
+        </div>
+      )}
+      {access.channels && (
+        <div>
+          <dt>{t('access.channels')}</dt>
+          <dd className="small">{channels(access.channels)}</dd>
+        </div>
+      )}
+    </>
+  );
+}
+
 // what each subscription of a plan of an AI api may spend, over its period
 export function aiBudgetLabel(b, t) {
   if (b.mode === 'reference') return t('plan.aiBudget.reference');

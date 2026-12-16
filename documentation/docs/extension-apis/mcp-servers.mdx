@@ -58,7 +58,13 @@ An MCP client is given the endpoint and the key:
 claude mcp add --transport http platform-tools 'https://tools.example.com/mcp' --header 'Authorization: Bearer <key>'
 ```
 
-## Its plans: the tool calls
+## Its plans: the tools, the scopes, the tool calls
+
+A plan chooses the **tools** its keys see and call — all of them, some, or rules on their names — and the
+**scopes** they carry, for the tools the virtual server reserves to some scopes; a subscription may
+have its own: [what the keys may use](../concepts/plans.mdx#what-the-keys-of-an-api-of-an-extension-may-use).
+A tool the key may not use is hidden from `tools/list`, and its call answers `-32602`.
+
 
 A plan of an MCP server is written as any. Its rate limits and quotas of calls count **every message**
 of the protocol: `initialize` and `tools/list` as much as `tools/call`. What the plan sells is the tools

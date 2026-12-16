@@ -12,6 +12,7 @@ import { recordSharedCredential } from '../domain/subscriptions.js';
 import { API_OWNED, PLAN_OWNED, apiBase, backendBase, planBase, presetBase, routeBase, slotBase, targetBase } from './projection.js';
 import { CORRELATION_PLUGIN, THREAT_PRESET, threatFromPreset, IDENTITY_KINDS, buildOtoroshiApi, buildOtoroshiSubscription, comparableApi, comparableDerived, derivedEntities } from './projection.js';
 import { keyMetadataFor } from '../domain/subscription-fields.js';
+import { ACCESS_METADATA } from '../domain/plan-access.js';
 import { keep } from './kept.js';
 import { workspaceLocation } from '../domain/gateway-location.js';
 
@@ -68,9 +69,13 @@ export async function checkSubscription(sub) {
     if ((actual._loc?.tenant || 'default') !== loc.tenant) changes.push({ op: 'change', path: '_loc.tenant', before: loc.tenant, after: actual._loc?.tenant || 'default' });
     const app = (await db`select id, name, client_id from applications where id = ${sub.application_id}`)[0];
     // what its fields put on its keys, as the gateway copies it from the subscription
-    for (const [k, v] of Object.entries(await keyMetadataFor(sub))) {
+    const wantedMetadata = await keyMetadataFor(sub);
+    for (const [k, v] of Object.entries(wantedMetadata)) {
       if ((actual.metadata || {})[k] !== v) changes.push({ op: 'change', path: `metadata.${k}`, before: v, after: actual.metadata?.[k] ?? null });
     }
+    // an access its keys still carry, which it no longer has: they would keep it
+    for (const k of ACCESS_METADATA)
+      if (!(k in wantedMetadata) && (actual.metadata || {})[k] !== undefined) changes.push({ op: 'change', path: `metadata.${k}`, before: null, after: actual.metadata[k] });
     const wantedClientId = buildOtoroshiSubscription(sub, { application: app }).client_id ?? null;
     const actualClientId = actual.client_id ?? null;
     if (actualClientId !== wantedClientId) changes.push({ op: 'change', path: 'client_id', before: wantedClientId, after: actualClientId });

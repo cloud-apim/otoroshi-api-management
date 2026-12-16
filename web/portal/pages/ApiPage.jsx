@@ -5,7 +5,7 @@ import { ListToolbar, Pager, useLocalPaging } from '../../shared/lists.jsx';
 import { api, usePortal } from '../context.jsx';
 import { pickLang, useI18n, usePortalText } from '../i18n.jsx';
 import { Template } from '../design.jsx';
-import { LifecycleBadge, SmallPager, SmallSearch, aiBudgetLabel, windowsLabel, authLabel, priceLabel, quotaLabel, rateLabel, snippets, termLabel, typedSnippets } from '../common.jsx';
+import { AccessFacts, LifecycleBadge, SmallPager, SmallSearch, aiBudgetLabel, windowsLabel, authLabel, priceLabel, quotaLabel, rateLabel, snippets, termLabel, typedSnippets } from '../common.jsx';
 import { SubscribeModal } from './Subscribe.jsx';
 import { Reviews } from './Reviews.jsx';
 import { Announcements } from './Announcements.jsx';
@@ -568,6 +568,7 @@ export function PlanCard({ plan, onSubscribe, user }) {
               <dd>{windowsLabel(plan.typed_quota.consumed, t)}</dd>
             </div>
           )}
+          <AccessFacts access={plan.access} t={t} />
           {plan.ai_budget && (
             <div>
               <dt>{t('plan.aiBudget')}</dt>

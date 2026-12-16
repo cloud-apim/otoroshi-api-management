@@ -56,6 +56,7 @@ import { usageOf } from '../payments/usage.js';
 import * as reports from '../domain/reports.js';
 import * as joining from '../domain/joining.js';
 import { locationOf } from '../domain/gateway-location.js';
+import { accessView } from '../domain/subscription-overrides.js';
 
 const r = new Router();
 
@@ -1420,6 +1421,13 @@ r.post('/workspaces/:ws/apis/:api/test', async ({ ctx, params, body }) => {
 
 // the fields of the subscriptions of a plan — the workspace's, the api's, the plan's —: what a request
 // asks, what a producer who grants it fills
+// what the access of its plans and of their subscriptions may name: its models, its tools and scopes, its channels
+r.get('/workspaces/:ws/apis/:api/access-options', async ({ ctx, params }) => {
+  const c = await ws(ctx, params);
+  const { accessOptions } = await import('../otoroshi/access-options.js');
+  return accessOptions(await apiOf(c, params));
+});
+
 r.get('/workspaces/:ws/apis/:api/plans/:plan/subscription-fields', async ({ ctx, params }) => {
   const c = await ws(ctx, params);
   const api = await apiOf(c, params);
@@ -1561,6 +1569,11 @@ r.get('/workspaces/:ws/subscriptions/:sub', async ({ ctx, params }) => {
     // the fields of its metadata — the workspace's, the api's, the plan's —, and what lands on its keys
     metadata_fields: await subscriptionFields.subscriptionFields(sub.workspace_id, sub.api_id, sub.plan_id),
     key_metadata: await subscriptionFields.keyMetadataFor(sub),
+    // the type of its api, and the access of its plan, its own parts, what applies to its keys
+    ...(await (async () => {
+      const draft = await subscriptionFields.runningDraft(sub.api_id);
+      return { api_type: draft?.type || 'http', access: accessView((draft?.plans || []).find((p) => p.id === sub.plan_id), sub.overrides, draft?.type) };
+    })()),
   };
 });
 
@@ -1608,6 +1621,8 @@ r.get('/workspaces/:ws/apis/:api/keys-impact', async ({ ctx, params }) => {
 
 // ?dry_run=true: whether its keys would be synchronised again
 r.put('/workspaces/:ws/subscriptions/:sub/metadata', subAction((c, s, b, q) => subscriptions.setSubscriptionMetadata(c, s, b, { dryRun: q?.get('dry_run') === 'true' })));
+// what it has of its own instead of its plan — its access: { access: { models, tools, scopes, channels } } —, replaced as a whole
+r.put('/workspaces/:ws/subscriptions/:sub/overrides', subAction((c, s, b, q) => subscriptions.setSubscriptionOverrides(c, s, b, { dryRun: q?.get('dry_run') === 'true' })));
 r.post('/workspaces/:ws/subscriptions/:sub/credentials/:cred/rotate', async ({ ctx, params }) => {
   const c = await ws(ctx, params);
   const sub = await subscriptions.getSubscription(c.workspace.id, params.sub);

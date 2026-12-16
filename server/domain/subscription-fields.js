@@ -14,6 +14,7 @@ import { listFields } from './metadata.js';
 import { enqueue } from './tasks.js';
 import { keyDefinitions, keyMetadata, mergeFields } from './field-rules.js';
 import { aiBudgetKey, aiBudgetRef } from './ai-budgets.js';
+import { accessMetadata, effectiveAccess } from './plan-access.js';
 
 // the subscriptions that have keys on the gateway
 export const KEYED_STATUSES = ['active', 'suspended', 'expired'];
@@ -50,14 +51,16 @@ export async function subscriptionFields(workspaceId, apiId, planId) {
   return fieldsOf(await workspaceFields(workspaceId), await runningDraft(apiId), planId);
 }
 
-// what a subscription puts on its keys: its fields given a name there, and the AI budget of its plan
-// (`ai_budget_ref`, how the LLM extension binds a budget to the keys)
+// what a subscription puts on its keys: its fields given a name there, the AI budget of its plan
+// (`ai_budget_ref`, how the LLM extension binds a budget to the keys), and its access — the models, tools,
+// scopes, channels of its plan, or its own (plan-access.js)
 export async function keyMetadataFor(sub) {
   const draft = await runningDraft(sub.api_id);
   const fields = fieldsOf(await workspaceFields(sub.workspace_id), draft, sub.plan_id);
   const plan = (draft?.plans || []).find((p) => p.id === sub.plan_id);
   const budget = plan ? aiBudgetRef(sub.api_id, plan, draft.type) : null;
-  return { ...keyMetadata(fields, sub.metadata || {}), ...(budget ? { ai_budget_ref: budget } : {}) };
+  const access = plan ? accessMetadata(effectiveAccess(plan.access, sub.overrides?.access), draft.type) : {};
+  return { ...keyMetadata(fields, sub.metadata || {}), ...(budget ? { ai_budget_ref: budget } : {}), ...access };
 }
 
 // the subscriptions with keys on the gateway — of a workspace, of an API, of some of its plans
@@ -88,7 +91,12 @@ export async function draftKeysImpact(api) {
 export function plansWithOtherKeys(wsBefore, before, wsAfter, after) {
   const ids = new Set([...(before?.plans || []), ...(after?.plans || [])].map((p) => p.id));
   const budget = (draft, id) => aiBudgetKey((draft?.plans || []).find((p) => p.id === id), draft?.type);
+  // what the access of the plan writes on the keys (a subscription with its own keeps it)
+  const access = (draft, id) => JSON.stringify(accessMetadata((draft?.plans || []).find((p) => p.id === id)?.access, draft?.type));
   return [...ids].filter(
-    (id) => JSON.stringify(keyDefinitions(fieldsOf(wsBefore, before, id))) !== JSON.stringify(keyDefinitions(fieldsOf(wsAfter, after, id))) || budget(before, id) !== budget(after, id)
+    (id) =>
+      JSON.stringify(keyDefinitions(fieldsOf(wsBefore, before, id))) !== JSON.stringify(keyDefinitions(fieldsOf(wsAfter, after, id))) ||
+      budget(before, id) !== budget(after, id) ||
+      access(before, id) !== access(after, id)
   );
 }

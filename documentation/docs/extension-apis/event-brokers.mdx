@@ -73,7 +73,14 @@ derives a keyless plan for the public ones, limited per caller
 ([public resources and endpoints](../concepts/apis-and-versions.mdx#public-resources-and-endpoints)). A
 plan, conversely, can give access to some of them only — consume a channel, not publish to it.
 
-## Its plans: the events
+## Its plans: the channels, the events
+
+A plan chooses the **channels** and the **operations** its keys may do — publish, subscribe, request —, or
+rules (`orders:*`, `eu-*:subscribe`); a subscription may have its own:
+[what the keys may use](../concepts/plans.mdx#what-the-keys-of-an-api-of-an-extension-may-use). A channel the
+key may do nothing on does not exist for it (`404`), an operation it may not do answers `403`, and the
+AsyncAPI of the gateway shows it what it may do.
+
 
 A plan of an event broker API is written as any. Its rate limits and quotas of calls count a
 publication of a batch as one call, and a stream as one however long it lasts. What the plan sells is

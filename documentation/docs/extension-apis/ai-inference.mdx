@@ -93,7 +93,12 @@ caller ([public resources and endpoints](../concepts/apis-and-versions.mdx#publi
 A plan, conversely, can give access to some endpoints only — the completions, not the images (its
 **Resource filtering**).
 
-## Its plans: the AI budget
+## Its plans: the models, the AI budget
+
+A plan chooses the **models** its keys may call — all of them, some, or rules allowed and blocked — and a
+subscription may have its own: [what the keys may use](../concepts/plans.mdx#what-the-keys-of-an-api-of-an-extension-may-use).
+A model the key may not use is refused: `you can't use this model`.
+
 
 A plan of an AI API is written as any — how its consumers authenticate, the rate limits and quotas of
 calls, visibility, approval, terms, pricing —, and says what **each subscription may spend**: its

@@ -28,8 +28,8 @@ tokens and dollars, tool calls, events.
   configuration of the gateway
   (`otoroshi.admin-extensions.configurations.cloud-apim_extensions_eventbrokers.enabled=true`), and
   reaches the brokers its connections name.
-- For the [quotas of tool calls](./mcp-servers.mdx#its-plans-the-tool-calls) and the
-  [quotas of events](./event-brokers.mdx#its-plans-the-events), the versions of the extensions that
+- For the [quotas of tool calls](./mcp-servers.mdx#its-plans-the-tools-the-scopes-the-tool-calls) and the
+  [quotas of events](./event-brokers.mdx#its-plans-the-channels-the-events), the versions of the extensions that
   have the plugins counting them — `McpToolsQuota` in the LLM extension, `EventBrokersQuota` in the
   Event Brokers extension. Without them, a plan counts the calls only, and its draft and its
   deployment are warned (`quota_plugin_missing`).
@@ -73,9 +73,9 @@ does not exclude the kind.
    its channels — each type has its own form.
 3. **Write its plans** as for any API — how its consumers authenticate, rate limits and quotas of
    calls, visibility, approval, terms, pricing — and what its type counts: an
-   [AI budget](./ai-inference.mdx#its-plans-the-ai-budget), quotas of
-   [tool calls](./mcp-servers.mdx#its-plans-the-tool-calls), quotas of
-   [events published and consumed](./event-brokers.mdx#its-plans-the-events).
+   [AI budget](./ai-inference.mdx#its-plans-the-models-the-ai-budget), quotas of
+   [tool calls](./mcp-servers.mdx#its-plans-the-tools-the-scopes-the-tool-calls), quotas of
+   [events published and consumed](./event-brokers.mdx#its-plans-the-channels-the-events).
 4. **Publish and deploy** it: the snapshot is projected on the gateway like any other.
 5. Its consumers find it **on the portal**: an overview filled with their credentials and the SDKs of
    its kind, its reference, a try with one of their subscriptions, and for the AI and MCP APIs a

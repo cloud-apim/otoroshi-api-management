@@ -902,6 +902,14 @@ alter table metadata_fields add column key_name text;
 alter table workspaces add column gateway_location jsonb;
 `,
   },
+  {
+    version: '0036_subscription_overrides',
+    sql: `
+-- what a subscription has of its own instead of its plan: its access (the models, tools, scopes, channels
+-- its keys may use), its AI budget, its quotas. Empty: all of its plan, as before
+alter table subscriptions add column overrides jsonb not null default '{}'::jsonb;
+`,
+  },
 ];
 
 export const analyticsMigrations = [

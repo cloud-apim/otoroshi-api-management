@@ -9,6 +9,7 @@ import { KeysResync, SubscriptionFields, mergeFields } from './SubscriptionField
 import { THREAT_DEFAULTS, ThreatProtection } from './PlanThreats.jsx';
 import { planText, resourceText } from './tabs.jsx';
 import { EndpointChecklist, usePluginEndpoints } from './public.jsx';
+import { AccessEditor, accessTabLabel, channelsOf, useAccessOptions } from './Access.jsx';
 import { ListToolbar, Pager, useLocalPaging } from '../../../shared/lists.jsx';
 import { tr, Tr } from '../../../shared/i18n.jsx';
 
@@ -223,7 +224,7 @@ export function PlansTab({ api, draft, setDraft, readOnly, order }) {
           </>
         )}
       </div>
-      {editing && <PlanEditor value={editing} draft={draft} onSave={save} onClose={() => setEditing(null)} />}
+      {editing && <PlanEditor value={editing} draft={draft} api={api} onSave={save} onClose={() => setEditing(null)} />}
       {fieldsOpen && (
         <ApiSubscriptionFields
           draft={draft}
@@ -448,9 +449,12 @@ function AiBudgetSetting({ value, budgets, onChange }) {
   );
 }
 
-function PlanEditor({ value, draft, onSave, onClose }) {
+function PlanEditor({ value, draft, api, onSave, onClose }) {
   const [p, setP] = useState(value);
   const [section, setSection] = useState('general');
+  // what the keys of an API of an extension may use: its models, its tools and scopes, its channels
+  const rights = accessTabLabel(draft.type);
+  const accessOptions = useAccessOptions(rights ? api?.id : null);
   // what its plans may reference on the gateway: the entities usable in the workspace
   const { wapi, slug } = useWs();
   const refs = useLoad(() => wapi.get('/gateway-references').catch(() => ({ jwtVerifiers: [], authModules: [], keyPairs: [], cas: [] })), [slug]);
@@ -497,6 +501,7 @@ function PlanEditor({ value, draft, onSave, onClose }) {
         tabs={[
           { id: 'general', label: tr('General') },
           { id: 'access', label: tr('Access') },
+          ...(rights ? [{ id: 'rights', label: rights }] : []),
           { id: 'limits', label: tr('Limits') },
           { id: 'security', label: tr('Threat protection') },
           { id: 'catalogue', label: tr('Catalogue & approval') },
@@ -504,6 +509,14 @@ function PlanEditor({ value, draft, onSave, onClose }) {
           { id: 'subscriptions', label: tr('Subscription metadata') },
         ]}
       />
+      {section === 'rights' && (
+        <div className="col gap-8 mt-16">
+          <p className="muted small" style={{ margin: 0 }}>
+            {tr('What the keys of its subscriptions may use, written on them and enforced by the gateway — as the studios of the extensions set it on a key. A subscription may have its own.')}
+          </p>
+          <AccessEditor type={draft.type} value={p.access || {}} onChange={(v) => set({ access: v })} options={{ ...(accessOptions.data || {}), channels: channelsOf(draft) }} />
+        </div>
+      )}
       {section === 'subscriptions' && (
         <div className="col gap-8 mt-16">
           <p className="muted small" style={{ margin: 0 }}>

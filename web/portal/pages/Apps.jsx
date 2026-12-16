@@ -5,7 +5,7 @@ import { fmtDate, fmtNumber } from '../../shared/lib.js';
 import { ListToolbar, Pager, useLocalPaging, usePaging } from '../../shared/lists.jsx';
 import { api } from '../context.jsx';
 import { useI18n } from '../i18n.jsx';
-import { CredentialView, PageHeader, RequireUser, SmallPager, SmallSearch, SubStatus, authLabel, snippets, termLabel } from '../common.jsx';
+import { AccessFacts, CredentialView, PageHeader, RequireUser, SmallPager, SmallSearch, SubStatus, authLabel, snippets, termLabel } from '../common.jsx';
 import { CertificateList } from '../../shared/certificates.jsx';
 
 const TOKEN_KINDS = ['jwt', 'mtls', 'oauth2-remote'];
@@ -718,6 +718,14 @@ function SubscriptionCard({ sub, app, onChange }) {
           </Callout>
         )}
         {sub.status === 'pending' && <div className="muted small">{t('subs.noCreds.pending')}</div>}
+        {sub.access && Object.keys(sub.access).length > 0 && (
+          <div className="col gap-6">
+            <div className="small bold">{t('subs.access')}</div>
+            <dl className="pt-plan-facts">
+              <AccessFacts access={sub.access} t={t} />
+            </dl>
+          </div>
+        )}
         {sub.status === 'expired' && (
           <Callout kind="warning">
             {sub.renewal?.can ? t('subs.expired.renew', { date: fmtDate(sub.dates?.ending_at), until: fmtDate(sub.renewal.closes_at) }) : t('subs.expired', { date: fmtDate(sub.dates?.ending_at) })}

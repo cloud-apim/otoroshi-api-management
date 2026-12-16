@@ -12,7 +12,11 @@ export const TYPES = ['string', 'text', 'number', 'boolean', 'date', 'url', 'ema
 export const FIELD_KEY = /^[a-z][a-z0-9_.-]*$/;
 // a name of the metadata of a key: what Otoroshi and the product put there themselves is not one
 export const KEY_NAME = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/;
-const RESERVED = new Set(['created_by', 'id_ref', 'api_id', 'plan_id', 'access_mode', 'plan_consumer', 'created_at', 'updated_at', 'user_profile']);
+// the names the gateway, the extensions or the product put on a key: its access and quotas (plan-access.js), its AI budget
+const RESERVED = new Set([
+  'created_by', 'id_ref', 'api_id', 'plan_id', 'access_mode', 'plan_consumer', 'created_at', 'updated_at', 'user_profile',
+  'ai_budget_ref', 'ai_models_include', 'ai_models_exclude', 'mcp_tools_include', 'mcp_tools_exclude', 'mcp_scopes', 'event_brokers_scopes', 'mcp_tools_quota', 'event_brokers_quota',
+]);
 export const reservedKeyName = (n) => RESERVED.has(n) || /^(apim_|otoroshi)/i.test(n);
 
 export function coerce(f, v) {

@@ -138,6 +138,10 @@ ${SETUP_HELP}
                                        a subscription granted by a producer or an administrator: active at once
                                        (--review: validated as a request), a paid plan offered (--consumer-pays:
                                        paid from the portal), the terms not asked; the team of the application told
+  subscriptions overrides <ws> <id> [--models a,b|all|plan] [--tools a,b|all|plan] [--scopes a,b|plan]
+                            [--channels orders:publish,…|all|plan] [-f overrides.json] [--clear] [--dry-run]
+                                       what a subscription has of its own instead of its plan — the models, tools,
+                                       scopes, channels its keys may use; without an option, what applies
   subscriptions accept|reject|suspend|resume|close <ws> <id> [--message m]
   subscriptions resync <ws> <id>       project the subscription on the gateway again
   subscriptions ending <ws> <id> <date|none>   the end date of a subscription (past: it expires; none: renewed)
@@ -906,6 +910,28 @@ async function main() {
           ['ends', (s) => (s.dates?.ending_at ? `${s.dates.ending_at.slice(0, 10)}${s.dates.ending_from === 'term' ? ' (term)' : ''}` : '')],
           ['gateway', (s) => s.projection?.status || ''],
         ]);
+      }
+      // what a subscription has of its own instead of its plan: its access (models, tools, scopes, channels)
+      if (sub === 'overrides') {
+        const id = need(a2, '<id>');
+        const current = await call('GET', `${ws(a1)}/subscriptions/${id}`);
+        const quick = ['models', 'tools', 'scopes', 'channels'].filter((k) => typeof flags[k] === 'string');
+        if (!flags.file && !quick.length && !flags.clear) return print({ overrides: current.overrides || {}, access: current.access?.effective, key_metadata: current.key_metadata });
+        let body = flags.clear ? {} : flags.file ? JSON.parse(readFileSync(flags.file, 'utf8')) : { ...(current.overrides || {}) };
+        if (quick.length) {
+          const access = { ...(body.access || {}) };
+          const list = (v) => v.split(',').map((x) => x.trim()).filter(Boolean);
+          for (const k of quick) {
+            // plan: as its plan; all: every one; else the ones listed
+            if (flags[k] === 'plan') delete access[k];
+            else if (k === 'scopes') access.scopes = list(flags[k]);
+            else access[k] = flags[k] === 'all' ? { mode: 'all' } : { mode: 'selected', selected: list(flags[k]) };
+          }
+          body = { ...body, access };
+        }
+        const r = await call('PUT', `${ws(a1)}/subscriptions/${id}/overrides${flags['dry-run'] ? '?dry_run=true' : ''}`, body);
+        if (OUTPUT !== 'table') return print(r);
+        return console.log(r.dry_run ? `its keys would carry ${JSON.stringify(r.key_metadata.after)}` : `subscription ${id}: ${Object.keys(r.overrides?.access || {}).join(', ') || 'all of its plan'}${r.resync ? ', its keys synchronised again' : ''}`);
       }
       if (['accept', 'reject', 'suspend', 'resume', 'close', 'resync'].includes(sub)) {
         const r = await call('POST', `${ws(a1)}/subscriptions/${need(a2, '<id>')}/${sub}`, { message: flags.message || '' });

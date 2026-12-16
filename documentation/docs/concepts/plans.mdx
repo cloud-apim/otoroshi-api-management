@@ -222,7 +222,7 @@ product neither sees nor extends it. To end the subscriptions of a plan, whateve
 ### AI budget
 
 A plan of an AI inference API gives each of its subscriptions a budget: **Limits › AI budget**
-([AI inference APIs](../extension-apis/ai-inference.mdx#its-plans-the-ai-budget) tells the whole of it).
+([AI inference APIs](../extension-apis/ai-inference.mdx#its-plans-the-models-the-ai-budget) tells the whole of it).
 
 - **Described here**: tokens and/or dollars over a period — an hour, a day, a week (7 days), a month
   (30 days), a year, counted from a fixed date —, the calls of a subscription that spent its budget
@@ -282,6 +282,44 @@ alone when it is exact:
 A call outside the plan's resources gets `403`, whatever the kind of the plan — but `oauth2-local`:
 the gateway gives the keys of these plans no restrictions, and the draft says the filter is not
 enforced there (`filter_not_enforced`).
+
+## What the keys of an API of an extension may use
+
+Beyond its resources, a plan of an [AI inference API](../extension-apis/ai-inference.mdx), of an
+[MCP server](../extension-apis/mcp-servers.mdx) or of an [event broker proxy](../extension-apis/event-brokers.mdx)
+says what its keys may use there — as the studios of the extensions set it on a key. A tab of the plan,
+named after its type (**Models**, **Tools**, **Channels**), and `access` in the draft:
+
+| Type | What | The choices | On the keys |
+|---|---|---|---|
+| AI inference | **models** | all of them; **selected** models — the default model of each provider and the models the calls asked are offered, any other may be typed —; or **rules**, regular expressions allowed and blocked | `ai_models_include`, `ai_models_exclude`: matched against the model a call names — `model`, `provider/model` or `provider###model`; another model is refused (`you can't use this model`) |
+| MCP server | **tools** | all, selected (the tools of its virtual servers are offered), or rules on their names | `mcp_tools_include`, `mcp_tools_exclude`: another tool is hidden from `tools/list` and refused (`-32602`) |
+| MCP server | **scopes** | the scopes its keys carry | `mcp_scopes`: a tool the virtual server reserves to some scopes (`tool_scopes`) is offered to the keys carrying them |
+| Event broker | **channels** | all; **selected** operations of each channel — publish, subscribe, request —; or rules, `<channel>:<operation>`, `*` standing for anything | `event_brokers_scopes`: a channel the key may do nothing on does not exist for it (`404`), an operation it may not do is refused (`403`); its AsyncAPI follows |
+
+```json
+"access": {
+  "models": { "mode": "selected", "selected": ["gpt-4o-mini", "mistral/mistral-small-latest"] },
+  "channels": { "mode": "rules", "rules": ["orders:*", "eu-*:subscribe"] }
+}
+```
+
+The product writes it on the subscriptions of the plan — Otoroshi copies their metadata on their keys —,
+and the extensions enforce it on each call: a deployment that changes it says which keys change and
+synchronises them again. Everything is allowed by default: a part that restricts nothing writes nothing.
+The names on the keys are the product's: no field of a workspace writes them.
+
+**A subscription may have its own**, part by part, instead of its plan's — the partner whose contract
+gives it another model, a consumer kept to a channel: the panel of the subscription, **Access** (**As its
+plan** or **Its own**), `PUT …/subscriptions/<sub>/overrides` with `{"access": {…}}`, the parts given its
+own, replaced as a whole (`?dry_run=true` says what its keys would carry), or
+`otoroshi-apim subscriptions overrides <ws> <sub> --models gpt-4o --channels orders:subscribe`. The
+audit trail records it (`subscription.overrides`), its keys are synchronised again. The portal shows the
+consumer what a plan lets its keys use, and what their own subscription does.
+
+The tools of an MCP server by their name need the LLM extension that reads them on the key (the other
+parts are read by the released extensions — the models since 0.0.55, the scopes since 0.0.92, the
+channels since Event Brokers 1.2.0).
 
 ## Plan plugins
 

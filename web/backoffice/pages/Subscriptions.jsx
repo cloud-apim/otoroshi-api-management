@@ -11,6 +11,7 @@ import { tr, Tr } from '../../shared/i18n.jsx';
 import { GrantDialog } from './Grant.jsx';
 import { termText } from './api/Plans.jsx';
 import { OtoroshiLink } from '../otoroshi.jsx';
+import { ACCESS_PARTS, SubscriptionAccess } from './api/Access.jsx';
 
 // a field whose value is written in hard on its definition
 const isFixed = (f) => f?.value !== undefined && f?.value !== null && f?.value !== '';
@@ -447,6 +448,17 @@ export function SubscriptionDrawer({ id, onClose, onChanged }) {
                     {tr('Save metadata')}
                   </button>
                 )}
+              </div>
+            )}
+
+            {/* what its keys may use: its plan's models, tools and scopes, channels — or its own */}
+            {ACCESS_PARTS[s.api_type] && s.access && (
+              <div className="panel col gap-6">
+                <div className="label">{tr('Access')}</div>
+                <p className="faint small" style={{ margin: 0 }}>
+                  {tr('What its keys may use: as its plan, or its own — written on its keys and enforced by the gateway.')}
+                </p>
+                <SubscriptionAccess key={JSON.stringify(s.overrides || {})} sub={s} view={s.access} type={s.api_type} canManage={s.can_manage} onSaved={state.reload} />
               </div>
             )}
 

@@ -17,6 +17,9 @@ import { GATEWAY_SCHEMES, publicOperations, withGatewaySecurity } from '../domai
 import { aiOpenapi, endpointKey, eventsAsyncapi, pluginEndpoints, typedEndpoints } from '../domain/typed-docs.js';
 import { budgetSummary } from '../domain/ai-budgets.js';
 import { typedQuotaSummary } from '../domain/typed-quotas.js';
+import { accessSummary } from '../domain/plan-access.js';
+import { accessView } from '../domain/subscription-overrides.js';
+import { runningDraft } from '../domain/subscription-fields.js';
 import { gatewaySettings, oto } from '../otoroshi/client.js';
 import { open as openSecret } from '../domain/secrets.js';
 import YAML from 'yaml';
@@ -74,6 +77,8 @@ function publicPlan(p, draft) {
     ai_budget: draft.type === 'ai' ? budgetSummary(p) : null,
     // the tool calls of a plan of an MCP server, the events of one of an event broker proxy
     typed_quota: typedQuotaSummary(p, draft.type),
+    // what its keys may use of an API of an extension: its models, its tools and scopes, its channels — what it restricts
+    access: accessSummary(p.access, draft.type),
     // what really applies, never a theoretical total
     quota: { daily: p.quota.daily, monthly: p.quota.monthly },
     resources:
@@ -443,7 +448,14 @@ r.get('/applications/:app', async ({ ctx, params }) => {
   const app = await applications.getApplication(ctx.workspace.id, params.app);
   await applications.requireSeeApplication(ctx, app);
   const subs = await subscriptions.listSubscriptions(ctx.workspace.id, { applicationId: app.id });
-  const withCreds = await Promise.all(subs.map(async (s) => ({ ...s, credentials: await subscriptions.credentialsOf(s.id), renewal: await subscriptions.renewalState(s) })));
+  // what each one's keys may use: its plan's access, or its own
+  const accessOf = async (s) => {
+    const draft = await runningDraft(s.api_id);
+    return accessView((draft?.plans || []).find((p) => p.id === s.plan_id), s.overrides, draft?.type).summary;
+  };
+  const withCreds = await Promise.all(
+    subs.map(async ({ overrides, ...s }) => ({ ...s, credentials: await subscriptions.credentialsOf(s.id), renewal: await subscriptions.renewalState(s), access: await accessOf({ ...s, overrides }) }))
+  );
   await audit(ctx, { action: 'credential.read', entityKind: 'application', entityId: app.id, summary: `credentials of ${app.name} read from the portal`, via: 'portal' });
   return { ...app, subscriptions: withCreds, shared_key: await applications.sharedCredentialOf(app.id) };
 });

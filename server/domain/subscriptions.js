@@ -14,7 +14,8 @@ import { oto } from '../otoroshi/client.js';
 import { buildOtoroshiSubscription } from '../otoroshi/projection.js';
 import { validateValues } from './metadata.js';
 import { keyMetadata } from './field-rules.js';
-import { keyMetadataFor, subscriptionFields } from './subscription-fields.js';
+import { keyMetadataFor, runningDraft, subscriptionFields } from './subscription-fields.js';
+import { normalizeOverrides, overridesProblems } from './subscription-overrides.js';
 import { notify, notifyApiTeam } from './notifications.js';
 import { requireUnmanaged } from './applications.js';
 import { config } from '../config.js';
@@ -905,6 +906,32 @@ export async function setSubscriptionMetadata(ctx, sub, values, { dryRun = false
     entityId: sub.id,
     summary: `metadata of ${sub.id} updated${resync ? ', its keys synchronised again' : ''}`,
     data: resync ? { key_metadata: { before, after } } : undefined,
+  });
+  if (resync) await enqueue('sync_subscription', { subscription_id: sub.id }, { dedupeKey: `sub:${sub.id}` });
+  return { ...(await db`select * from subscriptions where id = ${sub.id}`)[0], resync };
+}
+
+// what it has of its own instead of its plan (subscription-overrides.js), replaced as a whole: what lands on its
+// keys changed, and it has keys, it is synchronised again — Otoroshi rebuilds them, their secrets unchanged. A dry
+// run says what its keys would carry
+export async function setSubscriptionOverrides(ctx, sub, input = {}, { dryRun = false } = {}) {
+  const draft = await runningDraft(sub.api_id);
+  const overrides = normalizeOverrides(input);
+  const problems = overridesProblems(overrides, draft);
+  if (problems.length) throw badRequest(`invalid overrides: ${problems.join(', ')}`, { errors: problems.map((message) => ({ message })) });
+  const before = await keyMetadataFor(sub);
+  const after = await keyMetadataFor({ ...sub, overrides });
+  const resync = PROJECTED_STATUSES.includes(sub.status) && JSON.stringify(before) !== JSON.stringify(after);
+  if (dryRun) return { dry_run: true, key_metadata: { before, after }, resync };
+  await db`update subscriptions set overrides = ${overrides}, updated_at = now() where id = ${sub.id}`;
+  const parts = Object.keys(overrides.access || {});
+  await audit(ctx, {
+    action: 'subscription.overrides',
+    workspaceId: sub.workspace_id,
+    entityKind: 'subscription',
+    entityId: sub.id,
+    summary: `${sub.id}: ${parts.length ? `its own ${parts.join(', ')}` : 'all of its plan'}${resync ? ', its keys synchronised again' : ''}`,
+    data: { overrides, ...(resync ? { key_metadata: { before, after } } : {}) },
   });
   if (resync) await enqueue('sync_subscription', { subscription_id: sub.id }, { dedupeKey: `sub:${sub.id}` });
   return { ...(await db`select * from subscriptions where id = ${sub.id}`)[0], resync };
