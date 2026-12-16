@@ -743,7 +743,7 @@ function SubscriptionCard({ sub, app, onChange }) {
               {sub.own_limits.ai_budget && (
                 <div>
                   <dt>{t('plan.aiBudget')}</dt>
-                  <dd>{aiBudgetLabel(sub.own_limits.ai_budget, t)}</dd>
+                  <dd>{aiBudgetLabel(sub.own_limits.ai_budget, t, { own: true })}</dd>
                 </div>
               )}
               {sub.own_limits.typed_quota?.tools && (

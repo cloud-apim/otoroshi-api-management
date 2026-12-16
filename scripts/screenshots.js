@@ -459,6 +459,16 @@ async function consoleTour(page) {
       { full: false }
     );
     await page.keyboard.press('Escape');
+    // a subscription with its own access and limits: Carol's to the AI API, in the demo
+    if (type === 'ai') {
+      const own = ((await api(page, `/backoffice/api/workspaces/${WS}/subscriptions?api=${t.id}`)) || []).find((x) => Object.keys(x.overrides || {}).length);
+      if (own) {
+        await go(page, `${T}/subscriptions?open=${own.id}`);
+        await page.evaluate(() => [...document.querySelectorAll('.drawer .label')].find((l) => l.innerText.trim() === 'Access')?.scrollIntoView({ block: 'start' }));
+        await settle(page, 400);
+        await shot(page, 'console-subscription-own', 'A subscription with its own access and limits — the models its keys may call and its AI budget, instead of its plan’s', { full: false });
+      }
+    }
     await go(page, `${T}/plans`);
     await click(page, 'Edit');
     await click(page, 'Limits', { selector: '[role=tab]' });
@@ -920,6 +930,10 @@ async function portalTour(page) {
     // the live quotas of its subscription to the AI API, read from the gateway on demand: its budget with them
     await appBudget(page);
     await shot(page, 'portal-app-budget', 'Portal — an application: what each subscription of an AI inference API spent of its budget, beside its quotas', { full: false });
+    // a subscription with its own access and limits: what its keys may use, the limits it has instead of its plan's
+    await page.evaluate(() => [...document.querySelectorAll('.small.bold')].find((e) => /Its own limits/.test(e.textContent))?.scrollIntoView({ block: 'center' }));
+    await settle(page, 400);
+    await shot(page, 'portal-app-own', 'Portal — a subscription with its own limits and what its keys may use, instead of its plan’s', { full: false });
   }
 
   await go(page, `${P}/usage?range=7d`);

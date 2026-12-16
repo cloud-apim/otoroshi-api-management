@@ -5,6 +5,7 @@
 import { DERIVED_PATHS, oto, otoroshi } from './client.js';
 import { aiBudgetRef, SUBSCRIPTION_PARTITION } from '../domain/ai-budgets.js';
 import { runningDraft } from '../domain/subscription-fields.js';
+import { normalizeOverrides, ownBudgetId } from '../domain/subscription-overrides.js';
 
 const CONSUMPTION = (id) => `/api/extensions/cloud-apim/extensions/ai-extension/budgets/${encodeURIComponent(id)}/consumption`;
 
@@ -25,7 +26,9 @@ function summaryOf(b) {
 export async function subscriptionBudget(sub) {
   const draft = await runningDraft(sub.api_id);
   const plan = (draft?.plans || []).find((p) => p.id === sub.plan_id);
-  const ref = plan ? aiBudgetRef(sub.api_id, plan, draft.type) : null;
+  // its own budget, or its plan's
+  const own = draft?.type === 'ai' && normalizeOverrides(sub.overrides).aiBudget;
+  const ref = own ? ownBudgetId(sub.id) : plan ? aiBudgetRef(sub.api_id, plan, draft.type) : null;
   if (!ref) return { budget: null, consumption: null };
   const budget = await oto.getEntity(DERIVED_PATHS.AiBudget, ref).catch(() => null);
   if (!budget) return { budget: { id: ref, missing: true }, consumption: null };

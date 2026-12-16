@@ -232,6 +232,14 @@
     "title": "A resource — called without a credential, or some endpoints of the plugin of its backend: GET /models of an AI inference API"
   },
   {
+    "file": "console-plan-models.png",
+    "title": "A plan of an AI inference API — the models its keys may call: all, selected, or rules allowed and blocked"
+  },
+  {
+    "file": "console-subscription-own.png",
+    "title": "A subscription with its own access and limits — the models its keys may call and its AI budget, instead of its plan’s"
+  },
+  {
     "file": "console-plan-ai-budget.png",
     "title": "Plan editor — the AI budget of each subscription: tokens and dollars over a period, blocking or alerting — described, or a budget of the gateway"
   },
@@ -252,6 +260,10 @@
     "title": "MCP server — its backend: an MCP virtual server of the gateway, its tools and connectors its own"
   },
   {
+    "file": "console-plan-tools.png",
+    "title": "A plan of an MCP server — the tools its keys see and call, and the scopes they carry"
+  },
+  {
     "file": "console-plan-tool-calls.png",
     "title": "Plan editor — the quotas of tool calls of each subscription: a minute, a day, a month"
   },
@@ -262,6 +274,10 @@
   {
     "file": "console-events-backend.png",
     "title": "Event broker proxy — its backend: its channels, their operations, their broker connection and their options"
+  },
+  {
+    "file": "console-plan-channels.png",
+    "title": "A plan of an event broker proxy — the channels and the operations its keys may do"
   },
   {
     "file": "console-plan-events-quotas.png",
@@ -718,6 +734,10 @@
   {
     "file": "portal-app-budget.png",
     "title": "Portal — an application: what each subscription of an AI inference API spent of its budget, beside its quotas"
+  },
+  {
+    "file": "portal-app-own.png",
+    "title": "Portal — a subscription with its own limits and what its keys may use, instead of its plan’s"
   },
   {
     "file": "portal-usage.png",

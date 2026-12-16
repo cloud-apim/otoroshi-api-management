@@ -130,10 +130,12 @@ export function AccessFacts({ access, t }) {
 }
 
 // what each subscription of a plan of an AI api may spend, over its period
-export function aiBudgetLabel(b, t) {
+export function aiBudgetLabel(b, t, { own = false } = {}) {
   if (b.mode === 'reference') return t('plan.aiBudget.reference');
   const amounts = [b.tokens ? t('plan.aiBudget.tokens', { n: fmtNumber(b.tokens) }) : null, b.usd ? t('plan.aiBudget.usd', { n: b.usd }) : null].filter(Boolean).join(t('plan.aiBudget.and'));
-  return t(b.blocking ? 'plan.aiBudget.blocking' : 'plan.aiBudget.soft', { amounts, period: t(`budget.period.${b.period}`) });
+  // a budget of the subscription's own: its, not each subscription's
+  const key = own ? (b.blocking ? 'subs.ownBudget.blocking' : 'subs.ownBudget.soft') : b.blocking ? 'plan.aiBudget.blocking' : 'plan.aiBudget.soft';
+  return t(key, { amounts, period: t(`budget.period.${b.period}`) });
 }
 
 export function quotaLabel(v, t) {
