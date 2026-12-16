@@ -48,7 +48,9 @@ given: prefer a vault reference (`${vault://…}`).
 A workspace often needs an entity of the gateway of its own — the auth module of its partners, a
 certificate, a WASM plugin, a workflow, an AI provider, a threat policy — without going to the
 backoffice of Otoroshi. A **shared entity** is one: **APIs → Shared resources → New shared entity**,
-a kind, a name.
+a kind, a name. Or where it is missing: the backend of an AI inference API, of an MCP server, of an
+event broker proxy creates its providers and models, its virtual server, its broker connections —
+published at once and chosen ([created from the backend](../extension-apis/overview.mdx#what-a-platform-team-prepares)).
 
 - **Any kind of entity the gateway declares**, its extensions included (`GET /apis/entities`), but
   those the product never lets a workspace create: the ones it makes itself — APIs, routes, API keys,

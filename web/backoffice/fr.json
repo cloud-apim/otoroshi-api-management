@@ -2803,5 +2803,21 @@
   "validation not skipped": "validation non sautée",
   "offered": "offerte",
   "paid by the consumer": "payée par le consommateur",
-  "a subscription granted by a producer": "une souscription accordée par un producteur"
+  "a subscription granted by a producer": "une souscription accordée par un producteur",
+  "New provider": "Nouveau fournisseur",
+  "New embedding model": "Nouveau modèle d’embeddings",
+  "New image model": "Nouveau modèle d’images",
+  "New audio model": "Nouveau modèle audio",
+  "New moderation model": "Nouveau modèle de modération",
+  "New OCR model": "Nouveau modèle OCR",
+  "New decision model": "Nouveau modèle de décision",
+  "New preset": "Nouveau preset",
+  "New MCP virtual server": "Nouveau serveur virtuel MCP",
+  "New broker connection": "Nouvelle connexion de broker",
+  "{0} created, not published: {1} — Shared resources": "{0} créé, non publié : {1} — Ressources partagées",
+  "{0} created and published — written to the gateway": "{0} créé et publié — écrit sur la passerelle",
+  "Create and publish": "Créer et publier",
+  "A shared entity of the workspace ({0}), made from the template of the gateway: published at once — written to the gateway — and chosen for this backend. Its versions and its later changes: {1}.": "Une entité partagée de l’espace de travail ({0}), faite à partir du modèle de la passerelle : publiée aussitôt — écrite sur la passerelle — et choisie pour ce backend. Ses versions et ses changements ultérieurs : {1}.",
+  "The entity": "L’entité",
+  "as the gateway reads it, from its template: its id is given by the product, its name and its description are the ones above": "telle que la passerelle la lit, à partir de son modèle : son id est donné par le produit, son nom et sa description sont ceux ci-dessus"
 }

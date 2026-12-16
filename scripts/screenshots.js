@@ -419,6 +419,16 @@ async function consoleTour(page) {
       }[type],
       { full: false }
     );
+    // a provider created where it is missing: a shared entity of the workspace, from the template of the gateway
+    if (type === 'ai') {
+      await click(page, 'New provider');
+      // its name has the focus
+      await settle(page, 400);
+      await page.keyboard.type('Team Mistral');
+      await settle(page, 1200);
+      await shot(page, 'console-backend-new-entity', 'AI inference API — a provider created from its backend: a shared entity of the workspace, from the template of the gateway, published at once and chosen', { full: false });
+      await page.keyboard.press('Escape');
+    }
     await page.keyboard.press('Escape');
     // what an API opens to the public: GET /models of the AI API of the demo
     if (type === 'ai') {

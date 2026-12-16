@@ -9,6 +9,7 @@ import { ListToolbar, Pager, useLocalPaging } from '../../../shared/lists.jsx';
 import { tr } from '../../../shared/i18n.jsx';
 import { useWs } from '../../context.jsx';
 import { API_TYPE_META } from '../../../shared/api-types.js';
+import { NewSharedEntityModal, newLabel, useSharedEntityCreation } from './NewSharedEntity.jsx';
 
 const rid = (p) => `${p}_${Math.random().toString(36).slice(2, 10)}${Date.now().toString(36)}`;
 const OPERATIONS = ['publish', 'subscribe', 'request'];
@@ -39,11 +40,26 @@ function NothingUsable({ label }) {
   );
 }
 
+// a shared entity of the field's kind, created there and chosen: offered to whom may create it
+function NewButton({ refField, onNew }) {
+  return onNew ? (
+    <button type="button" className="btn ghost sm" style={{ alignSelf: 'flex-start' }} onClick={onNew}>
+      <Icon name="plus" /> {newLabel(refField)}
+    </button>
+  ) : null;
+}
+
 // the entities of a field, checked; an id the workspace may no longer use stays, said
-function RefChecklist({ refField, value = [], onChange, disabled }) {
+function RefChecklist({ refField, value = [], onChange, disabled, onNew }) {
   const options = refField?.options || [];
   const unknown = value.filter((id) => !options.some((o) => o.id === id));
-  if (!options.length && !unknown.length) return <NothingUsable label={refField?.label || 'entity'} />;
+  if (!options.length && !unknown.length)
+    return (
+      <div className="col gap-4">
+        <NothingUsable label={refField?.label || 'entity'} />
+        <NewButton refField={refField} onNew={onNew} />
+      </div>
+    );
   const toggle = (id, on) => onChange(on ? [...value, id] : value.filter((x) => x !== id));
   return (
     <div className="col gap-4">
@@ -63,15 +79,22 @@ function RefChecklist({ refField, value = [], onChange, disabled }) {
           <Badge kind="negative">{tr('not usable in the workspace')}</Badge>
         </label>
       ))}
+      <NewButton refField={refField} onNew={onNew} />
     </div>
   );
 }
 
-function RefSelect({ refField, value, onChange, disabled }) {
+function RefSelect({ refField, value, onChange, disabled, onNew }) {
   const options = refField?.options || [];
-  if (!options.length && !value) return <NothingUsable label={refField?.label || 'entity'} />;
+  if (!options.length && !value)
+    return (
+      <div className="col gap-4">
+        <NothingUsable label={refField?.label || 'entity'} />
+        <NewButton refField={refField} onNew={onNew} />
+      </div>
+    );
   const known = options.some((o) => o.id === value);
-  return (
+  const select = (
     <Select
       value={value || ''}
       disabled={disabled}
@@ -83,42 +106,52 @@ function RefSelect({ refField, value, onChange, disabled }) {
       ]}
     />
   );
+  return onNew ? (
+    <div className="col gap-4">
+      {select}
+      <NewButton refField={refField} onNew={onNew} />
+    </div>
+  ) : (
+    select
+  );
 }
 
-function AiForm({ b, set, refs, readOnly }) {
+function AiForm({ b, set, refs, readOnly, newEntity }) {
   const c = b.ai;
   const field = (f) => refs.find((r) => r.field === f);
+  // a shared entity created for a field: added to the ones it checks
+  const onNew = (f) => newEntity(field(f), (id) => set((x) => ({ [f]: [...(x[f] || []), id] })));
   return (
     <>
       <Field label={tr('Providers')} hint={tr('the chat, completions, responses and models endpoints; a call picks one with the model "<provider>/<model>", the first one otherwise')}>
-        <RefChecklist refField={field('providers')} value={c.providers} disabled={readOnly} onChange={(v) => set({ providers: v })} />
+        <RefChecklist refField={field('providers')} value={c.providers} disabled={readOnly} onChange={(v) => set({ providers: v })} onNew={onNew('providers')} />
       </Field>
       <details>
         <summary className="small">{tr('Other models: embeddings, images, audio, moderation, OCR, decisions')}</summary>
         <div className="col gap-12 mt-8">
           {['embeddingModels', 'imageModels', 'audioModels', 'moderationModels', 'ocrModels', 'decisionModels'].map((f) => (
             <Field key={f} label={tr(field(f)?.label || f)}>
-              <RefChecklist refField={field(f)} value={c[f]} disabled={readOnly} onChange={(v) => set({ [f]: v })} />
+              <RefChecklist refField={field(f)} value={c[f]} disabled={readOnly} onChange={(v) => set({ [f]: v })} onNew={onNew(f)} />
             </Field>
           ))}
         </div>
       </details>
       <Field label={tr('Presets')} hint={tr('a request applies one with its "context" field; GET …/contexts lists them')}>
-        <RefChecklist refField={field('contexts')} value={c.contexts || []} disabled={readOnly} onChange={(v) => set({ contexts: v })} />
+        <RefChecklist refField={field('contexts')} value={c.contexts || []} disabled={readOnly} onChange={(v) => set({ contexts: v })} onNew={onNew('contexts')} />
       </Field>
       <Switch checked={c.responseHeaders} disabled={readOnly} onChange={(v) => set({ responseHeaders: v })} label={tr('The model, provider, tokens and cost of each call in headers of its response')} />
     </>
   );
 }
 
-function McpForm({ b, set, refs, readOnly }) {
+function McpForm({ b, set, refs, readOnly, newEntity }) {
   const field = (f) => refs.find((r) => r.field === f);
   return (
     <Field
       label={tr('MCP virtual server')}
       hint={tr('the server of the gateway the API exposes: its tools, its MCP connectors, its resources and prompts, its scopes and whether its calls are audited are its own')}
     >
-      <RefSelect refField={field('server')} value={b.mcp.server} disabled={readOnly} onChange={(v) => set({ server: v })} />
+      <RefSelect refField={field('server')} value={b.mcp.server} disabled={readOnly} onChange={(v) => set({ server: v })} onNew={newEntity(field('server'), (id) => set({ server: id }))} />
     </Field>
   );
 }
@@ -137,7 +170,7 @@ const optionsOf = (s) =>
       })
   );
 
-function ChannelForm({ ch, onChange, onRemove, connection, readOnly }) {
+function ChannelForm({ ch, onChange, onRemove, connection, readOnly, onNew }) {
   const set = (patch) => onChange({ ...ch, ...patch });
   const [options, setOptions] = useState(optionsText(ch.options));
   return (
@@ -157,7 +190,7 @@ function ChannelForm({ ch, onChange, onRemove, connection, readOnly }) {
           <Input value={ch.name} mono disabled={readOnly} onChange={(v) => set({ name: v })} />
         </Field>
         <Field label={tr('Broker connection')}>
-          <RefSelect refField={connection} value={ch.connection} disabled={readOnly} onChange={(v) => set({ connection: v || '' })} />
+          <RefSelect refField={connection} value={ch.connection} disabled={readOnly} onChange={(v) => set({ connection: v || '' })} onNew={onNew} />
         </Field>
       </div>
       <Field label={tr('Description')}>
@@ -197,7 +230,7 @@ function ChannelForm({ ch, onChange, onRemove, connection, readOnly }) {
   );
 }
 
-function EventsForm({ b, set, refs, readOnly }) {
+function EventsForm({ b, set, refs, readOnly, newEntity }) {
   const channels = b.events.channels;
   const connection = refs.find((r) => r.field === 'connection');
   const setChannel = (i, ch) => set({ channels: channels.map((x, j) => (j === i ? ch : x)) });
@@ -205,7 +238,15 @@ function EventsForm({ b, set, refs, readOnly }) {
     <>
       <div className="muted small">{tr('Each channel publishes to and consumes from a broker connection, over HTTP, Server-Sent Events and websockets.')}</div>
       {channels.map((ch, i) => (
-        <ChannelForm key={i} ch={ch} connection={connection} readOnly={readOnly} onChange={(x) => setChannel(i, x)} onRemove={() => set({ channels: channels.filter((_, j) => j !== i) })} />
+        <ChannelForm
+          key={i}
+          ch={ch}
+          connection={connection}
+          readOnly={readOnly}
+          onChange={(x) => setChannel(i, x)}
+          onRemove={() => set({ channels: channels.filter((_, j) => j !== i) })}
+          onNew={newEntity(connection, (id) => set((x) => ({ channels: x.channels.map((y, j) => (j === i ? { ...y, connection: id } : y)) })))}
+        />
       ))}
       {!readOnly && (
         <button className="btn sm" style={{ alignSelf: 'flex-start' }} onClick={() => set({ channels: [...channels, { ...newChannel(), name: `channel-${channels.length + 1}` }] })}>
@@ -218,11 +259,20 @@ function EventsForm({ b, set, refs, readOnly }) {
 
 const FORMS = { ai: AiForm, mcp: McpForm, events: EventsForm };
 
-function TypedBackendModal({ value, refs, onSave, onClose, readOnly }) {
+function TypedBackendModal({ value, refs, onSave, onClose, onReload, readOnly }) {
   const [b, setB] = useState(value);
   const Form = FORMS[b.kind];
-  const set = (patch) => setB((x) => ({ ...x, [x.kind]: { ...x[x.kind], ...patch } }));
+  // a patch, or a function of the configuration as it is
+  const set = (patch) => setB((x) => ({ ...x, [x.kind]: { ...x[x.kind], ...(typeof patch === 'function' ? patch(x[x.kind]) : patch) } }));
+  // a shared entity created for a field, then chosen once the choices know it
+  const creatable = useSharedEntityCreation(readOnly);
+  const [creating, setCreating] = useState(null);
+  const newEntity = (refField, choose) => {
+    const kind = refField && creatable(refField.type);
+    return kind ? () => setCreating({ refField, kind, choose }) : null;
+  };
   return (
+    <>
     <Modal
       title={tr('Backend — {0}', [tr(API_TYPE_META[b.kind].label)])}
       onClose={onClose}
@@ -243,8 +293,21 @@ function TypedBackendModal({ value, refs, onSave, onClose, readOnly }) {
       <Field label={tr('Name')}>
         <Input value={b.name} disabled={readOnly} onChange={(v) => setB((x) => ({ ...x, name: v }))} />
       </Field>
-      <Form b={b} set={set} refs={refs} readOnly={readOnly} />
+      <Form b={b} set={set} refs={refs} readOnly={readOnly} newEntity={newEntity} />
     </Modal>
+    {creating && (
+      <NewSharedEntityModal
+        refField={creating.refField}
+        kind={creating.kind}
+        onClose={() => setCreating(null)}
+        onCreated={async (id) => {
+          await onReload?.();
+          creating.choose(id);
+          setCreating(null);
+        }}
+      />
+    )}
+    </>
   );
 }
 
@@ -339,7 +402,7 @@ export function TypedBackendsTab({ draft, setDraft, readOnly }) {
       {refs.data && !refs.data.some((x) => x.options.length) && (
         <Callout kind="info">{tr('Nothing of the gateway is usable by these backends in the workspace yet.')}</Callout>
       )}
-      {editing && <TypedBackendModal value={editing} refs={refs.data || []} readOnly={readOnly} onSave={save} onClose={() => setEditing(null)} />}
+      {editing && <TypedBackendModal value={editing} refs={refs.data || []} readOnly={readOnly} onSave={save} onClose={() => setEditing(null)} onReload={refs.reload} />}
     </div>
   );
 }

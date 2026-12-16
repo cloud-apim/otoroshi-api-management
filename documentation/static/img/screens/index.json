@@ -220,6 +220,10 @@
     "title": "AI inference API — its backend: the providers and the models of the gateway it serves, its presets"
   },
   {
+    "file": "console-backend-new-entity.png",
+    "title": "AI inference API — a provider created from its backend: a shared entity of the workspace, from the template of the gateway, published at once and chosen"
+  },
+  {
     "file": "console-api-public.png",
     "title": "API — its public endpoints: what is called without a credential (GET /models of an AI inference API), and the limits of their callers"
   },

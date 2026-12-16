@@ -50,6 +50,17 @@ by a workspace (**Workspace settings › Gateway entities**); or the workspace c
 [shared entities](../concepts/shared-resources.mdx), written to the gateway when published. A backend
 picks among these only: the validation refuses any other.
 
+**Created from the backend.** Under each choice of a backend — its providers, its models of each kind,
+its presets, its MCP virtual server, the broker connection of a channel — **New provider**, **New
+MCP virtual server**, **New broker connection**… creates one there: a shared entity of the workspace,
+from the template of the gateway for its kind, named, its YAML completed (the connection of a
+provider, its key — a vault reference rather than in clear), **published at once** — written to the
+gateway — and checked in the backend. Its versions and later changes are in **Shared resources**.
+Offered to the producers and the administrators of the workspace, when it allows shared resources and
+does not exclude the kind.
+
+![A provider created from the backend of an AI inference API](/img/screens/console-backend-new-entity.png)
+
 ![The AI providers of the gateway, made usable by a workspace](/img/screens/console-ws-entities-ai.png)
 
 ## From creation to the portal

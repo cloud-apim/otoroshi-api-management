@@ -139,7 +139,7 @@ afterAll(async () => {
   await browser?.close();
   if (!ready) return;
   try {
-    for (const id of [state.apiId, state.createdApiId].filter(Boolean)) await call('DELETE', ws(`/apis/${id}`));
+    for (const id of [state.apiId, state.createdApiId, state.aiApiId].filter(Boolean)) await call('DELETE', ws(`/apis/${id}`));
     await call('DELETE', `/workspaces/${WS}`);
     if (state.consumerId) await call('DELETE', `/users/${state.consumerId}`).catch(() => null);
   } catch (e) {
@@ -259,6 +259,53 @@ describe.skipIf(!ready)('the console', () => {
     await call('DELETE', ws(`/dictionaries/${d.id}`));
     expect(page.problems).toEqual([]);
     await context.close();
+  });
+
+  test('a provider created from the backend of an AI API: a shared entity, published at once, chosen', async () => {
+    const kinds = await call('GET', ws('/shared-entity-kinds')).catch(() => []);
+    // the LLM extension on the gateway: its providers are a kind the workspace may create
+    if (!kinds.some((k) => k.type === 'ai-gateway.extensions.cloud-apim.com/providers' && !k.excluded)) return;
+    const ai = await call('POST', ws('/apis'), { name: 'Oracle', type: 'ai', domain: `oracle-${RUN}.oto.tools`, contextPath: '/v1' });
+    state.aiApiId = ai.id;
+    const context = await browser.createBrowserContext();
+    const page = await watchedPage(context);
+    await go(page, '/backoffice/');
+    await page.type('input[type=email]', 'admin@otoroshi.io');
+    await page.type('input[type=password]', 'password');
+    await click(page, 'Sign in');
+    await page.waitForFunction(() => location.pathname.startsWith('/backoffice/ws/'), { timeout: 15000 });
+    await go(page, `/backoffice/ws/${WS}/apis/${ai.id}/backends`);
+    await click(page, 'edit');
+    const dialogs = () => page.evaluate(() => [...document.querySelectorAll('.modal h2')].map((h) => h.innerText.trim()));
+    // Escape closes the dialog on top only: the backend being edited stays
+    await click(page, 'New provider');
+    expect(await dialogs()).toEqual(['Backend — AI inference', 'New provider']);
+    await page.keyboard.press('Escape');
+    await settle();
+    expect(await dialogs()).toEqual(['Backend — AI inference']);
+    await click(page, 'New provider');
+    // its name has the focus
+    await page.waitForFunction(() => document.activeElement?.closest('.modal') === document.querySelectorAll('.modal')[1], { timeout: 10000 });
+    await page.keyboard.type(`Oracle provider ${RUN}`);
+    // the template of the gateway loaded in the editor, its key written in clear: said
+    await page.waitForFunction(() => document.body.innerText.includes('kept in clear'), { timeout: 15000 });
+    await click(page, 'Create and publish');
+    await page.waitForFunction(() => document.querySelectorAll('.modal').length === 1, { timeout: 15000 });
+    // chosen in the backend, its name among the providers
+    await page.waitForFunction((name) => [...document.querySelectorAll('.modal label')].some((l) => l.innerText.includes(name) && l.querySelector('input:checked')), { timeout: 15000 }, `Oracle provider ${RUN}`);
+    await click(page, 'Save', '.modal button');
+    await click(page, 'Save draft');
+    await page.waitForFunction(() => !document.body.innerText.includes('Saving…'), { timeout: 15000 });
+    await settle(800);
+    const entity = (await call('GET', ws('/shared-resources'))).find((r) => r.name === `Oracle provider ${RUN}`);
+    expect(entity).toMatchObject({ kind: 'gateway-entity', entity_type: 'ai-gateway.extensions.cloud-apim.com/providers', last_version: 1 });
+    expect((await call('GET', ws(`/apis/${ai.id}`))).draft.backends[0].ai.providers).toEqual([entity.id]);
+    expect(page.problems).toEqual([]);
+    await context.close();
+    // nothing references it once the API is gone: deleted, from the gateway too
+    await call('DELETE', ws(`/apis/${ai.id}`));
+    state.aiApiId = null;
+    await call('DELETE', ws(`/shared-resources/${entity.id}`));
   });
 
   test('the console speaks French', async () => {

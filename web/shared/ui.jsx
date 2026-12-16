@@ -282,12 +282,26 @@ export function Setting({ label, help, children }) {
 
 // ---------------------------------------------------------------- overlays
 
-export function Modal({ title, onClose, children, footer, size = '' }) {
+// the dialogs and drawers open, the last one on top: Escape closes that one only — a dialog opened from
+// another one (a shared entity created from the backend being edited) leaves the other open
+const layers = [];
+function useEscape(onClose) {
+  const close = useRef(onClose);
+  close.current = onClose;
   useEffect(() => {
-    const on = (e) => e.key === 'Escape' && onClose?.();
+    const me = {};
+    layers.push(me);
+    const on = (e) => e.key === 'Escape' && layers[layers.length - 1] === me && close.current?.();
     window.addEventListener('keydown', on);
-    return () => window.removeEventListener('keydown', on);
-  }, [onClose]);
+    return () => {
+      window.removeEventListener('keydown', on);
+      layers.splice(layers.indexOf(me), 1);
+    };
+  }, []);
+}
+
+export function Modal({ title, onClose, children, footer, size = '' }) {
+  useEscape(onClose);
   return (
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose?.()}>
       <div className={`modal ${size}`} role="dialog" aria-modal="true" aria-label={typeof title === 'string' ? title : undefined}>
@@ -305,11 +319,7 @@ export function Modal({ title, onClose, children, footer, size = '' }) {
 }
 
 export function Drawer({ title, onClose, children, footer, subtitle }) {
-  useEffect(() => {
-    const on = (e) => e.key === 'Escape' && onClose?.();
-    window.addEventListener('keydown', on);
-    return () => window.removeEventListener('keydown', on);
-  }, [onClose]);
+  useEscape(onClose);
   return (
     <>
       <div className="drawer-overlay" onClick={onClose} />

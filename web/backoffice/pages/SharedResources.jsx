@@ -233,7 +233,7 @@ export function SharedResourcePage({ id }) {
 
 // the text of an entity in the editor, and back
 const textOf = (value, format) => (format === 'yaml' ? YAML.stringify(value) : JSON.stringify(value, null, 2));
-function parse(text, format) {
+export function parse(text, format) {
   try {
     const v = format === 'yaml' ? YAML.parse(text) : JSON.parse(text);
     if (!v || typeof v !== 'object' || Array.isArray(v)) return { error: tr('the entity is an object') };
@@ -244,7 +244,7 @@ function parse(text, format) {
 }
 // fields that look like a secret, written in clear
 const SECRET = /secret|password|private_?key|token|apikey/i;
-function clearSecrets(value, path = '') {
+export function clearSecrets(value, path = '') {
   if (!value || typeof value !== 'object') return [];
   return Object.entries(value).flatMap(([k, v]) => {
     const at = path ? `${path}.${k}` : k;
