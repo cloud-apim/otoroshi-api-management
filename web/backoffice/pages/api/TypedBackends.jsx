@@ -15,7 +15,7 @@ const OPERATIONS = ['publish', 'subscribe', 'request'];
 
 export function newTypedBackend(kind) {
   const base = { id: rid('backend'), name: 'backend', kind };
-  if (kind === 'ai') return { ...base, ai: { providers: [], embeddingModels: [], imageModels: [], audioModels: [], moderationModels: [], ocrModels: [], decisionModels: [], contexts: [], mcpServer: null, responseHeaders: false } };
+  if (kind === 'ai') return { ...base, ai: { providers: [], embeddingModels: [], imageModels: [], audioModels: [], moderationModels: [], ocrModels: [], decisionModels: [], contexts: [], responseHeaders: false } };
   if (kind === 'mcp') return { ...base, mcp: { server: null } };
   return { ...base, events: { channels: [newChannel()] } };
 }
@@ -67,7 +67,7 @@ function RefChecklist({ refField, value = [], onChange, disabled }) {
   );
 }
 
-function RefSelect({ refField, value, onChange, disabled, optional = false }) {
+function RefSelect({ refField, value, onChange, disabled }) {
   const options = refField?.options || [];
   if (!options.length && !value) return <NothingUsable label={refField?.label || 'entity'} />;
   const known = options.some((o) => o.id === value);
@@ -77,7 +77,7 @@ function RefSelect({ refField, value, onChange, disabled, optional = false }) {
       disabled={disabled}
       onChange={(v) => onChange(v || null)}
       options={[
-        ...(optional || !value ? [{ value: '', label: optional ? tr('none') : tr('choose…') }] : []),
+        ...(!value ? [{ value: '', label: tr('choose…') }] : []),
         ...options.map((o) => ({ value: o.id, label: `${o.name}${o.scope === 'shared' ? ` (${tr('shared')})` : ''}` })),
         ...(value && !known ? [{ value, label: `${value} — ${tr('not usable in the workspace')}` }] : []),
       ]}
@@ -105,9 +105,6 @@ function AiForm({ b, set, refs, readOnly }) {
       </details>
       <Field label={tr('Presets')} hint={tr('a request applies one with its "context" field; GET …/contexts lists them')}>
         <RefChecklist refField={field('contexts')} value={c.contexts || []} disabled={readOnly} onChange={(v) => set({ contexts: v })} />
-      </Field>
-      <Field label={tr('Tools on …/mcp')} hint={tr('an MCP virtual server of the gateway, served beside the models with the same API keys')}>
-        <RefSelect refField={field('mcpServer')} value={c.mcpServer} optional disabled={readOnly} onChange={(v) => set({ mcpServer: v })} />
       </Field>
       <Switch checked={c.responseHeaders} disabled={readOnly} onChange={(v) => set({ responseHeaders: v })} label={tr('The model, provider, tokens and cost of each call in headers of its response')} />
     </>
@@ -259,7 +256,6 @@ function summaryOf(b, refs) {
     return [
       c.providers.map((id) => name('providers', id)).join(', ') || tr('no provider'),
       ...['embeddingModels', 'imageModels', 'audioModels', 'moderationModels', 'ocrModels', 'decisionModels', 'contexts'].filter((f) => (c[f] || []).length).map((f) => `${c[f].length} ${tr(refs.find((r) => r.field === f)?.label || f)}`),
-      ...(c.mcpServer ? [`${tr('tools on …/mcp')}: ${name('mcpServer', c.mcpServer)}`] : []),
     ];
   if (b.kind === 'mcp') return [c.server ? name('server', c.server) : tr('no MCP virtual server')];
   return c.channels.map((ch) => `${ch.name} (${ch.operations.map(tr).join(', ')})`);

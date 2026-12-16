@@ -217,7 +217,7 @@
   },
   {
     "file": "console-ai-backend.png",
-    "title": "AI inference API — its backend: the providers and the models of the gateway it serves, its presets, the MCP server of its tools"
+    "title": "AI inference API — its backend: the providers and the models of the gateway it serves, its presets"
   },
   {
     "file": "console-api-public.png",

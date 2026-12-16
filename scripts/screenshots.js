@@ -413,7 +413,7 @@ async function consoleTour(page) {
       page,
       `console-${type}-backend`,
       {
-        ai: 'AI inference API — its backend: the providers and the models of the gateway it serves, its presets, the MCP server of its tools',
+        ai: 'AI inference API — its backend: the providers and the models of the gateway it serves, its presets',
         mcp: 'MCP server — its backend: an MCP virtual server of the gateway, its tools and connectors its own',
         events: 'Event broker proxy — its backend: its channels, their operations, their broker connection and their options',
       }[type],

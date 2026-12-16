@@ -22,9 +22,9 @@ describe('the documents of the apis of the extensions', () => {
     const spec = aiOpenapi(d, api, BASE);
     expect(spec.servers).toEqual([{ url: BASE, description: 'Otoroshi gateway' }]);
     expect(Object.keys(spec.paths).sort()).toEqual(
-      ['/chat/completions', '/responses', '/open-responses', '/oai-responses', '/messages', '/messages/count_tokens', '/embeddings', '/images/generations', '/images/edits', '/audio/speech', '/audio/transcriptions', '/audio/translations', '/moderations', '/ocr', '/systemone', '/decisions', '/mcp', '/models', '/contexts', '/providers', '/model-capabilities'].sort()
+      ['/chat/completions', '/responses', '/open-responses', '/oai-responses', '/messages', '/messages/count_tokens', '/embeddings', '/images/generations', '/images/edits', '/audio/speech', '/audio/transcriptions', '/audio/translations', '/moderations', '/ocr', '/systemone', '/decisions', '/models', '/contexts', '/providers', '/model-capabilities'].sort()
     );
-    expect(spec.tags.map((t) => t.name)).toEqual(['Text', 'Embeddings', 'Images', 'Audio', 'Moderation', 'Documents', 'Decisions', 'Tools', 'Discovery']);
+    expect(spec.tags.map((t) => t.name)).toEqual(['Text', 'Embeddings', 'Images', 'Audio', 'Moderation', 'Documents', 'Decisions', 'Discovery']);
     // the providers serve the text formats; no embedding model yet: said
     expect(spec.paths['/chat/completions'].post.description).not.toContain('answers 404');
     expect(spec.paths['/embeddings'].post.description).toContain('This API has no embedding model yet');

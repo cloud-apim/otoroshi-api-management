@@ -30,9 +30,8 @@ export const BACKEND_REFERENCES = {
     { field: 'moderationModels', type: `${AI_GROUP}/moderation-models`, label: 'moderation models', plugin: 'moderation_model_refs' },
     { field: 'ocrModels', type: `${AI_GROUP}/ocr-models`, label: 'OCR models', plugin: 'ocr_model_refs' },
     { field: 'decisionModels', type: `${AI_GROUP}/decision-models`, label: 'decision models', plugin: 'decision_model_refs' },
-    // the presets a request applies by its "context" field, and the tools served on …/mcp
+    // the presets a request applies by its "context" field
     { field: 'contexts', type: `${AI_GROUP}/prompt-contexts`, label: 'presets', plugin: 'context_refs', notAModel: true },
-    { field: 'mcpServer', type: `${AI_GROUP}/mcp-virtual-servers`, label: 'MCP virtual server', plugin: 'mcp_server_ref', single: true, notAModel: true },
   ],
   // everything an MCP server serves is the virtual server's: its tools, connectors, resources, prompts,
   // scopes, audit
@@ -67,7 +66,6 @@ export function typedConfig(kind, c = {}) {
         ocrModels: ids(c.ocrModels),
         decisionModels: ids(c.decisionModels),
         contexts: ids(c.contexts),
-        mcpServer: text(c.mcpServer).trim() || null,
         // the model, provider, tokens and cost of each call, in headers of its response
         responseHeaders: c.responseHeaders === true,
       };
@@ -138,6 +136,8 @@ export function backendPlugin(b) {
     case 'ai':
       return slot({
         ...Object.fromEntries(BACKEND_REFERENCES.ai.map((r) => [r.plugin, r.single ? c[r.field] || null : c[r.field] || []])),
+        // tools are the MCP servers' (an api of their own): the plugin of an AI inference API serves none
+        mcp_server_ref: null,
         response_headers: !!c.responseHeaders,
       });
     case 'mcp':

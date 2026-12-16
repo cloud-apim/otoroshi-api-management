@@ -54,6 +54,14 @@ describe('the plugin of a backend', () => {
     ]);
   });
 
+  test('an AI inference proxy serves no tools: they are an MCP server, an api of its own', () => {
+    // a draft written when its backend could name a virtual server for …/mcp
+    const b = normalizeDraft({ type: 'ai', backends: [{ kind: 'ai', ai: { providers: ['p'], mcpServer: 'srv' } }] }).backends[0];
+    expect(b.ai).not.toHaveProperty('mcpServer');
+    expect(backendPlugin(b).config.mcp_server_ref).toBeNull();
+    expect(backendReferences(b).map((r) => r.type)).toEqual(['ai-gateway.extensions.cloud-apim.com/providers']);
+  });
+
   test('an MCP server: its virtual server, nothing inline', () => {
     const b = normalizeDraft({ type: 'mcp', backends: [{ kind: 'mcp', mcp: { server: 'srv', tools: ['ignored'] } }] }).backends[0];
     expect(b.mcp).toEqual({ server: 'srv' });

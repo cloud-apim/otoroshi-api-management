@@ -331,11 +331,16 @@ export async function getSnapshot(apiId, idOrNumber) {
   return rows[0];
 }
 
+// a snapshot compared with the draft through the model of today, as the draft is read: a field the
+// model no longer has, or a new one at its default, is not a change — nor what an older snapshot
+// lacks and composeDraft always gives (no shared resource, no policy group)
+const comparableSnapshot = (content) => ({ ...content, policyGroups: content?.policyGroups || {}, sharedResources: content?.sharedResources || {}, draft: normalizeDraft(content?.draft || {}) });
+
 export async function pendingChanges(api) {
   const last = await lastSnapshot(api.id);
   const current = await composeDraft(api);
   if (!last) return { snapshot: null, changes: null, hasChanges: true };
-  const changes = diff(last.content, current);
+  const changes = diff(comparableSnapshot(last.content), current);
   return { snapshot: { id: last.id, number: last.number }, changes, hasChanges: changes.length > 0 };
 }
 
@@ -344,7 +349,7 @@ export async function publish(ctx, api, { comment = '' } = {}) {
   const validation = await validateWithMetadata(api.workspace_id, content.draft, { apiId: api.id });
   if (!validation.ok) throw badRequest('the draft has errors, it cannot be published', validation);
   const last = await lastSnapshot(api.id);
-  if (last && diff(last.content, content).length === 0) throw conflict('nothing to publish: the draft is identical to the last snapshot');
+  if (last && diff(comparableSnapshot(last.content), content).length === 0) throw conflict('nothing to publish: the draft is identical to the last snapshot');
   const number = (last?.number || 0) + 1;
   const id = newId('snap');
   const rows = await db`insert into api_snapshots (id, api_id, number, content, comment, published_by)

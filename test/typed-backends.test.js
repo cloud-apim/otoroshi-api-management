@@ -226,6 +226,22 @@ describe('the backends of the apis of the extensions', () => {
     const flow = entity.flows.find((f) => f.id === route.flow_ref);
     expect(flow.plugins.map((p) => p.plugin.split('.').pop())).toContain('OpenAiCompatApi');
     expect(flow.plugins.find((p) => p.plugin.endsWith('OpenAiCompatApi')).config.language_model_refs).toEqual([ids.provider]);
+    // the plugin of an AI inference API serves no tools: they are an MCP server, an api of its own
+    expect(flow.plugins.find((p) => p.plugin.endsWith('OpenAiCompatApi')).config.mcp_server_ref ?? null).toBeNull();
+  });
+
+  test.skipIf(!served('ai'))('a snapshot of an older model: what it has the model no longer has, or lacks, is no change to publish', async () => {
+    const { db } = await import('../server/db/index.js');
+    const [snap] = await db`select id, content from api_snapshots where api_id = ${apis.ai.id} order by number desc limit 1`;
+    const { sharedResources, ...older } = snap.content;
+    older.draft.backends[0].ai.mcpServer = null;
+    await db`update api_snapshots set content = ${older} where id = ${snap.id}`;
+    try {
+      expect((await ok('GET', `/workspaces/${WS}/apis/${apis.ai.id}`)).pending_changes.hasChanges).toBe(false);
+      expect((await call('POST', `/workspaces/${WS}/apis/${apis.ai.id}/publish`, { comment: 'nothing' })).status).toBe(409);
+    } finally {
+      await db`update api_snapshots set content = ${snap.content} where id = ${snap.id}`;
+    }
   });
 });
 
@@ -264,7 +280,7 @@ describe('on the portal: a reference for each type, tried with a subscription', 
     expect(view).toMatchObject({ type: 'ai', has_openapi: true });
     expect(view.endpoints.map((e) => [e.kind, e.url])).toEqual([['ai', `${view.base_url}`]]);
     const spec = (await portal('GET', `/apis/${apis.ai.id}/openapi`)).body;
-    expect(Object.keys(spec.paths)).toHaveLength(21);
+    expect(Object.keys(spec.paths)).toHaveLength(20);
     expect(spec.paths['/chat/completions'].post.description).not.toContain('answers 404');
     expect(spec.servers[0].url).toBe(view.endpoints[0].url);
     expect(Object.keys(spec.components.securitySchemes)).toContain('gateway-api-key');

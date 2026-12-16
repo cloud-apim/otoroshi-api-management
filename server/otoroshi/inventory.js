@@ -35,7 +35,7 @@ export const INVENTORY = [
   // the LLM extension (otoroshi-llm-extension), when the gateway has it
   { kind: 'AiProvider', group: 'ai-gateway.extensions.cloud-apim.com', treatment: 'consumed', how: 'a provider of a backend of an AI inference api (`OpenAiCompatApi`), referenced, never written' },
   { kind: 'McpConnector', group: 'ai-gateway.extensions.cloud-apim.com', treatment: 'consumed', how: 'referenced in the configuration of a plugin of a flow of an api (an AI or MCP api), never written' },
-  { kind: 'McpVirtualServer', group: 'ai-gateway.extensions.cloud-apim.com', treatment: 'consumed', how: 'the server an MCP api exposes (`McpRespEndpoint`), or an AI inference api serves on …/mcp, referenced, never written' },
+  { kind: 'McpVirtualServer', group: 'ai-gateway.extensions.cloud-apim.com', treatment: 'consumed', how: 'the server an MCP api exposes (`McpRespEndpoint`), referenced, never written' },
   { kind: 'A2AServer', group: 'ai-gateway.extensions.cloud-apim.com', treatment: 'consumed', how: 'referenced in the configuration of a plugin of a flow of an api (an AI or MCP api), never written' },
   { kind: 'EmbeddingModel', group: 'ai-gateway.extensions.cloud-apim.com', treatment: 'consumed', how: 'an embedding model of a backend of an AI inference api (`OpenAiCompatApi`), referenced, never written' },
   { kind: 'ImageModel', group: 'ai-gateway.extensions.cloud-apim.com', treatment: 'consumed', how: 'an image model of a backend of an AI inference api, referenced, never written' },

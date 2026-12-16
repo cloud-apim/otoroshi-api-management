@@ -25,8 +25,10 @@ entities**):
   OpenAI-compatible endpoint…) and its model by default: what answers the text formats;
 - the models of the other kinds: **embedding**, **image**, **audio**, **moderation**, **OCR** and
   **decision** models;
-- **presets** (prompt contexts): messages a request applies by naming them;
-- an **MCP virtual server**, for the tools the API serves to MCP clients on `…/mcp`.
+- **presets** (prompt contexts): messages a request applies by naming them.
+
+Tools for MCP clients are not served by an AI inference API: they are an
+[MCP server](./mcp-servers.mdx), an API of its own.
 
 A provider of the gateway carries what the extension knows of it: the guardrails, the caches, the
 fallbacks, the budgets of the platform. The product does not repeat them; it decides who calls, under
@@ -55,7 +57,6 @@ serves every path under it, every method.
 | Providers | the providers of the text formats; a call picks one with the model `<provider>/<model>`, the first one otherwise |
 | Embedding, image, audio, moderation, OCR, decision models | the models of the other endpoints; an endpoint without models answers `404` |
 | Presets | the prompt contexts a request applies with its `context` field |
-| MCP virtual server | the tools served to MCP clients on `…/mcp`, with the same keys |
 | Response headers | the model, the provider, the tokens and the cost of each call, in headers of its response |
 
 ![The backend of an AI inference API](/img/screens/console-ai-backend.png)
@@ -73,7 +74,6 @@ Under its base URL, every endpoint of the LLM extension — grouped as the AI St
 | Moderation | `POST /moderations` |
 | Documents | `POST /ocr` (a document by its URL, or a file) |
 | Decisions | `POST /systemone` · `POST /decisions` (the OpenAI format) |
-| Tools | `POST /mcp` — the MCP virtual server of the backend |
 | Discovery | `GET /models` (`?enriched=`, `?kind=`, `?endpoint=`, `?has_cost=`, `?raw=`) · `GET /contexts` · `GET /providers` · `GET /model-capabilities` |
 
 ```js
