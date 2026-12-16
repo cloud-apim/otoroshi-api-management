@@ -89,3 +89,50 @@ describe('a subscription with its own access', () => {
     expect(overridesProblems({ access: { channels: { mode: 'all' } } }, eventsDraft())).toEqual([]);
   });
 });
+
+describe('a subscription with its own limits', () => {
+  const plan = { rateLimit: { enabled: true, calls: 10, windowMs: 1000 }, quota: { daily: 100, monthly: null }, toolsQuota: { perDay: 50 }, eventsQuota: { published: { perDay: 10 } } };
+
+  test('its rate limit and quotas: its own, its plan’s for the other, on the subscription', async () => {
+    const { ownLimits } = await import('../server/domain/subscription-overrides.js');
+    const { rateLimitingFor } = await import('../server/otoroshi/projection.js');
+    expect(ownLimits(plan, {})).toBeNull();
+    expect(ownLimits(plan, { rateLimit: { calls: 2, windowMs: 60000 } })).toEqual({ rateLimit: { enabled: true, calls: 2, windowMs: 60000 }, quota: plan.quota });
+    expect(rateLimitingFor(ownLimits(plan, { quota: { daily: 5 } })).strategy).toMatchObject({ windowDurationMs: 1000, quota: { window: 10, daily: 5 } });
+  });
+
+  test('its quotas of tool calls and of events, and its AI budget, on its keys', async () => {
+    const { limitsMetadata, ownBudgetId } = await import('../server/domain/subscription-overrides.js');
+    expect(limitsMetadata({ id: 'sub_1', overrides: { toolsQuota: { perMinute: 5 } } }, 'mcp')).toEqual({ mcp_tools_quota: 'per_minute=5,per_day=0,per_month=0' });
+    expect(limitsMetadata({ id: 'sub_1', overrides: { eventsQuota: { published: { perDay: 3 }, consumed: { perMonth: 9 } } } }, 'events')).toEqual({
+      event_brokers_quota: 'published.per_minute=0,published.per_day=3,published.per_month=0,consumed.per_minute=0,consumed.per_day=0,consumed.per_month=9',
+    });
+    expect(limitsMetadata({ id: 'sub_1', overrides: { aiBudget: { usd: 5, period: 'day' } } }, 'ai')).toEqual({ ai_budget_ref: ownBudgetId('sub_1') });
+    // a part of another type writes nothing
+    expect(limitsMetadata({ id: 'sub_1', overrides: { aiBudget: { usd: 5 } } }, 'events')).toEqual({});
+  });
+
+  test('what is wrong: a part of another type, a plan without the quota its plugin counts, bad numbers', () => {
+    const ai = normalizeDraft({ ...defaultDraft({ type: 'ai' }), plans: [defaultPlan()] });
+    expect(overridesProblems({ toolsQuota: { perDay: 5 } }, ai, ai.plans[0])).toEqual(['quotas of tool calls are for a subscription to an MCP server']);
+    expect(overridesProblems({ aiBudget: {} }, ai, ai.plans[0])).toEqual(['its AI budget says neither tokens nor dollars']);
+    expect(overridesProblems({ rateLimit: { calls: 0 } }, ai, ai.plans[0])).toEqual(['its rate limit is a number of calls, more than zero, over a window']);
+    const mcp = normalizeDraft({ ...defaultDraft({ type: 'mcp' }), plans: [defaultPlan()] });
+    expect(overridesProblems({ toolsQuota: { perDay: 5 } }, mcp, mcp.plans[0])).toEqual(['its plan has no quota of tool calls: give it one, its subscriptions may then have their own']);
+    expect(overridesProblems({ toolsQuota: { perDay: 5 } }, mcp, { ...mcp.plans[0], toolsQuota: { perDay: 50 } })).toEqual([]);
+  });
+
+  test('its own AI budget: derived for it alone; what the portal says of its limits', async () => {
+    const { ownBudget, ownLimitsSummary } = await import('../server/domain/subscription-overrides.js');
+    const { derivedBudget } = await import('../server/domain/ai-budgets.js');
+    const sub = { id: 'sub_1', overrides: { aiBudget: { usd: 5, period: 'week', action: 'soft' } } };
+    const api = { id: 'api_1', name: 'A', version: '1.0.0' };
+    const b = ownBudget(sub, api, derivedBudget(api, { id: 'p', name: 'P', aiBudget: { mode: 'described', usd: 5 } }, {}), { apim_subscription_id: 'sub_1' });
+    expect(b).toMatchObject({ id: 'apim_budget_sub_1', limits: { total_usd: 5 }, duration: { value: 7, unit: 'day' }, action_on_exceed: { mode: 'soft' }, metadata: { apim_subscription_id: 'sub_1' } });
+    expect(ownLimitsSummary({})).toBeNull();
+    expect(ownLimitsSummary({ rateLimit: { calls: 2, windowMs: 60000 }, aiBudget: { tokens: 10 } })).toEqual({
+      rate_limit: { calls: 2, window_ms: 60000 },
+      ai_budget: { mode: 'described', period: 'month', tokens: 10, usd: null, blocking: true },
+    });
+  });
+});

@@ -93,6 +93,14 @@ label only. At request time the product checks that the plan is published and su
 to the requester, that the usage statement and the terms are given when asked, that a `client_id`
 is declared for token-based plans, and that the application has no open subscription to that plan.
 
+### Its own access and limits
+
+A subscription has the access and the limits of its plan, or some of its own: the models, the tools and
+scopes, the channels its keys may use ([access](./plans.mdx#what-the-keys-of-an-api-of-an-extension-may-use)), its
+rate limit and quotas, its AI budget, its quotas of tool calls and events
+([limits](./plans.mdx#a-subscription-with-limits-of-its-own)) — the panel of the subscription, or
+`PUT …/subscriptions/<sub>/overrides`.
+
 ### Granted from the console
 
 A producer or an administrator **subscribes an application themselves**, for a consumer or for

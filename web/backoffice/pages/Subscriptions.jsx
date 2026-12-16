@@ -12,6 +12,7 @@ import { GrantDialog } from './Grant.jsx';
 import { termText } from './api/Plans.jsx';
 import { OtoroshiLink } from '../otoroshi.jsx';
 import { ACCESS_PARTS, SubscriptionAccess } from './api/Access.jsx';
+import { SubscriptionLimits } from './api/Limits.jsx';
 
 // a field whose value is written in hard on its definition
 const isFixed = (f) => f?.value !== undefined && f?.value !== null && f?.value !== '';
@@ -459,6 +460,20 @@ export function SubscriptionDrawer({ id, onClose, onChanged }) {
                   {tr('What its keys may use: as its plan, or its own — written on its keys and enforced by the gateway.')}
                 </p>
                 <SubscriptionAccess key={JSON.stringify(s.overrides || {})} sub={s} view={s.access} type={s.api_type} canManage={s.can_manage} onSaved={state.reload} />
+              </div>
+            )}
+
+            {/* its limits: its plan's, or its own — rate limit and quotas, AI budget, tool calls, events */}
+            {s.limits && (
+              <div className="panel col gap-6">
+                <div className="label">{tr('Limits')}</div>
+                <p className="faint small" style={{ margin: 0 }}>
+                  {tr('Its rate limit and quotas, and those of its type: as its plan, or its own — the partner whose contract says more.')}
+                </p>
+                {s.projection?.warning === 'own_limits_ignored' && (
+                  <Callout kind="warning">{tr('The gateway does not keep the rate limit and quotas of a subscription: its keys have its plan’s. It needs an Otoroshi that reads them (known limitations).')}</Callout>
+                )}
+                <SubscriptionLimits key={JSON.stringify(s.overrides || {})} sub={s} view={s.limits} type={s.api_type} canManage={s.can_manage} onSaved={state.reload} />
               </div>
             )}
 

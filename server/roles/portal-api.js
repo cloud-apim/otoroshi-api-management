@@ -18,7 +18,7 @@ import { aiOpenapi, endpointKey, eventsAsyncapi, pluginEndpoints, typedEndpoints
 import { budgetSummary } from '../domain/ai-budgets.js';
 import { typedQuotaSummary } from '../domain/typed-quotas.js';
 import { accessSummary } from '../domain/plan-access.js';
-import { accessView } from '../domain/subscription-overrides.js';
+import { accessView, ownLimitsSummary } from '../domain/subscription-overrides.js';
 import { runningDraft } from '../domain/subscription-fields.js';
 import { gatewaySettings, oto } from '../otoroshi/client.js';
 import { open as openSecret } from '../domain/secrets.js';
@@ -454,7 +454,14 @@ r.get('/applications/:app', async ({ ctx, params }) => {
     return accessView((draft?.plans || []).find((p) => p.id === s.plan_id), s.overrides, draft?.type).summary;
   };
   const withCreds = await Promise.all(
-    subs.map(async ({ overrides, ...s }) => ({ ...s, credentials: await subscriptions.credentialsOf(s.id), renewal: await subscriptions.renewalState(s), access: await accessOf({ ...s, overrides }) }))
+    subs.map(async ({ overrides, ...s }) => ({
+      ...s,
+      credentials: await subscriptions.credentialsOf(s.id),
+      renewal: await subscriptions.renewalState(s),
+      access: await accessOf({ ...s, overrides }),
+      // the limits it has of its own instead of its plan's
+      own_limits: ownLimitsSummary(overrides),
+    }))
   );
   await audit(ctx, { action: 'credential.read', entityKind: 'application', entityId: app.id, summary: `credentials of ${app.name} read from the portal`, via: 'portal' });
   return { ...app, subscriptions: withCreds, shared_key: await applications.sharedCredentialOf(app.id) };

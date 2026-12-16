@@ -139,9 +139,12 @@ ${SETUP_HELP}
                                        (--review: validated as a request), a paid plan offered (--consumer-pays:
                                        paid from the portal), the terms not asked; the team of the application told
   subscriptions overrides <ws> <id> [--models a,b|all|plan] [--tools a,b|all|plan] [--scopes a,b|plan]
-                            [--channels orders:publish,…|all|plan] [-f overrides.json] [--clear] [--dry-run]
+                            [--channels orders:publish,…|all|plan] [--rate 50/1s|plan] [--daily n] [--monthly n]
+                            [--budget-usd n] [--budget-tokens n] [--budget-period day|week|month…] [-f overrides.json]
+                            [--clear] [--dry-run]
                                        what a subscription has of its own instead of its plan — the models, tools,
-                                       scopes, channels its keys may use; without an option, what applies
+                                       scopes, channels its keys may use, its rate limit, quotas, AI budget (its
+                                       quotas of tool calls and events with -f); without an option, what applies
   subscriptions accept|reject|suspend|resume|close <ws> <id> [--message m]
   subscriptions resync <ws> <id>       project the subscription on the gateway again
   subscriptions ending <ws> <id> <date|none>   the end date of a subscription (past: it expires; none: renewed)
@@ -916,7 +919,8 @@ async function main() {
         const id = need(a2, '<id>');
         const current = await call('GET', `${ws(a1)}/subscriptions/${id}`);
         const quick = ['models', 'tools', 'scopes', 'channels'].filter((k) => typeof flags[k] === 'string');
-        if (!flags.file && !quick.length && !flags.clear) return print({ overrides: current.overrides || {}, access: current.access?.effective, key_metadata: current.key_metadata });
+        const limits = ['rate', 'daily', 'monthly', 'budget-usd', 'budget-tokens', 'budget-period'].filter((k) => typeof flags[k] === 'string');
+        if (!flags.file && !quick.length && !limits.length && !flags.clear) return print({ overrides: current.overrides || {}, access: current.access?.effective, limits: current.limits, key_metadata: current.key_metadata });
         let body = flags.clear ? {} : flags.file ? JSON.parse(readFileSync(flags.file, 'utf8')) : { ...(current.overrides || {}) };
         if (quick.length) {
           const access = { ...(body.access || {}) };
@@ -929,9 +933,32 @@ async function main() {
           }
           body = { ...body, access };
         }
+        if (limits.length) {
+          const UNITS = { s: 1000, m: 60000, h: 3600000, d: 86400000 };
+          const n = (v) => (v === '' || v === 'none' ? null : Number(v));
+          if (flags.rate === 'plan') delete body.rateLimit;
+          else if (typeof flags.rate === 'string') {
+            // 50/1s, 2/1m: calls over a window
+            const m = /^(\d+)\/(\d+)([smhd])$/.exec(flags.rate);
+            if (!m) throw new Error('--rate <calls>/<n><s|m|h|d>, 50/1s for instance, or plan');
+            body.rateLimit = { calls: Number(m[1]), windowMs: Number(m[2]) * UNITS[m[3]] };
+          }
+          if (flags.daily === 'plan' || flags.monthly === 'plan') delete body.quota;
+          else if (typeof flags.daily === 'string' || typeof flags.monthly === 'string')
+            body.quota = { ...(body.quota || {}), ...(typeof flags.daily === 'string' ? { daily: n(flags.daily) } : {}), ...(typeof flags.monthly === 'string' ? { monthly: n(flags.monthly) } : {}) };
+          if ([flags['budget-usd'], flags['budget-tokens']].includes('plan')) delete body.aiBudget;
+          else if (['budget-usd', 'budget-tokens', 'budget-period'].some((k) => typeof flags[k] === 'string'))
+            body.aiBudget = {
+              ...(body.aiBudget || {}),
+              ...(typeof flags['budget-usd'] === 'string' ? { usd: n(flags['budget-usd']) } : {}),
+              ...(typeof flags['budget-tokens'] === 'string' ? { tokens: n(flags['budget-tokens']) } : {}),
+              ...(typeof flags['budget-period'] === 'string' ? { period: flags['budget-period'] } : {}),
+            };
+        }
         const r = await call('PUT', `${ws(a1)}/subscriptions/${id}/overrides${flags['dry-run'] ? '?dry_run=true' : ''}`, body);
         if (OUTPUT !== 'table') return print(r);
-        return console.log(r.dry_run ? `its keys would carry ${JSON.stringify(r.key_metadata.after)}` : `subscription ${id}: ${Object.keys(r.overrides?.access || {}).join(', ') || 'all of its plan'}${r.resync ? ', its keys synchronised again' : ''}`);
+        const own = [...Object.keys(r.overrides?.access || {}), ...Object.keys(r.overrides || {}).filter((k) => k !== 'access')];
+        return console.log(r.dry_run ? `its keys would carry ${JSON.stringify(r.key_metadata.after)}` : `subscription ${id}: ${own.length ? `its own ${own.join(', ')}` : 'all of its plan'}${r.resync ? ', its keys synchronised again' : ''}`);
       }
       if (['accept', 'reject', 'suspend', 'resume', 'close', 'resync'].includes(sub)) {
         const r = await call('POST', `${ws(a1)}/subscriptions/${need(a2, '<id>')}/${sub}`, { message: flags.message || '' });

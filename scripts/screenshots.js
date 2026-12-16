@@ -441,6 +441,24 @@ async function consoleTour(page) {
       await shot(page, 'console-resource-public', 'A resource — called without a credential, or some endpoints of the plugin of its backend: GET /models of an AI inference API', { full: false });
       await page.keyboard.press('Escape');
     }
+    // what the keys of its plan may use: its models, its tools and scopes, its channels
+    const RIGHTS = { ai: ['Models', 'Selected models'], mcp: ['Tools', 'Selected tools'], events: ['Channels', 'Selected channels'] }[type];
+    await go(page, `${T}/plans`);
+    await click(page, 'Edit');
+    await click(page, RIGHTS[0], { selector: '[role=tab]' });
+    await click(page, RIGHTS[1], { selector: '.drawer .seg button' });
+    await settle(page, 600);
+    await shot(
+      page,
+      `console-plan-${RIGHTS[0].toLowerCase()}`,
+      {
+        ai: 'A plan of an AI inference API — the models its keys may call: all, selected, or rules allowed and blocked',
+        mcp: 'A plan of an MCP server — the tools its keys see and call, and the scopes they carry',
+        events: 'A plan of an event broker proxy — the channels and the operations its keys may do',
+      }[type],
+      { full: false }
+    );
+    await page.keyboard.press('Escape');
     await go(page, `${T}/plans`);
     await click(page, 'Edit');
     await click(page, 'Limits', { selector: '[role=tab]' });

@@ -5,7 +5,7 @@ import { fmtDate, fmtNumber } from '../../shared/lib.js';
 import { ListToolbar, Pager, useLocalPaging, usePaging } from '../../shared/lists.jsx';
 import { api } from '../context.jsx';
 import { useI18n } from '../i18n.jsx';
-import { AccessFacts, CredentialView, PageHeader, RequireUser, SmallPager, SmallSearch, SubStatus, authLabel, snippets, termLabel } from '../common.jsx';
+import { AccessFacts, CredentialView, aiBudgetLabel, quotaLabel, rateLabel, windowsLabel, PageHeader, RequireUser, SmallPager, SmallSearch, SubStatus, authLabel, snippets, termLabel } from '../common.jsx';
 import { CertificateList } from '../../shared/certificates.jsx';
 
 const TOKEN_KINDS = ['jwt', 'mtls', 'oauth2-remote'];
@@ -647,7 +647,7 @@ function Renewal({ sub, onChange }) {
 }
 
 function SubscriptionCard({ sub, app, onChange }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const toast = useToast();
   const confirm = useConfirm();
   const creds = (sub.credentials || []).filter((c) => c.status === 'active');
@@ -718,6 +718,55 @@ function SubscriptionCard({ sub, app, onChange }) {
           </Callout>
         )}
         {sub.status === 'pending' && <div className="muted small">{t('subs.noCreds.pending')}</div>}
+        {sub.own_limits && (
+          <div className="col gap-6">
+            <div className="small bold">{t('subs.ownLimits')}</div>
+            <dl className="pt-plan-facts">
+              {'rate_limit' in sub.own_limits && (
+                <div>
+                  <dt>{t('plan.rate')}</dt>
+                  <dd>{rateLabel(sub.own_limits, t, lang)}</dd>
+                </div>
+              )}
+              {sub.own_limits.quota && (
+                <div>
+                  <dt>{t('plan.daily')}</dt>
+                  <dd>{quotaLabel(sub.own_limits.quota.daily, t)}</dd>
+                </div>
+              )}
+              {sub.own_limits.quota && (
+                <div>
+                  <dt>{t('plan.monthly')}</dt>
+                  <dd>{quotaLabel(sub.own_limits.quota.monthly, t)}</dd>
+                </div>
+              )}
+              {sub.own_limits.ai_budget && (
+                <div>
+                  <dt>{t('plan.aiBudget')}</dt>
+                  <dd>{aiBudgetLabel(sub.own_limits.ai_budget, t)}</dd>
+                </div>
+              )}
+              {sub.own_limits.typed_quota?.tools && (
+                <div>
+                  <dt>{t('plan.tools')}</dt>
+                  <dd>{windowsLabel(sub.own_limits.typed_quota.tools, t)}</dd>
+                </div>
+              )}
+              {sub.own_limits.typed_quota?.published && (
+                <div>
+                  <dt>{t('plan.published')}</dt>
+                  <dd>{windowsLabel(sub.own_limits.typed_quota.published, t)}</dd>
+                </div>
+              )}
+              {sub.own_limits.typed_quota?.consumed && (
+                <div>
+                  <dt>{t('plan.consumed')}</dt>
+                  <dd>{windowsLabel(sub.own_limits.typed_quota.consumed, t)}</dd>
+                </div>
+              )}
+            </dl>
+          </div>
+        )}
         {sub.access && Object.keys(sub.access).length > 0 && (
           <div className="col gap-6">
             <div className="small bold">{t('subs.access')}</div>

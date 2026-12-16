@@ -15,7 +15,9 @@ import { buildOtoroshiSubscription } from '../otoroshi/projection.js';
 import { validateValues } from './metadata.js';
 import { keyMetadata } from './field-rules.js';
 import { keyMetadataFor, runningDraft, subscriptionFields } from './subscription-fields.js';
-import { normalizeOverrides, overridesProblems } from './subscription-overrides.js';
+import { normalizeOverrides, overridesProblems, ownBudget, ownBudgetId, ownLimits } from './subscription-overrides.js';
+import { derivedBudget } from './ai-budgets.js';
+import { DERIVED_PATHS, META, OWNER_MARKER } from '../otoroshi/client.js';
 import { notify, notifyApiTeam } from './notifications.js';
 import { requireUnmanaged } from './applications.js';
 import { config } from '../config.js';
@@ -780,7 +782,19 @@ registerTaskHandler('delete_shared_credential', async ({ client_id, application_
 
 // Otoroshi revokes the keys of a subscription with it: deleted on apikey and oauth2-local plans,
 // disabled on the others (the plan would mint them again at the next call)
+// the AI budget of its own a subscription has, written to the gateway; removed when it has none — or no longer
+// a subscription with keys
+async function syncOwnBudget(sub, draft, plan, location) {
+  const own = draft?.type === 'ai' && PROJECTED_STATUSES.includes(sub.status) ? normalizeOverrides(sub.overrides).aiBudget : null;
+  if (!own) return oto.deleteEntity(DERIVED_PATHS.AiBudget, ownBudgetId(sub.id)).catch(() => null);
+  const api = (await db`select id, name, version from apis where id = ${sub.api_id}`)[0];
+  const metadata = { [META.createdBy]: OWNER_MARKER, [META.subscription]: sub.id, [META.workspace]: sub.workspace_id, apim_derived: 'true' };
+  const base = derivedBudget(api, { ...(plan || {}), id: plan?.id || sub.plan_id, name: plan?.name || sub.plan_id, aiBudget: { ...own, mode: 'described' } }, metadata, location);
+  return oto.upsertEntity(DERIVED_PATHS.AiBudget, ownBudget(sub, api, base, metadata));
+}
+
 async function removeFromGateway(sub, existing) {
+  await oto.deleteEntity(DERIVED_PATHS.AiBudget, ownBudgetId(sub.id)).catch(() => null);
   if (existing) await oto.deleteSubscription(sub.id);
   await db`update credentials set status = 'revoked', revoked_at = now() where subscription_id = ${sub.id} and status = 'active'`;
 }
@@ -801,6 +815,7 @@ registerTaskHandler('sync_subscription', async ({ subscription_id }) => {
   // projected: gone from the gateway too, or its key would keep calling. Its id is the product's own
   if (!sub) {
     const existing = await oto.getSubscription(subscription_id);
+    await oto.deleteEntity(DERIVED_PATHS.AiBudget, ownBudgetId(subscription_id)).catch(() => null);
     if (existing) await oto.deleteSubscription(subscription_id);
     return { removed: !!existing, deleted: true };
   }
@@ -822,8 +837,14 @@ registerTaskHandler('sync_subscription', async ({ subscription_id }) => {
       await setProjection({ ...sub.projection, status: 'waiting', error: 'the api is not deployed yet: the subscription will be projected at deployment' });
       throw new Error('api not deployed');
     }
-    // what it puts on its keys: the metadata of its fields given a name there
-    const entity = buildOtoroshiSubscription(sub, { application: app, keyMetadata: await keyMetadataFor(sub), location: await workspaceLocation(sub.workspace_id) });
+    // what it puts on its keys: the metadata of its fields given a name there; its own rate limit and quotas;
+    // its own AI budget, written before the keys name it
+    const draft = await runningDraft(sub.api_id);
+    const plan = (draft?.plans || []).find((p) => p.id === sub.plan_id);
+    const location = await workspaceLocation(sub.workspace_id);
+    const limits = ownLimits(plan, sub.overrides);
+    await syncOwnBudget(sub, draft, plan, location);
+    const entity = buildOtoroshiSubscription(sub, { application: app, keyMetadata: await keyMetadataFor(sub), location, limits });
     // a subscription that shares the credential of its application asks for it at its creation: the
     // gateway makes it with the first one, then names it, and mints the alias of the subscription
     const fresh = sub.shares_credential ? [{ shared: true }] : [];
@@ -877,7 +898,9 @@ registerTaskHandler('sync_subscription', async ({ subscription_id }) => {
         }
       }
     }
-    await setProjection({ status: 'synced', otoroshi_subscription_id: sub.id, token_refs: tokenRefs, synced_at: now(), error: null });
+    // a gateway that does not keep the rate limit of a subscription applies its plan's to its keys
+    const ignored = limits && written && !written.rate_limiting && !written.rateLimiting;
+    await setProjection({ status: 'synced', otoroshi_subscription_id: sub.id, token_refs: tokenRefs, synced_at: now(), error: null, ...(ignored ? { warning: 'own_limits_ignored' } : {}) });
     return { synced: true, token_refs: tokenRefs };
   } catch (e) {
     if (e.message !== 'api not deployed') await setProjection({ ...sub.projection, status: 'error', error: e.message, synced_at: now() });
@@ -917,14 +940,15 @@ export async function setSubscriptionMetadata(ctx, sub, values, { dryRun = false
 export async function setSubscriptionOverrides(ctx, sub, input = {}, { dryRun = false } = {}) {
   const draft = await runningDraft(sub.api_id);
   const overrides = normalizeOverrides(input);
-  const problems = overridesProblems(overrides, draft);
+  const problems = overridesProblems(overrides, draft, (draft?.plans || []).find((p) => p.id === sub.plan_id));
   if (problems.length) throw badRequest(`invalid overrides: ${problems.join(', ')}`, { errors: problems.map((message) => ({ message })) });
   const before = await keyMetadataFor(sub);
   const after = await keyMetadataFor({ ...sub, overrides });
-  const resync = PROJECTED_STATUSES.includes(sub.status) && JSON.stringify(before) !== JSON.stringify(after);
+  // what lands on its keys, its rate limit and quotas, its AI budget
+  const resync = PROJECTED_STATUSES.includes(sub.status) && (JSON.stringify(before) !== JSON.stringify(after) || JSON.stringify(normalizeOverrides(sub.overrides)) !== JSON.stringify(overrides));
   if (dryRun) return { dry_run: true, key_metadata: { before, after }, resync };
   await db`update subscriptions set overrides = ${overrides}, updated_at = now() where id = ${sub.id}`;
-  const parts = Object.keys(overrides.access || {});
+  const parts = [...Object.keys(overrides.access || {}), ...Object.keys(overrides).filter((k) => k !== 'access')];
   await audit(ctx, {
     action: 'subscription.overrides',
     workspaceId: sub.workspace_id,

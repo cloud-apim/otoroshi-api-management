@@ -15,6 +15,7 @@ import { enqueue } from './tasks.js';
 import { keyDefinitions, keyMetadata, mergeFields } from './field-rules.js';
 import { aiBudgetKey, aiBudgetRef } from './ai-budgets.js';
 import { accessMetadata, effectiveAccess } from './plan-access.js';
+import { limitsMetadata } from './subscription-overrides.js';
 
 // the subscriptions that have keys on the gateway
 export const KEYED_STATUSES = ['active', 'suspended', 'expired'];
@@ -60,7 +61,9 @@ export async function keyMetadataFor(sub) {
   const plan = (draft?.plans || []).find((p) => p.id === sub.plan_id);
   const budget = plan ? aiBudgetRef(sub.api_id, plan, draft.type) : null;
   const access = plan ? accessMetadata(effectiveAccess(plan.access, sub.overrides?.access), draft.type) : {};
-  return { ...keyMetadata(fields, sub.metadata || {}), ...(budget ? { ai_budget_ref: budget } : {}), ...access };
+  // its own AI budget and quotas of tool calls or events, instead of its plan's
+  const own = draft ? limitsMetadata(sub, draft.type) : {};
+  return { ...keyMetadata(fields, sub.metadata || {}), ...(budget ? { ai_budget_ref: budget } : {}), ...access, ...own };
 }
 
 // the subscriptions with keys on the gateway — of a workspace, of an API, of some of its plans

@@ -52,6 +52,7 @@ server = await start();
 const types = await ok('GET', '/gateway/api-types');
 const served = (type) => types.find((t) => t.type === type)?.available === true;
 const apis = {};
+const AI_BUDGETS_PATH = '/apis/ai-gateway.extensions.cloud-apim.com/v1/ai-budgets';
 
 // an api of a type, its backend set, a plan of API keys, deployed; the bearer of a subscription
 async function deployed(type, name, backend, path) {
@@ -324,6 +325,38 @@ describe('the access of the keys: what a plan lets them use, what a subscription
     await ok('PUT', `/workspaces/${WS}/apis/${apis.events.id}/draft`, { ...back.draft, plans: back.draft.plans.map((p) => (p.id === apis.events.plan ? { ...p, access: {} } : p)) });
     await ok('POST', `/workspaces/${WS}/apis/${apis.events.id}/publish`, { comment: 'every channel', deploy: true });
     expect(await until(async () => ((await publish()).status === 200 ? true : null))).toBe(true);
+  });
+});
+
+describe('the limits of a subscription of its own', () => {
+  const own = (type, overrides) => ok('PUT', `/workspaces/${WS}/subscriptions/${apis[type].sub}/overrides`, overrides);
+
+  test.skipIf(!served('events'))('its rate limit and quotas, on the subscription: the gateway applies them to its keys', async () => {
+    await own('events', { rateLimit: { calls: 2, windowMs: 60000 }, quota: { daily: 1000 } });
+    const clientId = (await ok('GET', `/workspaces/${WS}/subscriptions/${apis.events.sub}`)).credentials[0].client_id;
+    expect(await until(async () => ((await oto.getApikey(clientId))?.throttlingStrategy?.quota?.window === 2 ? true : null))).toBe(true);
+    await Bun.sleep(12000);
+    const calls = [];
+    for (let i = 0; i < 3; i++) calls.push((await gw(apis.events, '/channels')).status);
+    expect(calls).toEqual([200, 200, 429]);
+    const sub = await ok('GET', `/workspaces/${WS}/subscriptions/${apis.events.sub}`);
+    expect(sub.limits.own).toEqual({ rateLimit: { enabled: true, calls: 2, windowMs: 60000 }, quota: { daily: 1000, monthly: null } });
+    expect(sub.projection.warning ?? null).toBe(null);
+    const { checkSubscription } = await import('../server/otoroshi/drift.js');
+    expect((await checkSubscription(sub)).status).toBe('in_sync');
+    // its plan's again
+    await own('events', {});
+    expect(await until(async () => ((await oto.getApikey(clientId))?.throttlingStrategy?.quota?.window !== 2 ? true : null))).toBe(true);
+  });
+
+  test.skipIf(!served('ai'))('its AI budget: a budget of its own, named by its keys, gone with it', async () => {
+    const id = `apim_budget_${apis.ai.sub}`;
+    await own('ai', { aiBudget: { usd: 1, period: 'day', action: 'block' } });
+    const budget = await until(() => oto.getEntity(AI_BUDGETS_PATH, id).catch(() => null));
+    expect(budget).toMatchObject({ limits: { total_usd: 1 }, duration: { value: 1, unit: 'day' }, metadata: { apim_subscription_id: apis.ai.sub } });
+    expect((await ok('GET', `/workspaces/${WS}/subscriptions/${apis.ai.sub}`)).key_metadata.ai_budget_ref).toBe(id);
+    await own('ai', {});
+    expect(await until(async () => ((await oto.getEntity(AI_BUDGETS_PATH, id).catch(() => null)) ? null : true))).toBe(true);
   });
 });
 

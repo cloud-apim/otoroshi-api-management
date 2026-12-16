@@ -162,3 +162,18 @@ for (const [type, name, plugin, quota, said] of [
   await call('POST', `/workspaces/${WS}/apis/${a.id}/publish`, { comment: 'quotas for each subscription', deploy: true });
   console.log(`default   ${name}: ${said}, for each subscription`);
 }
+
+// a partner whose contract says more than its plan: Carol's subscription to the AI API has its own access (the
+// models it uses) and its own AI budget — what the console and the portal show of a subscription of its own
+if (served.ai) {
+  const a = (await call('GET', `/workspaces/${WS}/apis?type=ai`)).find((x) => x.name === 'Assistant');
+  const subs = a ? (await call('GET', `/workspaces/${WS}/subscriptions?api=${a.id}`)) || [] : [];
+  const carol = subs.find((s) => s.application_name === 'Carol shop' && s.status === 'active');
+  if (carol && !Object.keys(carol.overrides || {}).length) {
+    await call('PUT', `/workspaces/${WS}/subscriptions/${carol.id}/overrides`, {
+      access: { models: { mode: 'selected', selected: ['fake-gpt'] } },
+      aiBudget: { tokens: 20000, usd: 5, period: 'day', action: 'block' },
+    });
+    console.log('default   Assistant: Carol shop with its own models and AI budget');
+  }
+}

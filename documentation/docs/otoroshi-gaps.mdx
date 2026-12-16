@@ -16,6 +16,9 @@ which holds their fixes.
 
 | Gap | Severity | Status | What the product does |
 |---|---|---|---|
+| A subscription cannot have a rate limit and quotas of its own: its keys always take its plan's (not reported yet) | medium | ⬜ open | written on the subscription (`rate_limiting`) all the same; the console says the gateway applies its plan's |
+| A metadata entry added to a subscription after its key was minted stays on the key once removed from the subscription — an access, a budget, a field given a name on the key (not reported yet) | medium | ⬜ open | the drift detection shows the entry the key still carries |
+| A key whose rate limit changes keeps counting with its old window until the gateway forgets its counter — a plan deployed again, a subscription with a rate limit of its own (not reported yet) | medium | ⬜ open | nothing: the right strategy is written; it applies once the counter is idle |
 | The key a subscription mints lands in the default location of the gateway, not in the one of its subscription (and of its workspace): it is served all the same, but the administrators of the tenant of the workspace do not see it in Otoroshi (not reported yet) | low | ⬜ open | the subscriptions, the `Api` and the derived objects in the location of the workspace; its keys in the default one |
 | Threat Protection Suite: the global table of Threat Studio does not see the plan plugins: a second firewall runs on a plan already protected, the scores add up and the policy of the table decides ([waf#60](https://github.com/cloud-apim/otoroshi-waf-extension/issues/60)) | high | ⬜ open | keep the global table off the apis protected per plan |
 | Threat Protection Suite: a security event names the api, not the plan ([waf#61](https://github.com/cloud-apim/otoroshi-waf-extension/issues/61)) | low | ⬜ open | the plan from the key that called; the api only otherwise |

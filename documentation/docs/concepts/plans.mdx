@@ -213,6 +213,31 @@ They are projected as the throttling strategy of the keys:
 
 (`10000000` is Otoroshi's "unlimited").
 
+### A subscription with limits of its own
+
+The partner whose contract says more — or less — has limits of its own instead of its plan's, part by
+part: the panel of the subscription, **Limits** (**As its plan** or **Its own**, which starts from its
+plan's), `PUT …/subscriptions/<sub>/overrides`, the same body as its [access](#what-the-keys-of-an-api-of-an-extension-may-use):
+
+| Part | What | Where |
+|---|---|---|
+| `rateLimit` | its rate limit: calls over a window | the throttling strategy of the subscription (`rate_limiting`), which the gateway applies to its keys instead of its plan's |
+| `quota` | its daily and monthly quotas | the same strategy — its plan's rate limit, or its own, with them |
+| `aiBudget` | the [AI budget](#ai-budget) of a subscription to an AI inference API: tokens, dollars, a period, refused or served over it | a budget of its own the product derives (`apim_budget_<subscription>`), named by its keys instead of its plan's, removed with it |
+| `toolsQuota` | its quotas of [tool calls](#tool-calls-and-events) | its keys (`mcp_tools_quota`): the plugin of its plan counts them instead of the plan's — its plan has some, so that the plugin is there |
+| `eventsQuota` | its quotas of events published and consumed | its keys (`event_brokers_quota`), the same way |
+
+```json
+{ "rateLimit": { "calls": 50, "windowMs": 1000 }, "quota": { "daily": 100000 },
+  "aiBudget": { "usd": 200, "period": "month", "action": "block" } }
+```
+
+A part of its own replaces its plan's as a whole: `0` or empty is no limit. The deployment of a plan keeps
+them; the drift detection compares them to the gateway; the portal shows the consumer the limits of its own a
+subscription has. A rate limit and quotas of its own need an Otoroshi that keeps them on the subscription, and
+the quotas of tool calls and of events an extension that reads them on the key — the console says when the
+gateway applies the plan's instead ([known limitations](../otoroshi-gaps.mdx)).
+
 On `apikey` plans, a **key validity** in days makes each key expire that long after it is first
 enabled — the subscription, or its acceptance — whatever the date of the subscription request.
 Projected as the `validity` of the plan's key template: the gateway enforces it on its own, the

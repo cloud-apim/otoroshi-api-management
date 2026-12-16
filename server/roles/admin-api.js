@@ -56,7 +56,7 @@ import { usageOf } from '../payments/usage.js';
 import * as reports from '../domain/reports.js';
 import * as joining from '../domain/joining.js';
 import { locationOf } from '../domain/gateway-location.js';
-import { accessView } from '../domain/subscription-overrides.js';
+import { accessView, limitsView } from '../domain/subscription-overrides.js';
 
 const r = new Router();
 
@@ -1572,7 +1572,8 @@ r.get('/workspaces/:ws/subscriptions/:sub', async ({ ctx, params }) => {
     // the type of its api, and the access of its plan, its own parts, what applies to its keys
     ...(await (async () => {
       const draft = await subscriptionFields.runningDraft(sub.api_id);
-      return { api_type: draft?.type || 'http', access: accessView((draft?.plans || []).find((p) => p.id === sub.plan_id), sub.overrides, draft?.type) };
+      const plan = (draft?.plans || []).find((p) => p.id === sub.plan_id);
+      return { api_type: draft?.type || 'http', access: accessView(plan, sub.overrides, draft?.type), limits: limitsView(plan, sub.overrides, draft?.type) };
     })()),
   };
 });

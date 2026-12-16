@@ -6,13 +6,16 @@
 import { db, newId } from '../db/index.js';
 import { diff } from '../domain/diff.js';
 import { normalizeDraft, defaultPlan, PUBLIC_PLAN_ID } from '../domain/model.js';
-import { META, OWNER_MARKER, oto } from './client.js';
+import { DERIVED_PATHS, META, OWNER_MARKER, oto } from './client.js';
 import { open, seal } from '../domain/secrets.js';
 import { recordSharedCredential } from '../domain/subscriptions.js';
 import { API_OWNED, PLAN_OWNED, apiBase, backendBase, planBase, presetBase, routeBase, slotBase, targetBase } from './projection.js';
-import { CORRELATION_PLUGIN, THREAT_PRESET, threatFromPreset, IDENTITY_KINDS, buildOtoroshiApi, buildOtoroshiSubscription, comparableApi, comparableDerived, derivedEntities } from './projection.js';
+import { CORRELATION_PLUGIN, THREAT_PRESET, threatFromPreset, IDENTITY_KINDS, buildOtoroshiApi, buildOtoroshiSubscription, comparableApi, comparableDerived, derivedEntities, rateLimitingFor } from './projection.js';
 import { keyMetadataFor } from '../domain/subscription-fields.js';
 import { ACCESS_METADATA } from '../domain/plan-access.js';
+import { runningDraft } from '../domain/subscription-fields.js';
+import { normalizeOverrides, ownBudget, ownBudgetId, ownLimits } from '../domain/subscription-overrides.js';
+import { comparableBudget, derivedBudget } from '../domain/ai-budgets.js';
 import { keep } from './kept.js';
 import { workspaceLocation } from '../domain/gateway-location.js';
 
@@ -74,8 +77,23 @@ export async function checkSubscription(sub) {
       if ((actual.metadata || {})[k] !== v) changes.push({ op: 'change', path: `metadata.${k}`, before: v, after: actual.metadata?.[k] ?? null });
     }
     // an access its keys still carry, which it no longer has: they would keep it
-    for (const k of ACCESS_METADATA)
+    for (const k of [...ACCESS_METADATA, 'mcp_tools_quota', 'event_brokers_quota'])
       if (!(k in wantedMetadata) && (actual.metadata || {})[k] !== undefined) changes.push({ op: 'change', path: `metadata.${k}`, before: null, after: actual.metadata[k] });
+    // its own rate limit and quotas, as the gateway keeps them on the subscription
+    const draft = await runningDraft(sub.api_id);
+    const plan = (draft?.plans || []).find((p) => p.id === sub.plan_id);
+    const limits = ownLimits(plan, sub.overrides);
+    const strategy = (x) => (x ? { window_ms: x.windowDurationMs ?? null, quota: x.quota?.window ?? null, daily: x.quota?.daily ?? null, monthly: x.quota?.monthly ?? null } : null);
+    const wantedRl = strategy(limits ? rateLimitingFor(limits).strategy : null);
+    const actualRl = strategy(actual.rate_limiting?.strategy || actual.rateLimiting?.strategy || null);
+    if (JSON.stringify(wantedRl) !== JSON.stringify(actualRl)) changes.push({ op: 'change', path: 'rate_limiting', before: wantedRl, after: actualRl });
+    // its own AI budget
+    if (draft?.type === 'ai' && normalizeOverrides(sub.overrides).aiBudget) {
+      const got = await oto.getEntity(DERIVED_PATHS.AiBudget, ownBudgetId(sub.id)).catch(() => null);
+      const want = ownBudget(sub, { name: '', version: '' }, derivedBudget({ id: sub.api_id, name: '', version: '' }, { id: sub.plan_id, name: '', aiBudget: { ...normalizeOverrides(sub.overrides).aiBudget, mode: 'described' } }, {}), {});
+      if (!got) changes.push({ op: 'remove', path: `aiBudget[${ownBudgetId(sub.id)}]`, before: 'present' });
+      else if (JSON.stringify(comparableBudget(want)) !== JSON.stringify(comparableBudget(got))) changes.push({ op: 'change', path: `aiBudget[${ownBudgetId(sub.id)}]`, before: comparableBudget(want), after: comparableBudget(got) });
+    }
     const wantedClientId = buildOtoroshiSubscription(sub, { application: app }).client_id ?? null;
     const actualClientId = actual.client_id ?? null;
     if (actualClientId !== wantedClientId) changes.push({ op: 'change', path: 'client_id', before: wantedClientId, after: actualClientId });

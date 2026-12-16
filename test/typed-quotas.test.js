@@ -63,11 +63,21 @@ async function deployed(type, name, backend, quota) {
   expect(saved.validation.warnings.map((w) => w.code)).not.toContain('quota_plugin_missing');
   await ok('POST', `/workspaces/${WS}/apis/${created.id}/publish`, { comment: 'quotas', deploy: true });
   const keys = [];
+  const subs = [];
   for (const app of [ids.first, ids.second, ids.third]) {
     const sub = await ok('POST', `/workspaces/${WS}/subscriptions`, { api_id: created.id, plan_id: `plan_${type}_${RUN}`, application_id: app });
     keys.push((await ok('GET', `/workspaces/${WS}/subscriptions/${sub.id}`)).credentials[0].bearer);
+    subs.push(sub.id);
   }
-  return { id: created.id, domain, keys };
+  return { id: created.id, domain, keys, subs };
+}
+// the key of a subscription on the gateway carrying a metadata: its synchronisation done, then the gateway's own state
+async function keyCarries(subId, name) {
+  const clientId = (await ok('GET', `/workspaces/${WS}/subscriptions/${subId}`)).credentials[0].client_id;
+  const done = await until(async () => ((await oto.getApikey(clientId))?.metadata?.[name] ? true : null), 30000);
+  // the gateway refreshes the keys it holds in memory every few seconds
+  await Bun.sleep(12000);
+  return done;
 }
 const gw = (a, path, bearer, { method = 'GET', body, headers = {}, signal } = {}) =>
   fetch(`${GATEWAY}/v1${path}`, {
@@ -143,6 +153,17 @@ describe('the quotas of the APIs of the extensions', () => {
     // a list of the tools is not a tool call; another subscription counts apart
     expect((await rpc(first, 'tools/list', {})).body.result.tools.length).toBe(1);
     expect((await callTool(second)).body.result.isError).toBeFalsy();
+    // a subscription with quotas of its own: three a day, on its keys, instead of the two of its plan
+    const own = await ok('PUT', `/workspaces/${WS}/subscriptions/${apis.mcp.subs[2]}/overrides`, { toolsQuota: { perDay: 3 } });
+    expect(own.resync).toBe(true);
+    expect((await ok('GET', `/workspaces/${WS}/subscriptions/${apis.mcp.subs[2]}`)).key_metadata.mcp_tools_quota).toBe('per_minute=0,per_day=3,per_month=0');
+    const thirdKey = apis.mcp.keys[2];
+    expect(await keyCarries(apis.mcp.subs[2], 'mcp_tools_quota')).toBe(true);
+    for (const n of [1, 2, 3]) {
+      const r = (await callTool(thirdKey)).body;
+      expect(r.result.isError).toBeFalsy();
+    }
+    expect(JSON.stringify((await callTool(thirdKey)).body.result.content)).toContain('the quota of tool calls is exceeded: 3 a day');
   });
 
   test.skipIf(!has(EVENTS_QUOTA_PLUGIN))('an event broker proxy: the events published over the quota not published; a stream ends at its quota', async () => {
@@ -168,5 +189,11 @@ describe('the quotas of the APIs of the extensions', () => {
     abort.abort();
     expect(got).not.toBe(null);
     expect(got.split('\n').filter(Boolean).map((l) => JSON.parse(l).data)).toEqual([{ n: 10 }]);
+    // the publisher with quotas of its own: six events a day instead of two — three counted already, the refused one too
+    await ok('PUT', `/workspaces/${WS}/subscriptions/${apis.events.subs[0]}/overrides`, { eventsQuota: { published: { perDay: 6 }, consumed: { perDay: 1 } } });
+    expect((await ok('GET', `/workspaces/${WS}/subscriptions/${apis.events.subs[0]}`)).key_metadata.event_brokers_quota).toContain('published.per_day=6');
+    expect(await keyCarries(apis.events.subs[0], 'event_brokers_quota')).toBe(true);
+    const more = await gw(apis.events, '/channels/orders/events', publisher, { method: 'POST', body: events, headers: { 'content-type': 'application/cloudevents-batch+json' } });
+    expect((await more.text()).split('\n').filter(Boolean).map((l) => JSON.parse(l).published)).toEqual([true, true, true]);
   });
 });
