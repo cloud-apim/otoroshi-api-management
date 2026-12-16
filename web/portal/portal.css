@@ -203,12 +203,14 @@ a.pt-announce:hover { border-color: var(--accent-border); box-shadow: var(--shad
 .pt-mref-children .pt-mref-props { border-top: 0; }
 .pt-mref-children .pt-mref-prop:last-child { border-bottom: 0; }
 .pt-mref-op-code { position: sticky; top: 84px; align-self: start; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.pt-mref-code { border-radius: var(--radius); overflow: hidden; background: var(--pre-bg); }
-.pt-mref-code-head { display: flex; gap: 2px; padding: 6px 8px; border-bottom: 1px solid color-mix(in srgb, var(--pre-ink) 14%, transparent); }
-.pt-mref-code-tab { padding: 4px 9px; border: 0; border-radius: 6px; background: none; color: color-mix(in srgb, var(--pre-ink) 62%, transparent); font-size: 12px; cursor: pointer; }
-.pt-mref-code-tab:hover { color: var(--pre-ink); }
-.pt-mref-code-tab.on { color: var(--pre-ink); background: color-mix(in srgb, var(--pre-ink) 12%, transparent); }
-.pt-mref-code pre { margin: 0; border-radius: 0; max-height: 440px; overflow: auto; font-size: 12.5px; }
+.pt-mref-code { border: 1px solid var(--border-strong); border-radius: var(--radius); overflow: hidden; background: var(--surface); }
+.pt-mref-code-head { display: flex; align-items: center; gap: 2px; padding: 6px 8px; border-bottom: 1px solid var(--border); background: var(--surface-2); }
+.pt-mref-code-tab { padding: 4px 9px; border: 0; border-radius: 6px; background: none; color: var(--muted); font-size: 12px; cursor: pointer; }
+.pt-mref-code-tab:hover { color: var(--ink); background: var(--hover); }
+.pt-mref-code-tab.on { color: var(--accent-text); background: var(--accent-subtle); font-weight: 600; }
+/* the editor inside the panel: the panel draws the border */
+.pt-mref-code .code-editor { border: 0; border-radius: 0; }
+.pt-mref-code .code-editor:focus-within { box-shadow: none; }
 @media (max-width: 1100px) { .pt-mref-op { grid-template-columns: 1fr; } .pt-mref-op-code { position: static; } }
 @media (max-width: 860px) { .pt-mref { grid-template-columns: 1fr; } .pt-mref-nav { position: static; max-height: 280px; } .pt-mref-main > .card-body { padding: 18px; } }
 

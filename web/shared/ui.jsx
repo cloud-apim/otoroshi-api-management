@@ -1,5 +1,5 @@
 // Hand-made components — no component library.
-import React, { createContext, useContext, useEffect, useMemo, useRef, useState, useCallback } from 'react';
+import React, { Suspense, createContext, lazy, useContext, useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
 import { copyText } from './lib.js';
@@ -451,15 +451,69 @@ export function CopyButton({ text, label, className = 'btn sm' }) {
   );
 }
 
-export function Code({ children, lang }) {
+// Monaco, loaded on first use in its own chunk (code-editor.jsx)
+const MonacoEditor = lazy(() => import('./monaco-editor.jsx'));
+const SNIPPET_LANGUAGES = {
+  json: 'json',
+  sh: 'shell',
+  bash: 'shell',
+  shell: 'shell',
+  curl: 'shell',
+  cli: 'shell',
+  js: 'javascript',
+  javascript: 'javascript',
+  ts: 'typescript',
+  typescript: 'typescript',
+  py: 'python',
+  python: 'python',
+  yaml: 'yaml',
+  yml: 'yaml',
+  xml: 'xml',
+  html: 'html',
+  css: 'css',
+  md: 'markdown',
+  markdown: 'markdown',
+};
+// the language of a snippet: the one it is given, or the one its text looks like
+export function snippetLanguage(lang, text) {
+  if (lang && SNIPPET_LANGUAGES[lang]) return SNIPPET_LANGUAGES[lang];
+  const t = String(text || '').trimStart();
+  if (/^[[{]/.test(t)) {
+    try {
+      JSON.parse(t);
+      return 'json';
+    } catch {
+      // ndjson, or not json
+      if (t.split('\n').every((l) => !l.trim() || /^[[{]/.test(l.trim()))) return 'json';
+    }
+  }
+  if (/^(curl|apim|bun|npm|npx|mise|docker|kubectl|helm|claude|export|[A-Z_]+=\S+ )/.test(t)) return 'shell';
+  if (/^(from \S+ import|import \w+\s*$|def |async def |print\()/m.test(t)) return 'python';
+  if (/^(import [{\w*]|const |let |await |fetch\()/m.test(t)) return 'javascript';
+  return 'plaintext';
+}
+
+// A snippet of code, read-only in Monaco: coloured, its lines wrapped, folded and searched — its text as it is
+// until the editor is loaded —, with its copy button above it
+export function Code({ children, lang, maxHeight = 440 }) {
+  const text = Array.isArray(children) ? children.join('') : String(children ?? '');
+  const language = snippetLanguage(lang, text);
+  const lines = text.split('\n').length;
   return (
-    <div className="copy">
-      <pre>
-        <code data-lang={lang}>{children}</code>
-      </pre>
-      <div className="copy-btn">
-        <CopyButton text={children} className="btn xs ghost" />
+    <div className="code-snippet">
+      <div className="code-snippet-head">
+        <span className="code-snippet-lang">{language === 'plaintext' ? '' : language}</span>
+        <CopyButton text={text} className="btn xs ghost" />
       </div>
+      <Suspense
+        fallback={
+          <pre className="code-snippet-text">
+            <code data-lang={lang}>{text}</code>
+          </pre>
+        }
+      >
+        <MonacoEditor value={text} language={language} readOnly wordWrap="on" lineNumbers={lines > 1 ? 'on' : 'off'} minHeight={20} maxHeight={maxHeight} ariaLabel={language} />
+      </Suspense>
     </div>
   );
 }

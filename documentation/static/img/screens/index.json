@@ -156,6 +156,10 @@
     "title": "API — AsyncAPI specification of an event-driven api, and its channels"
   },
   {
+    "file": "console-api-asyncapi-events.png",
+    "title": "API — the AsyncAPI of an event broker api: the events of its channels, from the AsyncAPI of the stream of its broker, matched to the channels of the gateway"
+  },
+  {
     "file": "console-api-mcp-descriptor.png",
     "title": "API — the MCP descriptor of an MCP server: what its server lists (tools/list), listed by the deployed server, for the reference of the portal"
   },

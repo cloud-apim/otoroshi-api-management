@@ -260,7 +260,7 @@ function Overview({ a }) {
               )}
             </div>
             {credsMissing && <div className="muted small">{t('api.howto.nocreds')}</div>}
-            <Code>{code[shownLang]}</Code>
+            <Code lang={shownLang}>{code[shownLang]}</Code>
           </div>
         </div>
       </div>

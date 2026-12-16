@@ -80,7 +80,7 @@ export function OverviewTab({ api, draft, validation, order }) {
                 </button>
               ))}
             </div>
-            <Code>{lang === 'curl' ? curlKey : lang === 'javascript' ? js : py}</Code>
+            <Code lang={lang}>{lang === 'curl' ? curlKey : lang === 'javascript' ? js : py}</Code>
           </div>
         </div>
         <div className="card">

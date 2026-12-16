@@ -297,7 +297,7 @@ function Tokens() {
         <Callout kind="positive" title={tr('Copy this token now: it is not shown again')}>
           <Code>{created.token}</Code>
           <div className="mt-8">
-            <Code>{`APIM_URL=${window.location.origin} APIM_TOKEN=${created.token} bun cli/apim.js apis list default`}</Code>
+            <Code lang="sh">{`APIM_URL=${window.location.origin} APIM_TOKEN=${created.token} bun cli/apim.js apis list default`}</Code>
           </div>
         </Callout>
       )}

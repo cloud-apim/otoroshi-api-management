@@ -5,7 +5,8 @@
 // with one of their subscriptions. Each of them is tried in a modal over the reference (McpTest.jsx), as Scalar does.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '../../shared/router.jsx';
-import { Badge, Callout, Code, CopyButton, Empty, Icon, Loader, useLoad } from '../../shared/ui.jsx';
+import { Badge, Callout, CopyButton, Empty, Icon, Loader, useLoad } from '../../shared/ui.jsx';
+import { CodeEditor } from '../../shared/code-editor.jsx';
 import { Pager, SearchInput, usePaging } from '../../shared/lists.jsx';
 import { exampleOf, mcpDescriptorSummary, resolveSchema, typeOf } from '../../shared/mcp-descriptor.js';
 import { headerValue, paramHeaders } from '../../shared/mcp-client.js';
@@ -389,13 +390,14 @@ function Prop({ name, schema, root, required, depth, t }) {
 // ---------------------------------------------------------------- how to call it
 
 const LANGS = [
-  { value: 'json', label: 'JSON-RPC' },
-  { value: 'curl', label: 'curl' },
-  { value: 'ts', label: 'TypeScript' },
-  { value: 'py', label: 'Python' },
+  { value: 'json', label: 'JSON-RPC', language: 'json' },
+  { value: 'curl', label: 'curl', language: 'shell' },
+  { value: 'ts', label: 'TypeScript', language: 'typescript' },
+  { value: 'py', label: 'Python', language: 'python' },
 ];
 
 function Samples({ samples, lang, setLang }) {
+  const current = LANGS.find((l) => l.value === lang) || LANGS[0];
   return (
     <div className="pt-mref-code">
       <div className="pt-mref-code-head" role="tablist">
@@ -404,8 +406,11 @@ function Samples({ samples, lang, setLang }) {
             {l.label}
           </button>
         ))}
+        <span className="grow" />
+        <CopyButton text={samples[lang]} className="btn xs ghost" />
       </div>
-      <Code lang={lang === 'json' ? 'json' : lang}>{samples[lang]}</Code>
+      {/* in a read-only editor (Monaco, loaded on first use): coloured, folded, searched */}
+      <CodeEditor value={samples[lang]} language={current.language} readOnly wordWrap="on" minHeight={60} maxHeight={440} ariaLabel={current.label} />
     </div>
   );
 }

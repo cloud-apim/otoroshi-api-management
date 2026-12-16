@@ -459,7 +459,7 @@ function Quotas({ sub }) {
 function ExampleCall({ sub, cred }) {
   const state = useLoad(() => api.get(`/apis/${sub.api_id}`).catch(() => null), [sub.api_id]);
   const url = state.data?.base_url ? `${state.data.base_url}/` : '<base url>';
-  return <Code>{snippets({ kind: sub.auth_kind, url, clientId: cred.client_id, clientSecret: cred.client_secret, bearer: cred.bearer }).curl}</Code>;
+  return <Code lang="sh">{snippets({ kind: sub.auth_kind, url, clientId: cred.client_id, clientSecret: cred.client_secret, bearer: cred.bearer }).curl}</Code>;
 }
 
 // from the consumer's side: ask to move to an equivalent plan

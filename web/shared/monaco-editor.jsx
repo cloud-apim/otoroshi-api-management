@@ -9,15 +9,27 @@ globalThis.MonacoEnvironment = {
   getWorker: (_, label) => (label === 'json' ? new JsonWorker() : new EditorWorker()),
 };
 
-// Monaco only takes #rrggbb / #rrggbbaa, and the css minifier shortens the tokens (#ffffff → #fff)
+// Monaco only takes #rrggbb / #rrggbbaa, and the css minifier shortens the tokens (#ffffff → #fff). Any other
+// color — rgb(), a name, the color-mix() a portal makes its accent of — as the browser resolves it: a canvas does
+// not read color-mix(), which would turn it black
+const hex2 = (n) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, '0');
+const alphaOf = (a) => (a === undefined ? null : a.endsWith('%') ? parseFloat(a) / 100 : parseFloat(a));
 function longHex(value) {
   const v = value.trim();
   if (/^#[0-9a-f]{3,4}$/i.test(v)) return `#${[...v.slice(1)].map((c) => c + c).join('')}`;
   if (/^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(v)) return v;
-  const probe = document.createElement('canvas').getContext('2d');
-  probe.fillStyle = '#000000';
-  probe.fillStyle = v;
-  return longHex(probe.fillStyle.startsWith('#') ? probe.fillStyle : '#000000');
+  const probe = document.createElement('span');
+  probe.style.display = 'none';
+  probe.style.color = v;
+  document.body.appendChild(probe);
+  const resolved = getComputedStyle(probe).color;
+  probe.remove();
+  let m = resolved.match(/^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:\s*[,/]\s*([\d.]+%?))?\s*\)$/);
+  const out = (r, g, b, a) => `#${hex2(r)}${hex2(g)}${hex2(b)}${a === null || a >= 1 ? '' : hex2(a * 255)}`;
+  if (m) return out(+m[1], +m[2], +m[3], alphaOf(m[4]));
+  m = resolved.match(/^color\(srgb\s+([\d.e-]+)\s+([\d.e-]+)\s+([\d.e-]+)(?:\s*\/\s*([\d.]+%?))?\s*\)$/);
+  if (m) return out(m[1] * 255, m[2] * 255, m[3] * 255, alphaOf(m[4]));
+  return '#000000';
 }
 const css = (name) => longHex(getComputedStyle(document.documentElement).getPropertyValue(name) || '#000000');
 const fg = (name) => css(name).slice(1, 7);
@@ -71,7 +83,7 @@ function applyTheme() {
   monaco.editor.setTheme('apim');
 }
 
-export default function MonacoEditor({ value, onChange, language = 'json', readOnly = false, minHeight = 120, maxHeight = 480, wordWrap = 'off', placeholder, ariaLabel }) {
+export default function MonacoEditor({ value, onChange, language = 'json', readOnly = false, minHeight = 120, maxHeight = 480, wordWrap = 'off', lineNumbers = 'on', placeholder, ariaLabel }) {
   const host = useRef(null);
   const editorRef = useRef(null);
   const onChangeRef = useRef(onChange);
@@ -93,7 +105,10 @@ export default function MonacoEditor({ value, onChange, language = 'json', readO
       fontSize: 12.5,
       lineHeight: 19,
       tabSize: 2,
+      lineNumbers,
       lineNumbersMinChars: 3,
+      // without line numbers (a line of code), no margin before it
+      ...(lineNumbers === 'off' ? { folding: false, glyphMargin: false, lineDecorationsWidth: 8 } : {}),
       overviewRulerLanes: 0,
       hideCursorInOverviewRuler: true,
       stickyScroll: { enabled: false },

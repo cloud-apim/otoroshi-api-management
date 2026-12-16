@@ -330,6 +330,13 @@ table.table { width: 100%; border-collapse: collapse; }
 .kv > dt { color: var(--muted); }
 .kv > dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .copy { position: relative; }
+/* a snippet of code (Code): its language and its copy button above it, then the editor (Monaco, read-only) */
+.code-snippet { border: 1px solid var(--border-strong); border-radius: var(--radius-sm); overflow: hidden; background: var(--surface); min-width: 0; }
+.code-snippet-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 4px 2px 10px; border-bottom: 1px solid var(--border); background: var(--surface-2); min-height: 28px; }
+.code-snippet-lang { font: 11px/1 var(--mono); color: var(--faint); text-transform: lowercase; }
+.code-snippet .code-editor { border: 0; border-radius: 0; }
+.code-snippet .code-editor:focus-within { box-shadow: none; }
+.code-snippet-text { margin: 0; border-radius: 0; background: var(--surface); color: var(--ink); padding: 8px 12px; white-space: pre-wrap; word-break: break-word; max-height: 440px; overflow: auto; font-size: 12.5px; }
 .copy .copy-btn { position: absolute; top: 8px; right: 8px; }
 .code-view .copy-btn { z-index: 5; right: 16px; }
 .secret { font-family: var(--mono); font-size: 12.5px; background: var(--code-bg); padding: 4px 8px; border-radius: 6px; display: inline-flex; align-items: center; gap: 6px; max-width: 100%; overflow: hidden; }
