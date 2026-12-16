@@ -57,6 +57,11 @@ const bytes = (v) => {
   return n > 1e6 ? `${(n / 1e6).toFixed(1)} MB` : n > 1e3 ? `${(n / 1e3).toFixed(1)} kB` : `${n} B`;
 };
 
+// an api or a subscription deleted since its calls: said, not named
+const gone = (text) => (x) => (x.deleted ? { ...x, label: tr(text) } : x);
+const apiLabel = gone('a deleted API');
+const subLabel = gone('a deleted subscription');
+
 function Panel({ title, hint, children }) {
   return (
     <div className="card">
@@ -121,13 +126,18 @@ function AiUsage({ d, showSubscriptions }) {
           />
         </Panel>
       </div>
-      <div className="grid-2">
+      <div className={d.byApi ? 'grid-3' : 'grid-2'}>
+        {d.byApi && (
+          <Panel title={priced ? tr('Spend by API') : tr('Tokens by API')}>
+            <BarList items={d.byApi.map(apiLabel).map(rank)} formatValue={priced ? fmtUsd : (v) => fmtNumber(v)} />
+          </Panel>
+        )}
         <Panel title={priced ? tr('Spend by model') : tr('Tokens by model')}>
           <BarList items={d.byModel.map(rank)} formatValue={priced ? fmtUsd : (v) => fmtNumber(v)} />
         </Panel>
         {showSubscriptions && (
           <Panel title={priced ? tr('Spend by subscription') : tr('Tokens by subscription')}>
-            <BarList items={d.bySubscription.map(rank)} formatValue={priced ? fmtUsd : (v) => fmtNumber(v)} />
+            <BarList items={d.bySubscription.map(subLabel).map(rank)} formatValue={priced ? fmtUsd : (v) => fmtNumber(v)} />
           </Panel>
         )}
       </div>
@@ -189,13 +199,18 @@ function McpUsage({ d, showSubscriptions }) {
           ]}
         />
       </Panel>
-      <div className="grid-2">
+      <div className={d.byApi ? 'grid-3' : 'grid-2'}>
+        {d.byApi && (
+          <Panel title={tr('By API')}>
+            <BarList items={d.byApi.map(apiLabel).map((x) => ({ label: x.label, value: x.tool_calls, sub: tr('{0} failed · {1}', [fmtNumber(x.failed), fmtMs(x.avg_ms)]) }))} />
+          </Panel>
+        )}
         <Panel title={tr('By tool')}>
           <BarList items={d.byTool.map((x) => ({ label: x.key, value: x.tool_calls, sub: tr('{0} failed · {1}', [fmtNumber(x.failed), fmtMs(x.avg_ms)]) }))} />
         </Panel>
         {showSubscriptions && (
           <Panel title={tr('By subscription')}>
-            <BarList items={d.bySubscription.map((s) => ({ label: s.label, value: s.tool_calls, sub: tr('{0} failed', [fmtNumber(s.failed)]) }))} />
+            <BarList items={d.bySubscription.map(subLabel).map((s) => ({ label: s.label, value: s.tool_calls, sub: tr('{0} failed', [fmtNumber(s.failed)]) }))} />
           </Panel>
         )}
       </div>
@@ -225,7 +240,12 @@ function EventsUsage({ d, showSubscriptions }) {
           ]}
         />
       </Panel>
-      <div className={showSubscriptions ? 'grid-3' : 'grid-2'}>
+      <div className={d.byApi ? 'grid-2' : showSubscriptions ? 'grid-3' : 'grid-2'}>
+        {d.byApi && (
+          <Panel title={tr('By API')}>
+            <BarList items={d.byApi.map(apiLabel).map(moved)} />
+          </Panel>
+        )}
         <Panel title={tr('By channel')}>
           <BarList items={d.byChannel.map(moved)} />
         </Panel>
@@ -234,7 +254,7 @@ function EventsUsage({ d, showSubscriptions }) {
         </Panel>
         {showSubscriptions && (
           <Panel title={tr('By subscription')}>
-            <BarList items={d.bySubscription.map(moved)} />
+            <BarList items={d.bySubscription.map(subLabel).map(moved)} />
           </Panel>
         )}
       </div>

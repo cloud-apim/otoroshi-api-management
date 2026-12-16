@@ -451,7 +451,7 @@ export async function callsByApi(workspaceId, days = 30) {
 // draft names them), the applications and their teams, the teams
 export async function scope(workspaceId) {
   const [apis, apps, teams] = await Promise.all([
-    db`select id, name, version, draft->'plans' as plans, draft->'resources' as resources from apis where workspace_id = ${workspaceId} order by name, version`,
+    db`select id, name, version, coalesce(draft->>'type', 'http') as type, draft->'plans' as plans, draft->'resources' as resources from apis where workspace_id = ${workspaceId} order by name, version`,
     db`select id, name, team_id from applications where workspace_id = ${workspaceId} order by name`,
     db`select id, name, personal from teams where workspace_id = ${workspaceId} order by personal, name`,
   ]);
@@ -460,6 +460,8 @@ export async function scope(workspaceId) {
       id: a.id,
       name: a.name,
       version: a.version,
+      // its type: the figures of the apis of a type have a view of their own
+      type: a.type,
       // the plan of its public endpoints, when it has some
       plans: [...(a.plans || []).map((p) => ({ id: p.id, name: p.name })), ...((a.resources || []).some((r) => r.public || r.publicEndpoints?.length) ? [{ id: 'apim_public', name: 'Public endpoints' }] : [])],
     })),

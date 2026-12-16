@@ -418,6 +418,25 @@ describe('on the portal: a reference for each type, tried with a subscription', 
     expect(e.byAccess.find((x) => x.key === 'http').published).toBeGreaterThanOrEqual(4);
     expect(e.bySubscription.find((s) => s.key === subs.events)).toMatchObject({ label: `Reader app ${RUN}` });
     expect(e.series.length).toBeGreaterThan(20);
+    // of one api: no split by api
+    expect(a.byApi).toBeUndefined();
+
+    // in observability, the apis of a type together: each one named, its subscriptions named with their
+    // api; an application, a plan narrow them
+    const workspace = (q) => ok('GET', `/workspaces/${WS}/analytics/typed?${q}`);
+    const aiApi = await ok('GET', `/workspaces/${WS}/apis/${apis.ai.id}`);
+    const allAi = await workspace('type=ai');
+    const ofAi = allAi.byApi.find((x) => x.key === apis.ai.id);
+    expect(ofAi.label).toBe(`${aiApi.name} ${aiApi.version}`);
+    expect(ofAi.cost_usd).toBeGreaterThanOrEqual(0.0005);
+    expect(allAi.bySubscription.find((s) => s.key === subs.ai).label).toBe(`Reader app ${RUN} — ${aiApi.name}`);
+    expect((await workspace('type=mcp')).byApi.find((x) => x.key === apis.mcp.id).tool_calls).toBeGreaterThanOrEqual(3);
+    expect((await workspace('type=events')).byApi.find((x) => x.key === apis.events.id).published).toBeGreaterThanOrEqual(4);
+    const readerApp = (await ok('GET', `/workspaces/${WS}/subscriptions/${subs.ai}`)).application_id;
+    expect((await workspace(`type=ai&application=${readerApp}`)).bySubscription.map((s) => s.key)).toEqual([subs.ai]);
+    expect((await workspace(`type=ai&application=${readerApp}&plan=plan_none_${RUN}`)).totals.calls).toBe(0);
+    // the type of each api: the tabs of observability
+    expect((await ok('GET', `/workspaces/${WS}/analytics/scope`)).apis.find((x) => x.id === apis.ai.id).type).toBe('ai');
 
     // in the usage report, by api: the columns of the types present
     const today = new Date().toISOString().slice(0, 10);

@@ -203,5 +203,10 @@
   "By access mode": "Par mode d'accès",
   "Emissions (CO₂e)": "Émissions (CO₂e)",
   "No estimate in this range: the LLM extension has no data on these models, or did not estimate them.": "Aucune estimation sur cette période : l'extension LLM ne connaît pas ces modèles, ou ne les a pas estimés.",
-  "The footprint is the estimate of the LLM extension, with the EcoLogits methodology — the middle of its range: a model it has no data on weighs nothing here.": "L'empreinte est l'estimation de l'extension LLM, selon la méthodologie EcoLogits — le milieu de sa fourchette : un modèle dont elle ne sait rien ne pèse rien ici."
+  "The footprint is the estimate of the LLM extension, with the EcoLogits methodology — the middle of its range: a model it has no data on weighs nothing here.": "L'empreinte est l'estimation de l'extension LLM, selon la méthodologie EcoLogits — le milieu de sa fourchette : un modèle dont elle ne sait rien ne pèse rien ici.",
+  "a deleted API": "une API supprimée",
+  "Spend by API": "Dépense par API",
+  "Tokens by API": "Tokens par API",
+  "By API": "Par API",
+  "a deleted subscription": "un abonnement supprimé"
 }

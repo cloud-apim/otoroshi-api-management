@@ -232,8 +232,13 @@ made to the backend directly does not go through the gateway, and is counted now
   threat protection: the security events by category, action and plan, how many were refused or
   masked, the latest ones. Reading them is recorded in the audit trail: they carry the address of
   the caller.
-- **The figures of an API of an extension**, under its dashboards (**Operate › Analytics** of the API),
-  over the same range:
+- **The figures of the APIs of an extension**, under the dashboards of each one (**Operate › Analytics**
+  of the API), over the same range — and for all of a type together in **Console → Observability**, a
+  tab for each type the workspace has: **AI**, **MCP**, **Events**. There, the same figures for all its
+  AI inference APIs, MCP servers or event broker proxies, **split by API** too (an API deleted since
+  its calls is said so), the subscriptions named with their API; the row of filters keeps the range,
+  an API of the type, its plan, an application, a refresh — not the endpoint nor the status, which
+  these figures are not kept by. A viewer reads them too:
   - an **AI inference API**: what it cost — its spend, per completion, per thousand tokens, and at
     this pace for a month; the completions of a model without a known price —, its completions (failed,
     average time) and tokens in and out; the spend and the tokens over time; spend by model (its
@@ -249,7 +254,10 @@ made to the backend directly does not go through the gateway, and is counted now
     average, the slowest), their data; by channel, by access mode and by subscription.
 
   By the hour up to three days, by the day beyond. In the admin API:
-  `GET …/workspaces/<ws>/analytics/typed?api=<api>&from=&to=&subscription=`.
+  `GET …/workspaces/<ws>/analytics/typed?api=<api>&from=&to=&plan=&application=&subscription=`, or
+  `?type=ai|mcp|events` for all the APIs of a type (with `byApi`).
+
+![Observability — the AI inference APIs of a workspace together: spend, tokens, by API, by model, by subscription](/img/screens/console-observability-ai.png)
 - **Portal → Usage**: the same, restricted to the consumer's own applications; an API of an extension
   chosen, its figures for their subscriptions.
 - **Portal → My apps**: the live quotas of each key, as the gateway counts them (read-only, never on

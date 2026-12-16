@@ -260,13 +260,18 @@ export function BarList({ items = [], formatValue = (v) => fmtNumber(v), empty =
     <div className="col" style={{ gap: 10 }}>
       {shown.map((it, i) => (
         <div key={i} title={`${it.label}: ${formatValue(it.value)}`}>
-          <div className="row small" style={{ marginBottom: 4 }}>
+          <div className="row small" style={{ marginBottom: it.sub ? 0 : 4 }}>
             <span className="grow ellipsis">{it.label}</span>
-            {it.sub && <span className="faint tiny">{it.sub}</span>}
             <span className="bold" style={{ fontVariantNumeric: 'tabular-nums' }}>
               {formatValue(it.value)}
             </span>
           </div>
+          {/* its details under its name: a narrow column keeps the name whole */}
+          {it.sub && (
+            <div className="faint tiny" style={{ marginBottom: 4 }}>
+              {it.sub}
+            </div>
+          )}
           <div
             style={{
               height: 8,

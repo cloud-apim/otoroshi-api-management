@@ -76,14 +76,25 @@ function by(rows, key, sum) {
   return [...out.values()];
 }
 
-// the subscriptions named by their application
-async function named(workspaceId, list) {
+// the subscriptions named by their application — and by their api, when the figures are of several
+async function named(workspaceId, list, withApi = false) {
   const ids = list.map((s) => s.key);
   if (!ids.length) return list;
-  const rows = await db`select s.id, a.name as application from subscriptions s join applications a on a.id = s.application_id
-    where s.workspace_id = ${workspaceId} and s.id = any(${`{${ids.join(',')}}`}::text[])`;
-  const names = new Map(rows.map((r) => [r.id, r.application]));
-  return list.map((s) => ({ ...s, label: names.get(s.key) || s.key }));
+  const rows = await db`select s.id, a.name as application, x.name as api from subscriptions s join applications a on a.id = s.application_id
+    join apis x on x.id = s.api_id where s.workspace_id = ${workspaceId} and s.id = any(${`{${ids.join(',')}}`}::text[])`;
+  const names = new Map(rows.map((r) => [r.id, withApi ? `${r.application} — ${r.api}` : r.application]));
+  // a subscription deleted since its calls: said, not named
+  return list.map((s) => (names.has(s.key) ? { ...s, label: names.get(s.key) } : { ...s, label: s.key, deleted: true }));
+}
+
+// the figures of the apis of a type, each one named: the figures of a workspace, not of one api
+async function byApi(workspaceId, list) {
+  const ids = list.map((s) => s.key);
+  if (!ids.length) return list;
+  const rows = await db`select id, name, version from apis where workspace_id = ${workspaceId} and id = any(${`{${ids.join(',')}}`}::text[])`;
+  const names = new Map(rows.map((r) => [r.id, `${r.name} ${r.version}`]));
+  // an api deleted since its calls: said, not named
+  return list.map((s) => (names.has(s.key) ? { ...s, label: names.get(s.key) } : { ...s, label: s.key, deleted: true }));
 }
 
 // ---------------------------------------------------------------- AI
@@ -148,7 +159,8 @@ async function aiUsage(input, { start, end, unit, buckets }) {
     byModel: by(rows, (r) => `${r.provider || '—'} / ${r.model || '—'}`, addAi)
       .map(aiFigures)
       .sort(bySpend),
-    bySubscription: (await named(input.workspaceId, by(rows, (r) => r.subscription_id, addAi).map(aiFigures))).sort(bySpend),
+    bySubscription: (await named(input.workspaceId, by(rows, (r) => r.subscription_id, addAi).map(aiFigures), !input.apiId)).sort(bySpend),
+    ...(input.apiId ? {} : { byApi: (await byApi(input.workspaceId, by(rows, (r) => r.api_id, addAi).map(aiFigures))).sort(bySpend) }),
   };
 }
 
@@ -176,7 +188,12 @@ async function mcpUsage(input, { start, end, unit, buckets }) {
     byTool: by(rows, (r) => r.tool, add)
       .map(figures)
       .sort((a, b) => b.tool_calls - a.tool_calls),
-    bySubscription: (await named(input.workspaceId, by(rows, (r) => r.subscription_id, add).map(figures))).sort((a, b) => b.tool_calls - a.tool_calls),
+    bySubscription: (await named(input.workspaceId, by(rows, (r) => r.subscription_id, add).map(figures), !input.apiId)).sort((a, b) => b.tool_calls - a.tool_calls),
+    ...(input.apiId
+      ? {}
+      : {
+          byApi: (await byApi(input.workspaceId, by(rows, (r) => r.api_id, add).map(figures))).sort((a, b) => b.tool_calls - a.tool_calls),
+        }),
   };
 }
 
@@ -185,7 +202,7 @@ async function mcpUsage(input, { start, end, unit, buckets }) {
 const EVENT_SUMS = ['published', 'publish_failed', 'consumed', 'acked', 'bytes_in', 'bytes_out', 'publish_batches', 'publish_ms_sum', 'subscriptions_opened'];
 
 async function eventsUsage({ workspaceId, apiId, subscriptionIds }, { start, end, unit, buckets }) {
-  const rows = await adb`select hour as at, nullif(subscription_id, '') as subscription_id, channel, access, published, publish_failed, consumed, acked,
+  const rows = await adb`select hour as at, nullif(api_id, '') as api_id, nullif(subscription_id, '') as subscription_id, channel, access, published, publish_failed, consumed, acked,
       bytes_in, bytes_out, publish_batches, publish_ms_sum, publish_ms_max, subscriptions_opened
     from event_rollups where workspace_id = ${workspaceId} and hour >= ${new Date(Math.floor(start.getTime() / HOUR) * HOUR)} and hour < ${end}
       and (${apiId || null}::text is null or api_id = ${apiId || null})
@@ -216,7 +233,8 @@ async function eventsUsage({ workspaceId, apiId, subscriptionIds }, { start, end
     byAccess: by(rows, (r) => r.access || '—', add)
       .map(figures)
       .sort(rank),
-    bySubscription: (await named(workspaceId, by(rows, (r) => r.subscription_id, add).map(figures))).sort(rank),
+    bySubscription: (await named(workspaceId, by(rows, (r) => r.subscription_id, add).map(figures), !apiId)).sort(rank),
+    ...(apiId ? {} : { byApi: (await byApi(workspaceId, by(rows, (r) => r.api_id, add).map(figures))).sort(rank) }),
   };
 }
 
@@ -226,7 +244,7 @@ const SPEND = ['cost_usd', 'priced', 'unpriced', 'cost_per_call_usd', 'cost_per_
 export function withoutSpend(d) {
   if (d.type !== 'ai') return d;
   const strip = (o) => Object.fromEntries(Object.entries(o).filter(([k]) => !SPEND.includes(k)));
-  return { ...d, spend: false, totals: strip(d.totals), series: d.series.map(strip), byModel: d.byModel.map(strip), bySubscription: d.bySubscription.map(strip) };
+  return { ...d, spend: false, totals: strip(d.totals), series: d.series.map(strip), byModel: d.byModel.map(strip), bySubscription: d.bySubscription.map(strip), ...(d.byApi ? { byApi: d.byApi.map(strip) } : {}) };
 }
 
 export async function typedUsage({ workspaceId, apiId = null, type, subscriptionIds = null, from, to }) {

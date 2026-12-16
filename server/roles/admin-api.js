@@ -1640,8 +1640,20 @@ r.get('/workspaces/:ws/analytics/typed', async ({ ctx, params, query }) => {
   // an api by its id or its slug
   const a = query.get('api') ? await apiOf(c, { ...params, api: query.get('api') }) : null;
   const type = a ? normalizeDraft(a.draft).type : query.get('type');
+  // a subscription, or the subscriptions of an application, of a plan: the figures are kept by subscription
+  const [subscription, application, plan] = ['subscription', 'application', 'plan'].map((k) => query.get(k) || null);
+  const subscriptionIds =
+    application || plan
+      ? (
+          await db`select id from subscriptions where workspace_id = ${c.workspace.id}
+            and (${application}::text is null or application_id = ${application}) and (${plan}::text is null or plan_id = ${plan})
+            and (${a?.id || null}::text is null or api_id = ${a?.id || null}) and (${subscription}::text is null or id = ${subscription})`
+        ).map((r) => r.id)
+      : subscription
+        ? [subscription]
+        : null;
   const { typedUsage } = await import('../domain/typed-analytics.js');
-  return typedUsage({ workspaceId: c.workspace.id, apiId: a?.id || null, type, subscriptionIds: query.get('subscription') ? [query.get('subscription')] : null, from: query.get('from'), to: query.get('to') });
+  return typedUsage({ workspaceId: c.workspace.id, apiId: a?.id || null, type, subscriptionIds, from: query.get('from'), to: query.get('to') });
 });
 
 // the endpoints called in a range, what the dashboards are filtered on: a method and a templated path

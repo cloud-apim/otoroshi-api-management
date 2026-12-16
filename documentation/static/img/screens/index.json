@@ -336,6 +336,18 @@
     "title": "Observability — the tops: failed and slow apis, applications, plans, hosts, paths"
   },
   {
+    "file": "console-observability-ai.png",
+    "title": "Observability — the AI inference APIs of the workspace together: their spend and tokens, by API, by model, by subscription, their footprint"
+  },
+  {
+    "file": "console-observability-mcp.png",
+    "title": "Observability — the MCP servers of the workspace together: their tool calls, by API, by tool, by subscription"
+  },
+  {
+    "file": "console-observability-events.png",
+    "title": "Observability — the event broker proxies of the workspace together: their events, by API, by channel, by access mode, by subscription"
+  },
+  {
     "file": "console-logs.png",
     "title": "Observability — the request log, filtered like the dashboards, exported as CSV"
   },

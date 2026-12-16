@@ -543,6 +543,15 @@ async function consoleTour(page) {
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight * 0.45));
   await settle(page, 400);
   await shot(page, 'console-observability-tops', 'Observability — the tops: failed and slow apis, applications, plans, hosts, paths', { full: false });
+  // the apis of a type of the workspace together: a tab for each type it has
+  for (const [view, title] of [
+    ['ai', 'Observability — the AI inference APIs of the workspace together: their spend and tokens, by API, by model, by subscription, their footprint'],
+    ['mcp', 'Observability — the MCP servers of the workspace together: their tool calls, by API, by tool, by subscription'],
+    ['events', 'Observability — the event broker proxies of the workspace together: their events, by API, by channel, by access mode, by subscription'],
+  ]) {
+    await go(page, `${W}/observability?view=${view}&range=7d`);
+    await shot(page, `console-observability-${view}`, title, { full: false });
+  }
   await page.setViewport({ width: 1440, height: 900 });
   await go(page, `${W}/observability?view=logs&range=24h`);
   await shot(page, 'console-logs', 'Observability — the request log, filtered like the dashboards, exported as CSV', { full: false });

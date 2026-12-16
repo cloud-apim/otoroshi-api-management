@@ -365,7 +365,9 @@ function useAnalyticsFilters(fixed = {}) {
 }
 
 // one row of filters, above everything it scopes
-function FilterBar({ fixed = {}, filters, reset, children }) {
+// a type (ai, mcp, events): the apis of that type only, and none of what its figures are not kept by
+// (an endpoint, a status)
+function FilterBar({ fixed = {}, filters, reset, children, type = null }) {
   const { wapi, slug } = useWs();
   const { params, setParams, f } = filters;
   // the apis, their plans and the applications, by name: what a viewer may read too
@@ -385,7 +387,10 @@ function FilterBar({ fixed = {}, filters, reset, children }) {
         <Select
           value={f.api}
           onChange={(v) => setParams({ api: v, plan: null, endpoint: null, ...reset })}
-          options={[{ value: '', label: tr('All APIs') }, ...(apis.data || []).map((a) => ({ value: a.id, label: `${a.name} ${a.version}` }))]}
+          options={[
+            { value: '', label: type ? tr('All the APIs of this type') : tr('All APIs') },
+            ...(apis.data || []).filter((a) => !type || a.type === type).map((a) => ({ value: a.id, label: `${a.name} ${a.version}` })),
+          ]}
           style={{ width: 200 }}
           aria-label={tr('filter by api')}
         />
@@ -399,7 +404,7 @@ function FilterBar({ fixed = {}, filters, reset, children }) {
           aria-label={tr('filter by plan')}
         />
       )}
-      {f.api && (
+      {f.api && !type && (
         <Select
           value={f.endpoint}
           onChange={(v) => setParams({ endpoint: v, ...reset })}
@@ -425,13 +430,15 @@ function FilterBar({ fixed = {}, filters, reset, children }) {
           </button>
         </Badge>
       )}
-      <Select
-        value={f.status}
-        onChange={(v) => setParams({ status: v, ...reset })}
-        options={[{ value: '', label: tr('All statuses') }, ...STATUS_CLASSES.map((c) => ({ value: c, label: c }))]}
-        style={{ width: 140 }}
-        aria-label={tr('filter by status')}
-      />
+      {!type && (
+        <Select
+          value={f.status}
+          onChange={(v) => setParams({ status: v, ...reset })}
+          options={[{ value: '', label: tr('All statuses') }, ...STATUS_CLASSES.map((c) => ({ value: c, label: c }))]}
+          style={{ width: 140 }}
+          aria-label={tr('filter by status')}
+        />
+      )}
       {children}
     </div>
   );
@@ -454,12 +461,31 @@ function logsPath(slug, fixed, filters, view = 'logs') {
 export function TypedAnalytics({ fixed = {}, type }) {
   const { wapi, slug } = useWs();
   const filters = useAnalyticsFilters(fixed);
-  const state = useLoad(() => wapi.get(`/analytics/typed?${filters.query({ endpoint: null, status: null, plan: null, application: null })}`), [slug, filters.key]);
+  const state = useLoad(() => wapi.get(`/analytics/typed?${filters.query({ endpoint: null, status: null })}`), [slug, filters.key]);
   return (
     <section className="col gap-12" aria-labelledby="typed-usage">
       <h2 id="typed-usage">{typedUsageTitle(type)}</h2>
       <Loader state={state}>{(d) => <TypedUsage d={d} />}</Loader>
     </section>
+  );
+}
+
+// the figures of the apis of a type in the workspace — every AI inference API, every MCP server, every
+// event broker proxy —, by api, by subscription; filtered on one of them, a plan, an application
+export function TypedDashboard({ type }) {
+  const { wapi, slug } = useWs();
+  const filters = useAnalyticsFilters();
+  const state = useLoad(() => wapi.get(`/analytics/typed?${filters.query({ type, endpoint: null, status: null })}`), [slug, type, filters.key]);
+  useAutoRefresh(filters.f.refresh, [state.reload]);
+  return (
+    <div className="col gap-16">
+      <FilterBar filters={filters} reset={{}} type={type}>
+        <span className="spacer" />
+        <Select value={filters.f.refresh} onChange={(v) => filters.setParams({ refresh: v })} options={REFRESHES} style={{ width: 170 }} aria-label={tr('auto-refresh')} />
+        <ReloadButton onReload={state.reload} loading={state.loading} />
+      </FilterBar>
+      <Loader state={state}>{(d) => <TypedUsage d={d} />}</Loader>
+    </div>
   );
 }
 
@@ -840,11 +866,28 @@ export function SecurityEvents({ fixed = {} }) {
   );
 }
 
+const TYPED_TABS = [
+  { id: 'ai', label: 'AI' },
+  { id: 'mcp', label: 'MCP' },
+  { id: 'events', label: 'Events' },
+];
+
 export function ObservabilityPage() {
   const [params, setParams] = useQuery();
-  const { isViewer, slug } = useWs();
-  // a viewer reads the usage: the request log and the security events are personal data
-  const view = !isViewer && ['security', 'logs'].includes(params.get('view')) ? params.get('view') : 'usage';
+  const { isViewer, slug, wapi } = useWs();
+  // the types of api of the workspace: a tab for the figures of each one it has (AI, MCP, events)
+  const scope = useLoad(() => wapi.get('/analytics/scope'), [slug]);
+  const typed = TYPED_TABS.filter((t) => (scope.data?.apis || []).some((a) => a.type === t.id));
+  // a viewer reads the usage and these figures: the request log and the security events are personal data
+  const asked = params.get('view');
+  const view = typed.some((t) => t.id === asked) || (!isViewer && ['security', 'logs'].includes(asked)) ? asked : 'usage';
+  // to a tab of a type: an api of another type is no longer the filter
+  const open = (v) => {
+    const api = scope.data?.apis.find((a) => a.id === params.get('api'));
+    const keeps = !api || !TYPED_TABS.some((t) => t.id === v) || api.type === v;
+    setParams({ view: v === 'usage' ? null : v, ...(keeps ? {} : { api: null, plan: null, endpoint: null }) });
+  };
+  const tabs = [{ id: 'usage', label: tr('Usage') }, ...typed.map((t) => ({ id: t.id, label: tr(t.label) })), ...(isViewer ? [] : [{ id: 'logs', label: tr('Logs') }, { id: 'security', label: tr('Security') }])];
   return (
     <div className="page">
       <PageHead
@@ -856,18 +899,17 @@ export function ObservabilityPage() {
           </Link>
         }
       />
-      {!isViewer && (
-        <Tabs
-          value={view}
-          onChange={(v) => setParams({ view: v === 'usage' ? null : v })}
-          tabs={[
-            { id: 'usage', label: tr('Usage') },
-            { id: 'logs', label: tr('Logs') },
-            { id: 'security', label: tr('Security') },
-          ]}
-        />
+      {tabs.length > 1 && <Tabs value={view} onChange={open} tabs={tabs} />}
+      {/* a tab of a type asked for, the types not known yet: nothing rather than the usage for a moment */}
+      {!scope.data && TYPED_TABS.some((t) => t.id === asked) ? null : view === 'security' ? (
+        <SecurityEvents />
+      ) : view === 'logs' ? (
+        <RequestLog />
+      ) : typed.some((t) => t.id === view) ? (
+        <TypedDashboard key={view} type={view} />
+      ) : (
+        <AnalyticsDashboard />
       )}
-      {view === 'security' ? <SecurityEvents /> : view === 'logs' ? <RequestLog /> : <AnalyticsDashboard />}
     </div>
   );
 }
