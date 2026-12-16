@@ -64,7 +64,7 @@ const layers = [
   { num: '04', name: 'Consume', desc: 'Consumers subscribe from the portal; accepted subscriptions become apikeys; every call is counted and attributed.' },
 ];
 
-const quickstart = `# PostgreSQL, Otoroshi 18.1 and the product, configured as in production
+const quickstart = `# PostgreSQL, Otoroshi 18.3.0 and the product, configured as in production
 docker run -d --name apim-postgres -p 5432:5432 -e POSTGRES_USER=apim \\
   -e POSTGRES_PASSWORD=… -e POSTGRES_DB=apim postgres:17
 set -a; . ./otoroshi.env; set +a; java -jar otoroshi.jar
@@ -175,7 +175,7 @@ function Start() {
           An installation in a few commands
         </Heading>
         <p className={styles.sectionLede}>
-          The quickstart makes an installation on your machine — PostgreSQL, Otoroshi 18.1 and the product, configured
+          The quickstart makes an installation on your machine — PostgreSQL, Otoroshi 18.3.0 and the product, configured
           as in production — and calls a first API through the gateway; the tutorial walks through the console and the
           portal, a screen at each step.
         </p>

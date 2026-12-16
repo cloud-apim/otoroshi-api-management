@@ -234,9 +234,8 @@ plan's), `PUT …/subscriptions/<sub>/overrides`, the same body as its [access](
 
 A part of its own replaces its plan's as a whole: `0` or empty is no limit. The deployment of a plan keeps
 them; the drift detection compares them to the gateway; the portal shows the consumer the limits of its own a
-subscription has. A rate limit and quotas of its own need an Otoroshi that keeps them on the subscription
-([#3043](https://github.com/MAIF/otoroshi/issues/3043)), and
-the quotas of tool calls and of events an extension that reads them on the key
+subscription has. The gateway keeps a rate limit and quotas of its own on the subscription (Otoroshi 18.3.0);
+the quotas of tool calls and of events need an extension that reads them on the key
 ([llm#261](https://github.com/cloud-apim/otoroshi-llm-extension/issues/261),
 [event-brokers#14](https://github.com/cloud-apim/otoroshi-event-brokers-extension/issues/14)) — the console says when the
 gateway applies the plan's instead ([known limitations](../otoroshi-gaps.mdx)).

@@ -3,6 +3,19 @@
 The notes of each release: the section of a version is the body of its GitHub release
 (`.github/workflows/release.yaml`).
 
+## Unreleased
+
+### What it needs
+
+- **[Otoroshi 18.3.0](https://github.com/MAIF/otoroshi/releases/tag/v18.3.0)** or later and an admin
+  key with every right: it keeps the rate limit and the quotas of a subscription of its own on its keys,
+  removes from a key the metadata its subscription no longer has, counts a rate limit that changes with its
+  new window, places the keys of a subscription in its location, strips a context path and adopts routes.
+  The setup refuses an older gateway.
+- **PostgreSQL 14** or later, two databases.
+- Its extensions, optional: the releases built for Otoroshi 18.2 or later — the **Threat Protection
+  Suite 1.2.0**, the **LLM extension 0.0.92**, the **Event Brokers extension 1.2.0**.
+
 ## 0.5.0 — beta
 
 Calling an API and trying it, made simpler: the API key of an apikey plan, one value to call with;

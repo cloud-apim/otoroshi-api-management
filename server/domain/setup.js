@@ -29,7 +29,7 @@ import { enqueue, registerTaskHandler } from './tasks.js';
 export const PARTS = ['key', 'exporter', 'console', 'portals', 'tls'];
 export const SETUP_MARKER = 'otoroshi-apim-setup';
 export const KEY_ID = 'apim_product_admin';
-export const MIN_OTOROSHI = { major: 18, minor: 1 };
+export const MIN_OTOROSHI = { major: 18, minor: 3 };
 export const EXPORTER_ID = 'apim_ingester_exporter';
 export const CONSOLE_ROUTE = 'apim_setup_console';
 export const PORTALS_ROUTE = 'apim_setup_portals';
@@ -352,7 +352,8 @@ async function checks(run) {
   else {
     const v = infos.otoroshi_version_sem || {};
     // the release that carries the contract the product projects to (subscriptions with a client id,
-    // plans that require one, apis managed as code...)
+    // plans that require one, apis managed as code, the rate limit and the location of a subscription
+    // kept on its keys, adopted routes, a context path stripped...)
     const supported = v.major > MIN_OTOROSHI.major || (v.major === MIN_OTOROSHI.major && v.minor >= MIN_OTOROSHI.minor);
     add(supported ? 'ok' : 'error', 'gateway_version', `Otoroshi ${infos.otoroshi_version}, cluster ${infos.otoroshi_cluster_id}, ${infos.datastore} datastore${supported ? '' : `: the product needs Otoroshi ${MIN_OTOROSHI.major}.${MIN_OTOROSHI.minor} or later`}`);
   }

@@ -9,7 +9,7 @@
   Describe your APIs as products, publish them, let consumers subscribe — without ever opening the gateway.
 </p>
 
-> **Status: 0.5.0, a beta.** It drives [Otoroshi 18.1](https://github.com/MAIF/otoroshi/releases/tag/v18.1.0) — 18.3 to strip a context path and to adopt routes. An end-to-end test describes a reference catalogue — 6 plans, 5 auth
+> **Status: 0.5.0, a beta.** It drives [Otoroshi 18.3.0](https://github.com/MAIF/otoroshi/releases/tag/v18.3.0). An end-to-end test describes a reference catalogue — 6 plans, 5 auth
 > mechanisms, 4 approval modes, on one API and one set of routes — projects it, reconciles it and
 > detects its drift (`test/reference-catalogue.test.js`). What it does and does not do:
 > [`CHANGELOG.md`](./CHANGELOG.md).
@@ -55,7 +55,7 @@ API, and Otoroshi enforces them. If the product is down, traffic still flows.
 ## Run it
 
 The executable of a [release](https://github.com/cloud-apim/otoroshi-api-management/releases), beside
-Otoroshi 18.1 and PostgreSQL: the **quickstart** of the documentation (`documentation/docs/quickstart.mdx`)
+Otoroshi 18.3.0 and PostgreSQL: the **quickstart** of the documentation (`documentation/docs/quickstart.mdx`)
 makes an installation on one machine, configured as in production, and calls a first API through the
 gateway; **Install** covers a production one — roles, the image, the configuration —, and **Install on
 Kubernetes** the Helm chart (`deploy/helm`, every value described) and the Kustomize manifests
@@ -72,7 +72,7 @@ The development stack of the repository — the documentation's **Development** 
 (`documentation/docs/development.mdx`) says it all; in short:
 
 Requirements: [mise](https://mise.jdx.dev/) (it installs Bun and Node), Docker, and an Otoroshi jar,
-18.1 or later — the jar of its [release](https://github.com/MAIF/otoroshi/releases/tag/v18.1.0): `../otoroshi.jar` by default, or
+18.3.0 or later — the jar of its [release](https://github.com/MAIF/otoroshi/releases/tag/v18.3.0): `../otoroshi.jar` by default, or
 `OTOROSHI_JAR=/path/to/otoroshi.jar`. Its extensions, optional, come from a directory
 (`OTOROSHI_EXTENSIONS`, see the install documentation).
 

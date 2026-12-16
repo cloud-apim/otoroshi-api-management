@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Prototype of an API management console + developer portal driving Otoroshi 18. Product decisions,
+Prototype of an API management console + developer portal driving Otoroshi 18.3. Product decisions,
 the progress (`PROGRESS.md`) and the gaps found in Otoroshi (`OTOROSHI-GAPS.md`) are kept in the
 separate `../otoroshi-api-management-specs` repository: read it before changing behaviour, and do
 not reopen settled decisions.
