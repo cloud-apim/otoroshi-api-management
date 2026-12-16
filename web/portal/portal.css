@@ -166,3 +166,11 @@ a.pt-announce:hover { border-color: var(--accent-border); box-shadow: var(--shad
 .pt-chat-text { white-space: pre-wrap; word-break: break-word; }
 .pt-chat-who { margin-bottom: 2px; }
 .pt-chat-tool { align-self: flex-start; max-width: 85%; padding: 6px 10px; border: 1px dashed var(--border-strong); border-radius: var(--radius-sm); }
+/* the app of a tool, in the conversation: its frame as high as the app says, bordered unless it says not; full screen */
+.pt-chat-app { align-self: stretch; }
+.pt-app-host { width: 100%; }
+.pt-app-host iframe { display: block; width: 100%; border: 0; background: transparent; }
+.pt-app-host.bordered { border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.pt-app-host.fullscreen { position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; background: var(--surface); border-radius: 0; }
+.pt-app-host.fullscreen iframe { flex: 1; }
+.pt-app-host-bar { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--border); }

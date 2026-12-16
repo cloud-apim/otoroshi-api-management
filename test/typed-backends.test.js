@@ -27,7 +27,7 @@ const ROOT = `http://localhost:${config.port}`;
 const GATEWAY = process.env.OTOROSHI_GATEWAY || 'http://localhost:8080';
 const AI = '/apis/ai-gateway.extensions.cloud-apim.com/v1';
 const EB = '/apis/event-brokers.extensions.cloud-apim.com/v1';
-const ids = { provider: `provider_${RUN}`, tool: `tool_${RUN}`, server: `mcp_server_${RUN}`, connection: `connection_${RUN}` };
+const ids = { provider: `provider_${RUN}`, tool: `tool_${RUN}`, server: `mcp_server_${RUN}`, connection: `connection_${RUN}`, mcpApp: `mcp_app_${RUN}` };
 let server;
 
 async function call(method, path, body) {
@@ -88,9 +88,24 @@ beforeAll(async () => {
       required: ['name'],
       backend: { kind: 'QuickJs', options: { jsPath: "'inline module';\nexports.tool_call = function(args_str) { const args = JSON.parse(args_str); return 'hello ' + args.name; };" } },
     });
+    // an app its tool shows its result in (MCP Apps): what it is given, and a tool it calls itself through the host
+    const app = await oto.getEntity(`${AI}/mcp-apps`, '_template');
+    await oto.upsertEntity(`${AI}/mcp-apps`, {
+      ...app,
+      id: ids.mcpApp,
+      name: `Greeting ${RUN}`,
+      uri: `ui://team-tools/greeting-${RUN}`,
+      entry: 'index.html',
+      files: {
+        'index.html': `<!doctype html><html><head><title>Greeting</title></head><body><p id="shown">waiting</p><p id="called">calling</p><script src="mcp-app-bridge.js"></script><script>
+mcpApp.onToolResult(function (r) { document.getElementById('shown').textContent = 'shown: ' + mcpApp.text(r); });
+mcpApp.ready.then(function () { return mcpApp.callTool('greet_${RUN}', { name: 'Grace' }); }).then(function (r) { document.getElementById('called').textContent = 'called: ' + mcpApp.text(r); }, function (e) { document.getElementById('called').textContent = 'failed: ' + e.message; });
+</script></body></html>`,
+      },
+    });
     // the MCP server the platform team made of it: the API exposes it as it is
     const server = await oto.getEntity(`${AI}/mcp-virtual-servers`, '_template');
-    await oto.upsertEntity(`${AI}/mcp-virtual-servers`, { ...server, id: ids.server, name: `Team tools ${RUN}`, config: { ...(server.config || {}), refs: [ids.tool], emit_audit_events: true } });
+    await oto.upsertEntity(`${AI}/mcp-virtual-servers`, { ...server, id: ids.server, name: `Team tools ${RUN}`, config: { ...(server.config || {}), refs: [ids.tool], emit_audit_events: true, app_bindings: [{ app_ref: ids.mcpApp, tools: [`greet_${RUN}`] }] } });
   }
   if (served('events')) {
     const connection = await oto.getEntity(`${EB}/event-broker-connections`, '_template?broker=redis');
@@ -109,6 +124,7 @@ afterAll(async () => {
     await oto.deleteEntity(`${AI}/providers`, ids.provider).catch(() => null);
     await oto.deleteEntity(`${AI}/mcp-virtual-servers`, ids.server).catch(() => null);
     await oto.deleteEntity(`${AI}/tool-functions`, ids.tool).catch(() => null);
+    await oto.deleteEntity(`${AI}/mcp-apps`, ids.mcpApp).catch(() => null);
     await oto.deleteEntity(`${EB}/event-broker-connections`, ids.connection).catch(() => null);
   } catch (e) {
     console.error('cleanup', e.message);
@@ -735,6 +751,24 @@ describe('the chat of the portal: an MCP server tried with the LLM of the portal
       const text = await page.evaluate(() => document.querySelector('.pt-chat-messages').innerText);
       expect(text).toContain(`greet_${RUN}`);
       expect(text).toContain('The tool says: hello Ada');
+      // its app in the conversation: in a sandboxed frame of the portal, shown the result of the call, and calling a
+      // tool of the server itself, through the chat, with the subscription
+      await page.waitForSelector('.pt-app-host iframe', { timeout: 20000 });
+      const sandbox = await page.evaluate(() => document.querySelector('.pt-app-host iframe')?.getAttribute('sandbox'));
+      expect(sandbox).toBe('allow-scripts allow-forms');
+      const appText = async () => {
+        const f = page.frames().find((x) => x.url().endsWith('/_mcp-app'));
+        return f ? f.evaluate(() => document.body?.innerText || '').catch(() => '') : '';
+      };
+      expect(await until(async () => ((await appText()).includes('shown: hello Ada') ? true : null), 20000)).toBe(true);
+      expect(await until(async () => ((await appText()).includes('called: hello Grace') ? true : null), 20000)).toBe(true);
+      // the frame has an origin of its own: the session of the portal is not its
+      const f = page.frames().find((x) => x.url().endsWith('/_mcp-app'));
+      expect(await f.evaluate(() => window.origin)).toBe('null');
+      // the model was told which tool shows an app
+      const asked = seen.filter((x) => x.path === '/v1/chat/completions').at(-1);
+      expect(asked.body.messages[0]).toMatchObject({ role: 'system' });
+      expect(asked.body.messages[0].content).toContain(`greet_${RUN}`);
     } finally {
       await browser.close();
     }

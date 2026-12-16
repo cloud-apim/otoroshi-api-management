@@ -34,6 +34,34 @@ Each tool call is shown with its arguments and its result: the visitor sees what
 
 ![The chat of an MCP server](/img/screens/portal-mcp-chat.png)
 
+### The apps of its tools (MCP Apps)
+
+A tool may show its result in an **app**: an interface of the server — a `ui://` resource of type
+`text/html;profile=mcp-app`, named by the tool (`_meta.ui.resourceUri`) — that the hosts of MCP Apps
+(Claude, ChatGPT, VS Code…) show in the conversation. The chat of the portal is one: the browser says so
+to the server (the `io.modelcontextprotocol/ui` extension, at `initialize`), and when the LLM calls such
+a tool, the app shows its result right in the conversation, above the call.
+
+- The app runs in a **frame of its own**: a page the portal serves for it (`<portal>/_mcp-app`, its own
+  content security policy), sandboxed — scripts and forms only, an origin of its own: it never gets the
+  session of the portal nor its cookies —, under the policy it declares (`_meta.ui.csp`: the hosts it may
+  load from and call). Its storage lives as long as the frame.
+- It talks with the chat — the MCP Apps protocol, JSON-RPC through `postMessage`: it gets the arguments
+  and the result of the call it shows, the theme and the language of the portal, and its style — its
+  colors, fonts, radii and shadows, as the standard variables of MCP Apps (`--color-text-primary`,
+  `--font-sans`…): an app that uses them looks like the portal it runs in; it may **call the tools
+  of the server** and **read its resources**, through the browser, with the visitor's subscription (its
+  plan and quotas apply), **post a message** in the conversation as the visitor, **tell the model what it
+  shows** (sent with the next messages), open a link (http(s) only, in a new tab), go **full screen**.
+- The model is told which tools show an app — to call them first, and not to repeat what the app shows.
+  A tool only its app may call (`_meta.ui.visibility: ["app"]`) is not offered to the model.
+
+The **MCP** tab shows the app of a tool called by hand the same way: it calls the tools of the server
+and reads its resources there too.
+
+The apps of a server are written on the gateway — the MCP Studio of the LLM extension, an app bound to
+some tools of a virtual server (`app_bindings`) —: the product exposes the server as it is.
+
 ## The LLM of the portal
 
 It is an OpenAI-compatible endpoint the administrators of the portal give it — **Developer portal ›

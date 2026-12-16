@@ -939,11 +939,16 @@ async function portalTour(page) {
       await page.type('#mcp-args', '{ "city": "Lyon" }');
       await click(page, 'Call');
       await sleep(1500);
+      // its app (MCP Apps) shows its result
+      await page.waitForSelector('.pt-app-host iframe', { timeout: 15000 }).catch(() => console.warn('    ! no app shown'));
+      await sleep(1500);
     }
-    await shot(page, 'portal-mcp-tools', 'Portal — an MCP server tried: connected with a subscription, its tools listed, one called with its arguments', { full: false });
+    await shot(page, 'portal-mcp-tools', 'Portal — an MCP server tried: connected with a subscription, its tools listed, one called with its arguments, its result shown in the app of the tool (MCP Apps)', { full: false });
     await go(page, `${P}/apis/platform-tools/chat`);
     await say('What is the forecast in Lyon', 'answered');
-    await shot(page, 'portal-mcp-chat', 'Portal — the chat of an MCP server: the LLM of the portal asks for a tool, the browser calls it on the server with the subscription, the LLM answers', { full: false });
+    await page.waitForSelector('.pt-app-host iframe', { timeout: 15000 }).catch(() => console.warn('    ! no app shown'));
+    await sleep(1500);
+    await shot(page, 'portal-mcp-chat', 'Portal — the chat of an MCP server: the LLM of the portal asks for a tool, the browser calls it on the server with the subscription, the app of the tool shows its result (MCP Apps), the LLM answers', { full: false });
   }
   if (shop?.id) {
     await go(page, `${P}/apis/shop-events`);

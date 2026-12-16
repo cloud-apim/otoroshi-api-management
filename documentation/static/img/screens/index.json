@@ -745,11 +745,11 @@
   },
   {
     "file": "portal-mcp-tools.png",
-    "title": "Portal — an MCP server tried: connected with a subscription, its tools listed, one called with its arguments"
+    "title": "Portal — an MCP server tried: connected with a subscription, its tools listed, one called with its arguments, its result shown in the app of the tool (MCP Apps)"
   },
   {
     "file": "portal-mcp-chat.png",
-    "title": "Portal — the chat of an MCP server: the LLM of the portal asks for a tool, the browser calls it on the server with the subscription, the LLM answers"
+    "title": "Portal — the chat of an MCP server: the LLM of the portal asks for a tool, the browser calls it on the server with the subscription, the app of the tool shows its result (MCP Apps), the LLM answers"
   },
   {
     "file": "portal-events-api.png",

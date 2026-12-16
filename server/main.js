@@ -121,6 +121,47 @@ const portalCsp = (ws) => (nonce) => {
   ].join('; ');
 };
 
+// The frame an MCP App runs in, on the portal: a page of its own policy — the srcdoc of a frame would take the one
+// of the portal, which runs no inline script —, framed by the chat with a sandbox (scripts only, an origin of its
+// own). It writes as its document the html the chat gives it once, and the app then talks to the chat (the MCP Apps
+// protocol, through postMessage). Its policy bounds what an app may load and call; the one the app declares
+// (`_meta.ui.csp`, written first in its head by the chat) narrows it
+const MCP_APP_FRAME = `<!doctype html>
+<html><head><meta charset="utf-8"><title>MCP App</title></head><body><script>
+(function () {
+  window.addEventListener('message', function onHtml(e) {
+    if (e.source !== window.parent || !e.data || e.data.type !== 'mcp-app:html' || typeof e.data.html !== 'string') return;
+    window.removeEventListener('message', onHtml);
+    document.open();
+    document.write(e.data.html);
+    document.close();
+  });
+  window.parent.postMessage({ type: 'mcp-app:ready' }, '*');
+})();
+</script></body></html>`;
+function mcpAppFrame() {
+  return new Response(MCP_APP_FRAME, {
+    headers: {
+      'content-type': 'text/html; charset=utf-8',
+      'cache-control': 'no-cache',
+      'content-security-policy': [
+        "default-src 'none'",
+        "script-src 'unsafe-inline' https: blob:",
+        "style-src 'unsafe-inline' https: data:",
+        "img-src https: data: blob:",
+        "font-src https: data:",
+        "media-src https: data: blob:",
+        "connect-src https: wss:",
+        "frame-src https:",
+        "base-uri https:",
+        "form-action 'none'",
+        "frame-ancestors 'self'",
+      ].join('; '),
+      'referrer-policy': 'no-referrer',
+    },
+  });
+}
+
 // ---------------------------------------------------------------- roles
 
 async function handleIngest(req) {
@@ -277,6 +318,8 @@ async function handlePortal(req, url, server) {
   // the files of the design: its assets by digest, its script — served only where the portal allows
   // scripts, the published one (or the draft, through a preview link)
   if (rest.startsWith('/_design/')) return serveDesign(req, ws, rest.slice('/_design/'.length));
+  // the frame of the MCP Apps of the chat
+  if (rest === '/_mcp-app') return mcpAppFrame();
   if (rest.startsWith('/front/api/')) {
     const path = rest.slice('/front/api'.length);
     if (path === '/test' || path.startsWith('/test?')) {

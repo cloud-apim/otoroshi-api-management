@@ -37,7 +37,7 @@ Two faces of one thing, plus the two services that carry them:
 - **a developer portal** per workspace (`/<workspace>/`) — consumers browse the catalogue, read the
   documentation and the announcements, try the API (Scalar), subscribe from their applications, get
   their credentials — a key per subscription, or one for every API of an application —, chat with an
-  AI API or an MCP server from their browser, follow their consumption, key by key, and write to the
+  AI API or an MCP server from their browser (the apps of its tools shown in the conversation: MCP Apps), follow their consumption, key by key, and write to the
   workspace, the team of the API answering; the
   people who join it answer its questions and, when the workspace wants it, wait for an
   administrator's approval;

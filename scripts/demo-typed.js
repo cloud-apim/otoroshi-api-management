@@ -59,6 +59,50 @@ if (served.mcp) {
     console.log('gateway   tool function forecast');
   if (await entity(`${AI}/mcp-virtual-servers`, 'demo_platform_tools', '_template', (b) => ({ name: 'Platform tools', description: 'the tools of the platform team', config: { ...(b.config || {}), refs: ['demo_tool_forecast'], emit_audit_events: true } })))
     console.log('gateway   MCP virtual server Platform tools');
+  // the forecast shown in an app (MCP Apps): a card of the weather of the city, which calls the tool again to refresh
+  // itself and tells the model what it shows — the hosts of MCP Apps (the chat of the portal) show it, in their style
+  // (the standard variables of MCP Apps, its own colors otherwise)
+  const card = `<!doctype html><html><head><meta charset="utf-8"><title>Forecast</title><style>
+body { margin: 0; font-family: var(--font-sans, system-ui, sans-serif); color: var(--color-text-primary, #0b1220); }
+:root[data-theme='dark'] body { color: var(--color-text-primary, #e8ebf0); }
+.card { display: flex; align-items: center; gap: 16px; padding: 14px 16px; }
+.icon { font-size: 40px; line-height: 1; }
+.city { font-weight: 600; font-size: 16px; }
+.temp { font-size: 26px; font-weight: 700; }
+.sky { color: var(--color-text-secondary, #5b6472); font-size: 13px; text-transform: capitalize; }
+button { margin-left: auto; font: inherit; font-size: 13px; padding: 4px 10px; border-radius: var(--border-radius-sm, 6px); border: 1px solid var(--color-border-primary, #8b8f97); background: transparent; color: inherit; cursor: pointer; }
+button:hover { background: var(--color-background-ghost, rgba(127, 127, 127, 0.1)); }
+</style></head><body>
+<div class="card"><div class="icon" id="icon">⛅</div><div><div class="city" id="city">…</div><div class="temp" id="temp"></div><div class="sky" id="sky"></div></div><button id="again">Refresh</button></div>
+<script src="mcp-app-bridge.js"></script>
+<script>
+var ICONS = { sunny: '☀️', cloudy: '☁️', rainy: '🌧️' };
+function show(r) {
+  var d = mcpApp.structured(r) || {};
+  document.getElementById('city').textContent = d.city || '—';
+  document.getElementById('temp').textContent = d.temperature != null ? d.temperature + ' °C' : '';
+  document.getElementById('sky').textContent = d.forecast || '';
+  document.getElementById('icon').textContent = ICONS[d.forecast] || '⛅';
+  mcpApp.updateModelContext('The forecast card shows ' + (d.city || '') + ': ' + (d.forecast || '') + ', ' + d.temperature + ' °C');
+}
+mcpApp.onToolResult(show);
+document.getElementById('again').onclick = function () { var d = mcpApp.structured() || {}; mcpApp.callTool('forecast', { city: d.city || 'Lyon' }).then(show); };
+</script></body></html>`;
+  const forecastApp = { name: 'Forecast card', description: 'the forecast of a city, as a card', uri: 'ui://platform-tools/forecast', entry: 'index.html', files: { 'index.html': card } };
+  if (await entity(`${AI}/mcp-apps`, 'demo_forecast_app', '_template', () => forecastApp)) console.log('gateway   MCP app Forecast card');
+  else {
+    // an older card: the one of this version
+    const had = await otoroshi('GET', `${AI}/mcp-apps/demo_forecast_app`);
+    if (had && had.files?.['index.html'] !== card) {
+      await otoroshi('PUT', `${AI}/mcp-apps/demo_forecast_app`, { ...had, ...forecastApp });
+      console.log('gateway   MCP app Forecast card updated');
+    }
+  }
+  const tools = await otoroshi('GET', `${AI}/mcp-virtual-servers/demo_platform_tools`);
+  if (tools && !(tools.config?.app_bindings || []).length) {
+    await otoroshi('PUT', `${AI}/mcp-virtual-servers/demo_platform_tools`, { ...tools, config: { ...tools.config, app_bindings: [{ app_ref: 'demo_forecast_app', tools: ['forecast'] }] } });
+    console.log('gateway   the forecast of Platform tools shown in its app');
+  }
   usable.push({ type: 'ai-gateway.extensions.cloud-apim.com/mcp-virtual-servers', id: 'demo_platform_tools' });
 }
 if (served.events) {

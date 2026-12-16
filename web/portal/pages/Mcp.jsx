@@ -5,6 +5,7 @@ import React, { useState } from 'react';
 import { Badge, Callout, Code, CopyButton, Empty, Icon } from '../../shared/ui.jsx';
 import { useI18n } from '../i18n.jsx';
 import { TryWith, gatewayCall, relativeTo, useTryWith } from './TryWith.jsx';
+import { MCP_APPS_EXTENSION, MCP_APP_MIME, ToolApp, appOf } from './McpApp.jsx';
 
 const PROTOCOL = '2025-11-25';
 
@@ -65,6 +66,14 @@ export function Mcp({ a }) {
       body: JSON.stringify({ jsonrpc: '2.0', ...(id ? { id } : {}), method, ...(params ? { params } : {}) }),
     });
 
+  // what an app does here: the tools of the server and its resources, with the subscription
+  const rpcResult = async (method, params) => {
+    const answer = answerOf(await rpc(method, params));
+    if (!answer) throw new Error(t('app.noAnswer'));
+    if (answer.error) throw new Error(answer.error.message || JSON.stringify(answer.error));
+    return answer.result;
+  };
+
   // a session, then its tools
   const connect = async () => {
     setBusy(true);
@@ -73,7 +82,8 @@ export function Mcp({ a }) {
     setTool(null);
     setResult(null);
     try {
-      const init = await rpc('initialize', { protocolVersion: PROTOCOL, capabilities: {}, clientInfo: { name: 'developer portal', version: '1.0.0' } }, { sid: null });
+      // the portal hosts MCP Apps: it says so
+      const init = await rpc('initialize', { protocolVersion: PROTOCOL, capabilities: { extensions: { [MCP_APPS_EXTENSION]: { mimeTypes: [MCP_APP_MIME] } } }, clientInfo: { name: 'developer portal', version: '1.0.0' } }, { sid: null });
       if (init.status !== 200) throw new Error(`${init.status} ${String(init.body || '').slice(0, 300)}`);
       const sid = init.headers?.['mcp-session-id'] || null;
       setSession(sid);
@@ -100,7 +110,7 @@ export function Mcp({ a }) {
       }
       const res = await rpc('tools/call', { name: tool.name, arguments: parsed });
       const answer = answerOf(res);
-      setResult({ status: res.status, durationMs: res.durationMs, answer, raw: answer ? null : res.body });
+      setResult({ status: res.status, durationMs: res.durationMs, answer, args: parsed, raw: answer ? null : res.body });
     } catch (e) {
       setResult({ error: e.message });
     }
@@ -165,7 +175,9 @@ export function Mcp({ a }) {
                       setResult(null);
                     }}
                   >
-                    <span className="mono bold">{x.name}</span>
+                    <span className="mono bold">
+                      {x.name} {appOf(x) && <Badge kind="info">{t('mcp.app')}</Badge>}
+                    </span>
                     {x.description && <span className="muted small">{x.description}</span>}
                   </button>
                 ))}
@@ -200,6 +212,18 @@ export function Mcp({ a }) {
                   <span className="muted">{result.durationMs} ms</span>
                 </div>
                 {result.answer?.error && <Callout kind="negative">{result.answer.error.message}</Callout>}
+                {/* the app of the tool shows its result: it calls the tools of the server and reads its resources here too */}
+                {appOf(tool) && result.answer?.result && (
+                  <ToolApp
+                    key={`${tool.name}-${result.durationMs}-${result.status}`}
+                    uri={appOf(tool)}
+                    tool={tool}
+                    args={result.args}
+                    result={result.answer.result}
+                    callTool={(name, params) => rpcResult('tools/call', { name, arguments: params || {} })}
+                    readResource={(uri) => rpcResult('resources/read', { uri })}
+                  />
+                )}
                 {(result.answer?.result?.content || []).map((c, i) => (
                   <Code key={i} lang={c.type === 'text' && String(c.text).trim().startsWith('{') ? 'json' : undefined}>
                     {c.type === 'text' ? c.text : JSON.stringify(c, null, 2)}
