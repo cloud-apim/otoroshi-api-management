@@ -91,10 +91,16 @@ API keeps it.
 - An endpoint the gateway serves is reached at the gateway.
 - The tools are always called by the browser, on the server, with the subscription: the LLM never
   holds a key of the consumer.
+- **A model that calls tools on `/chat/completions`.** The chat sends the tools of the server with the
+  conversation to the chat completions of the endpoint. Some reasoning models take tools only on the
+  Responses API, and answer the chat with an error — *function tools with reasoning_effort are not
+  supported* —: give the server one that calls tools on chat completions.
 
 ## In development
 
 The development stack runs a fake OpenAI-compatible server (`docker/fake-openai.js`): it repeats what
 it is told, calls the tool a message names with arguments taken from the message, then says what the
 tool answered. It is the provider of the AI API of the demo and the LLM of the chat of its MCP server: the chats work
-without a real provider, the same way every time.
+without a real provider, the same way every time. `bun scripts/video/llm.js` puts a real
+OpenAI-compatible model behind both instead (`OPENAI_API_KEY`, `--url`, `--model`), `--restore` takes
+the fake one back.

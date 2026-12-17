@@ -105,6 +105,8 @@ mise run docs:dev            # http://localhost:3000/otoroshi-api-management/
 mise run docs:build          # fails on a broken link
 bun run screenshots          # the screens tour, from the stack with its demo data
 bun run screenshots:tutorial # the tutorial played in a browser, a capture at each step
+mise run video:tutorial      # the tutorial filmed, captioned, into documentation/static/video
+mise run video:teaser        # the 30-second teaser of the product, with its music
 python3 documentation/scripts/architecture.py   # the architecture diagram of the install page
 ```
 
@@ -124,6 +126,20 @@ A screen is written only when it changed: identical to its file, or a few pixels
 by — (`--tolerance=<pixels>`, 50 by default), the file is kept, so that a commit only carries the screens
 that really changed. `--force` writes them all, `--prune` removes the screens no chapter takes any more;
 the gallery page and `index.json` keep the other chapters as they were.
+
+The videos are filmed in a headless Chromium (`scripts/video/`): the frames of its screencast, a cursor, the
+captions and the title cards drawn over the page, put together by ffmpeg.
+
+- **The tutorial** (`video:tutorial`) plays the tutorial with the values of its tables, from the workspace
+  `acme` made again, as the captures of the tutorial do; for the charts of its last part it makes a few
+  minutes of traffic (`TRAFFIC_MINUTES`, 6), the recording paused meanwhile.
+- **The teaser** (`video:teaser`) is a page of motion design (`teaser.html`) rendered a frame at a time,
+  on music synthesized by `music.js` (120 beats a minute, the cuts on the beats); its screens and clips are
+  taken from the demo data — the chats of the AI API and of the MCP server, an event published.
+  `--no-capture` renders it again from the last captures, `--clips=ai,mcp,events` takes again only the
+  clips named. The fake LLM of the stack only repeats what it is
+  told: for better chats, put a real OpenAI-compatible model behind them first —
+  `OPENAI_API_KEY=… bun scripts/video/llm.js [--model …] [--url …]`, `--restore` to go back.
 
 ## The executable and the image
 

@@ -6,9 +6,11 @@ description: End to end, a screen at each step — a producer exposes an API fro
 ---
 
 {/* the captures are made by scripts/tutorial.js, with the values of the tables and the specification
-    below — run `bun run screenshots:tutorial` to refresh them */}
+    below — run `bun run screenshots:tutorial` to refresh them; the video by scripts/video/tutorial.js,
+    with the same values — `mise run video:tutorial` */}
 
 import Copy from '@site/src/components/Copy';
+import Video from '@site/src/components/Video';
 
 # Tutorial: expose and consume an API
 
@@ -22,6 +24,10 @@ An API exposed by its producer, consumed by someone who never had to ask anyone,
    analytics.
 
 Every value to type is given with a copy button: <Copy>like this</Copy>.
+
+The whole tutorial, filmed and captioned — five minutes:
+
+<Video src="/video/expose-and-consume.mp4" poster="/video/expose-and-consume.jpg" title="Expose and consume an API, end to end: the console, the developer portal, a call through the gateway, the analytics of both sides" />
 
 **What you need.** An installation whose gateway is [set up](../gateway/setup.mdx), its data
 exporter included — the [quickstart](../quickstart.mdx) makes one on your machine; the

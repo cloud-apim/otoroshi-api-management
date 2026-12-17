@@ -133,6 +133,13 @@ The notes of each release: the section of a version is the body of its GitHub re
   audited, so sent to the webhooks; `…/decision-endpoints`, `…/subscriptions/<id>/step/retry`,
   `otoroshi-apim decision-endpoints …`, `otoroshi-apim subscriptions steps|retry-step`; the decision
   endpoints in the export of a workspace.
+- **The request examples of the API reference readable again**, in the light theme of the portal: Scalar
+  draws them in a dark card, which a style of the portal painted white — the URL and the headers of the
+  example all but invisible.
+- **The product on video**, in the documentation: the tutorial filmed and captioned, end to end — an API
+  exposed from the console, subscribed to on the portal, called through the gateway, its traffic seen from
+  both sides —, and a teaser of 30 seconds — the console, the portal, the AI APIs, the MCP servers and the
+  event channels. Made again by `mise run video:tutorial` and `mise run video:teaser` (`scripts/video/`).
 
 ### Upgrades
 

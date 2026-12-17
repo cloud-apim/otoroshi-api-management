@@ -14,12 +14,17 @@
 > detects its drift (`test/reference-catalogue.test.js`). What it does and does not do:
 > [`CHANGELOG.md`](./CHANGELOG.md).
 
+<p align="center">
+  <a href="https://cloud-apim.github.io/otoroshi-api-management/video/teaser.mp4"><img src="documentation/static/video/teaser.jpg" width="720" alt="The product in 30 seconds (video)" /></a><br>
+  <sub>▶ <a href="https://cloud-apim.github.io/otoroshi-api-management/video/teaser.mp4">The product in 30 seconds</a> · <a href="https://cloud-apim.github.io/otoroshi-api-management/docs/tutorial">the tutorial, filmed</a></sub>
+</p>
+
 **Documentation:** sources in [`documentation/`](./documentation), built with Docusaurus —
 `mise run docs:dev` reads them locally, every [release](https://github.com/cloud-apim/otoroshi-api-management/releases)
 attaches them as a static site (a zip), and the `documentation` workflow publishes them to
 <https://cloud-apim.github.io/otoroshi-api-management/> once GitHub Pages is enabled on the repository.
 Start with the **tutorial**: an API exposed from the console, then subscribed to and called by a
-consumer alone, a screen at each step. The other tutorials sell an AI API with a budget, give tools to
+consumer alone, a screen at each step — and a video of five minutes. The other tutorials sell an AI API with a budget, give tools to
 agents with an MCP server, open event channels over HTTP, and read the spend of the AI for the
 business.
 

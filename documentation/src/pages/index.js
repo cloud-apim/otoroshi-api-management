@@ -2,6 +2,7 @@ import Link from '@docusaurus/Link';
 import Layout from '@theme/Layout';
 import Heading from '@theme/Heading';
 import CodeBlock from '@theme/CodeBlock';
+import Video from '@site/src/components/Video';
 import styles from './index.module.css';
 
 const capabilities = [
@@ -136,6 +137,28 @@ function Hero() {
   );
 }
 
+// the product in 30 seconds, and the tutorial filmed
+function Showreel() {
+  return (
+    <section className={styles.section}>
+      <div className="container">
+        <div className={styles.sectionTag}>See it</div>
+        <Heading as="h2" className={styles.sectionTitle}>
+          The product in 30 seconds
+        </Heading>
+        <p className={styles.sectionLede}>
+          The console, the developer portal, the AI APIs, the MCP servers and the event channels — and, when you have
+          five minutes, <Link to="/docs/tutorial">the tutorial, filmed</Link>: an API exposed, subscribed to, called and
+          measured, end to end.
+        </p>
+        <div className={styles.showreel}>
+          <Video src="/video/teaser.mp4" poster="/video/teaser.jpg" />
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function Layers() {
   return (
     <section className={styles.section}>
@@ -234,6 +257,7 @@ export default function Home() {
       description="The API management console and developer portal for the Otoroshi API gateway: products, plans, subscriptions, credentials, a developer portal per workspace, analytics and GitOps.">
       <Hero />
       <main>
+        <Showreel />
         <Layers />
         <Capabilities />
         <Start />

@@ -232,3 +232,8 @@
   margin: 0;
   border-radius: 0;
 }
+
+.showreel {
+  max-width: 960px;
+  margin: 0 auto;
+}
