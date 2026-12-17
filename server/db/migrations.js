@@ -983,6 +983,18 @@ create index team_invitations_email on team_invitations (workspace_id, lower(ema
 alter table subscriptions add column name text;
 `,
   },
+  {
+    version: '0041_session_details',
+    sql: `
+-- where a session was opened — the portal of a workspace, or the console —, from where, with what, and when
+-- it was last used: what an installation administrator reads of the sessions of a person, to end them
+alter table sessions add column workspace_id text references workspaces(id) on delete set null;
+alter table sessions add column ip text;
+alter table sessions add column user_agent text;
+alter table sessions add column last_seen_at timestamptz;
+create index sessions_user on sessions (user_id);
+`,
+  },
 ];
 
 export const analyticsMigrations = [

@@ -579,6 +579,30 @@ r.put('/users/:id', async ({ ctx, params, body }) => {
   return identity.publicUser(rows[0]);
 });
 
+// the sessions of a person — the console, the portals —, where they were opened from, with what, since when,
+// last used: an installation administrator reads them, a processing of personal data traced as such, and ends
+// one, or all of them (the person is signed out there at once)
+const someone = async (id) => {
+  const u = (await identity.findUser(id)) || (await identity.findUserByEmail(id));
+  if (!u) throw notFound('user not found');
+  return u;
+};
+r.get('/users/:id/sessions', async ({ ctx, params }) => {
+  identity.requireAdmin(ctx);
+  const u = await someone(params.id);
+  const list = await identity.listSessions(u.id);
+  await audit(ctx, { action: 'user.sessions.read', entityKind: 'user', entityId: u.id, summary: `the sessions of ${u.email} read` });
+  return list;
+});
+r.delete('/users/:id/sessions', async ({ ctx, params }) => {
+  identity.requireAdmin(ctx);
+  return identity.endSessions(ctx, await someone(params.id));
+});
+r.delete('/users/:id/sessions/:handle', async ({ ctx, params }) => {
+  identity.requireAdmin(ctx);
+  return identity.endSessions(ctx, await someone(params.id), params.handle);
+});
+
 // a person deleted: their personal applications closed and deleted, their access gone (server/domain/people.js)
 r.delete('/users/:id', async ({ ctx, params }) => {
   identity.requireAdmin(ctx);
@@ -602,6 +626,14 @@ r.post('/workspaces', async ({ ctx, body }) => {
 r.get('/workspaces/:ws', async ({ ctx, params }) => {
   const c = await ws(ctx, params, ['admin', 'producer']);
   return { ...withPortal(c.workspace), role: c.role };
+});
+
+// the maintenance of the portal of a workspace: { "enabled": true, "message": { "en": "…", "fr": "…" } } — a
+// message shown to its visitors, its administrators alone signing in meanwhile
+r.put('/workspaces/:ws/portal/maintenance', async ({ ctx, params, body }) => {
+  const c = await ws(ctx, params, ['admin']);
+  const updated = await identity.updateWorkspace(c, c.workspace, { portal: { maintenance: body } });
+  return updated.portal.maintenance;
 });
 
 r.put('/workspaces/:ws', async ({ ctx, params, body }) => {

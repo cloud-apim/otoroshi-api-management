@@ -1268,6 +1268,19 @@ chapter('portal-themed', async (page) => {
   }
 });
 
+// a portal under maintenance: its message to its visitors — the showcase, put under maintenance for the shot
+chapter('portal-maintenance', async (page) => {
+  await begin(page);
+  const message = { en: 'We are moving the portal to its new home. Back at noon, Paris time — your keys keep working meanwhile.' };
+  await api(page, '/backoffice/api/workspaces/showcase/portal/maintenance', 'PUT', { enabled: true, message });
+  try {
+    await go(page, '/showcase/');
+    await shot(page, 'portal-maintenance', 'A portal under maintenance — its message to its visitors; its administrators sign in and use it', { full: false });
+  } finally {
+    await api(page, '/backoffice/api/workspaces/showcase/portal/maintenance', 'PUT', { enabled: false, message });
+  }
+});
+
 chapter('portal-dark', async (page) => {
   await beginPortal(page);
   await page.evaluate(() => {

@@ -4,7 +4,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import YAML from 'yaml';
 import { Link, useRouter } from '../../shared/router.jsx';
-import { Badge, Callout, Code, CopyButton, DiffView, Empty, Field, Icon, Input, Loader, Markdown, Modal, NumberInput, Seg, Select, Setting, Switch, Tabs, TagsInput, errorMessage, useConfirm, useLoad, useToast } from '../../shared/ui.jsx';
+import { Badge, Callout, Code, CopyButton, DiffView, Empty, Field, Icon, Input, Loader, Markdown, Modal, NumberInput, Seg, Select, Setting, Switch, Tabs, TagsInput, TextArea, errorMessage, useConfirm, useLoad, useToast } from '../../shared/ui.jsx';
 import { StatTile } from '../../shared/charts.jsx';
 import { CodeEditor, CodeView } from '../../shared/code-editor.jsx';
 import { fmtBytes, fmtDate, fmtRelative } from '../../shared/lib.js';
@@ -410,8 +410,32 @@ function PortalCategories({ categories, onChange, L, ro }) {
   );
 }
 
+// the maintenance of the portal: a message shown to its visitors, in its languages; its administrators — of
+// the workspace, of the installation — alone sign in and use it meanwhile
+function PortalMaintenance({ maintenance, onChange, languages, ro }) {
+  const m = maintenance || { enabled: false, message: {} };
+  return (
+    <div className="card">
+      <div className="card-head">
+        <h3 className="grow">{tr('Maintenance')}</h3>
+        {m.enabled && <Badge kind="warning">{tr('under maintenance')}</Badge>}
+      </div>
+      <fieldset disabled={ro} className="ro-fieldset card-body">
+        <Setting label={tr('Under maintenance')} help={tr('its visitors read the message below instead of the portal, and its consumers no longer sign in; the administrators of the workspace and of the installation sign in and use it as before. The APIs are not touched: the gateway serves them.')}>
+          <Switch checked={!!m.enabled} onChange={(v) => onChange({ ...m, enabled: v })} label={tr('Put the portal under maintenance')} />
+        </Setting>
+        {languages.map((l) => (
+          <Setting key={l} label={tr('Message ({0})', [l])} help={tr('what its visitors read; a language without a message shows the one of the default language')}>
+            <TextArea value={m.message?.[l] || ''} onChange={(v) => onChange({ ...m, message: { ...m.message, [l]: v } })} rows={3} aria-label={tr('Message ({0})', [l])} />
+          </Setting>
+        ))}
+      </fieldset>
+    </div>
+  );
+}
+
 // the settings of the portal that are not its design: they apply at once, never by version
-const LIVE = ['languages', 'defaultLanguage', 'selfSignup', 'localLogin', 'oidc', 'discovery', 'categories', 'usageHistoryDays', 'joining', 'playground', 'aiSpend'];
+const LIVE = ['languages', 'defaultLanguage', 'selfSignup', 'localLogin', 'oidc', 'discovery', 'categories', 'usageHistoryDays', 'joining', 'playground', 'aiSpend', 'maintenance'];
 
 function LiveSettings() {
   const { wapi, ws, session, isAdmin } = useWs();
@@ -492,6 +516,7 @@ function LiveSettings() {
       </div>
       <PortalJoining joining={p.joining} onChange={set('joining')} oidc={p.oidc} L={L} ro={ro} />
       <PortalCategories categories={p.categories || []} onChange={set('categories')} L={L} ro={ro} />
+      <PortalMaintenance maintenance={p.maintenance} onChange={set('maintenance')} languages={languages} ro={ro} />
       {!ro && (
         <div className="row">
           <button className="btn primary" onClick={save}>

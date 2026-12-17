@@ -175,6 +175,18 @@ subscriptions.
   signed in with an active subscription to the API, nothing kept). Without one, the MCP servers have
   no chat.
 
+## Maintenance
+
+A portal goes **under maintenance** from **Developer portal › Settings › Maintenance**: its visitors read
+its message — in their language, the default one otherwise — instead of the portal, its consumers do not
+sign in, nobody signs up; the administrators of the workspace and of the installation sign in and use it
+as before, under a banner that says so. The APIs are not touched: the gateway serves them, the keys keep
+working. `PUT /api/workspaces/<ws>/portal/maintenance` with `{"enabled": true, "message": {"en": "…"}}`;
+`otoroshi-apim portal maintenance <ws> on|off [--message m] [--message-fr m]`; audited
+(`portal.maintenance`).
+
+![A portal under maintenance: its message to its visitors](/img/screens/portal-maintenance.png)
+
 ## Joining the portal
 
 A person **joins** the portal the first time they come in — by signing up, by signing in with an

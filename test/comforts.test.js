@@ -142,3 +142,61 @@ describe('a subscription suspended by its consumer', () => {
     expect((await front('bob', 'POST', `/subscriptions/${ids.sub}/suspend`)).status).toBe(403);
   });
 });
+
+describe('the sessions of a person', () => {
+  test('listed where they are signed in, one ended, then all of them', async () => {
+    // a second session of ann, from another browser
+    const other = await fetch(`${ROOT}/${WS}/front/api/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json', 'user-agent': 'Second browser/1.0', 'x-forwarded-for': '10.1.2.3' }, body: JSON.stringify({ email: email('ann'), password: PASSWORD }) });
+    cookies.annOther = other.headers.get('set-cookie').split(';')[0];
+    const list = await ok('GET', `/users/${encodeURIComponent(email('ann'))}/sessions`);
+    expect(list.length).toBe(2);
+    expect(list.every((x) => x.face === 'portal' && x.workspace === WS && x.handle.length === 16)).toBe(true);
+    const second = list.find((x) => x.user_agent === 'Second browser/1.0');
+    expect(second.ip).toBe('10.1.2.3');
+    // a session is named by a handle, never by what its cookie carries
+    expect(JSON.stringify(list)).not.toContain(cookies.annOther.split('=')[1]);
+    const annId = (await db`select id from users where email = ${email('ann')}`)[0].id;
+    const ofAnn = (action) => db`select * from audit_events where action = ${action} and entity_id = ${annId} order by id`;
+    expect((await ofAnn('user.sessions.read')).length).toBe(1);
+    // the second one ended: signed out there, the first one still in
+    expect(await ok('DELETE', `/users/${encodeURIComponent(email('ann'))}/sessions/${second.handle}`)).toEqual({ ended: 1 });
+    expect((await front('annOther', 'GET', '/portal')).body.user).toBeNull();
+    expect((await front('ann', 'GET', '/portal')).body.user.email).toBe(email('ann'));
+    expect((await call('DELETE', `/users/${encodeURIComponent(email('ann'))}/sessions/nope`)).status).toBe(404);
+    // all of them
+    expect(await ok('DELETE', `/users/${encodeURIComponent(email('ann'))}/sessions`)).toEqual({ ended: 1 });
+    expect((await front('ann', 'GET', '/portal')).body.user).toBeNull();
+    expect((await ofAnn('user.sessions.end')).map((e) => e.summary)).toEqual([`a session of ${email('ann')} ended`, `every session of ${email('ann')} ended (1)`]);
+    cookies.ann = (await front(null, 'POST', '/auth/login', { email: email('ann'), password: PASSWORD })).cookie;
+  });
+});
+
+describe('a portal under maintenance', () => {
+  test('its message to its visitors, its consumers not signed in, its administrators in', async () => {
+    const m = await ok('PUT', `/workspaces/${WS}/portal/maintenance`, { enabled: true, message: { en: 'Back at noon.', fr: 'Retour à midi.' } });
+    expect(m).toEqual({ enabled: true, message: { en: 'Back at noon.', fr: 'Retour à midi.' } });
+    // what the portal is: its message
+    expect((await front(null, 'GET', '/portal')).body.portal.maintenance).toEqual(m);
+    // nothing else, even for a consumer already signed in
+    const apis = await front('ann', 'GET', '/apis');
+    expect(apis.status).toBe(503);
+    expect(apis.body).toMatchObject({ maintenance: true });
+    expect((await front(null, 'GET', '/apis')).status).toBe(503);
+    // a consumer does not sign in, nor does anyone sign up
+    expect((await front(null, 'POST', '/auth/login', { email: email('bob'), password: PASSWORD })).status).toBe(503);
+    expect((await front(null, 'POST', '/auth/signup', { email: email('new'), name: 'new', password: PASSWORD })).status).toBe(503);
+    // an administrator of the workspace signs in and uses it
+    await ok('POST', `/workspaces/${WS}/members`, { email: email('ada'), name: 'ada', password: PASSWORD, role: 'admin' });
+    const ada = await front(null, 'POST', '/auth/login', { email: email('ada'), password: PASSWORD });
+    expect(ada.status).toBe(200);
+    cookies.ada = ada.cookie;
+    expect((await front('ada', 'GET', '/apis')).status).toBe(200);
+    // the gateway serves the APIs as before
+    expect(await gateway((s) => s === 200)).toBe(200);
+    expect((await trail('portal.maintenance')).map((e) => e.summary)).toEqual([`the portal of Comforts ${RUN} put under maintenance: only its administrators sign in`]);
+    // open again
+    await ok('PUT', `/workspaces/${WS}/portal/maintenance`, { enabled: false });
+    expect((await front('ann', 'GET', '/apis')).status).toBe(200);
+    expect((await call('PUT', `/workspaces/${WS}/portal/maintenance`, { enabled: true, message: 'x'.repeat(2001) })).status).toBe(400);
+  });
+});

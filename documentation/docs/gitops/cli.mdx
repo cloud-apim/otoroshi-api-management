@@ -43,6 +43,8 @@ The same commands, three ways:
 | `email deliveries [--q text] [--status sent\|failed\|kept]` | the emails sent, the ones that failed with what the transport answered, the ones kept without a transport |
 | `email show <id>` | what an email says while it is kept — 7 days —, its links with it; the read audited |
 | `users delete <email\|id>` | a person [deleted](../concepts/workspaces-teams-users.mdx#deleting-a-person): their personal applications closed and deleted, their access gone |
+| `users sessions <email\|id>` | where a person is signed in — the console, the portals —, from where, since when, last used |
+| `users sign-out <email\|id> [--session handle]` | one of their sessions ended, or all of them: signed out there at once |
 | `gateway status` | gateway health, projection queue, last drift run, ingestion |
 | `metrics` | the [metrics](../monitoring.mdx) of the instance that answers, as Prometheus reads them |
 | `reports usage <ws> [--period p \| --from d --to d] [--by g] [--split s] [--compare] [-o xlsx\|csv --out file]` | a [usage report](../reports.mdx): a table, json, yaml, or a spreadsheet or CSV written to a file |
@@ -91,6 +93,7 @@ The same commands, three ways:
 | `portal pull <ws> [dir]` | the design of the portal (its draft) into a folder: `portal.yaml`, and its pages, templates, style sheet, script and assets beside it (`./portal` by default) |
 | `portal push <ws> [dir] [--publish] [--comment c] [--watch] [--force]` | the folder into the draft of the design — a version with `--publish`; `--watch` pushes again on every change and prints the preview link; the assets the portal holds already are named by their digest, not sent again |
 | `portal preview\|publish\|versions <ws> [--comment c]` | a link to the draft for an hour, a version from the draft (`--comment`), the versions |
+| `portal maintenance <ws> on\|off [--message m] [--message-fr m]` | [the portal under maintenance](../developer-portal.mdx#maintenance): its message to its visitors, its administrators alone signing in |
 | `policy-groups list\|upgrade <ws> [<group>] [--publish] [--deploy]` | the shared policy groups, their APIs behind; `upgrade` moves those to the latest version — their drafts, and on demand their snapshots and deployments |
 | `shared-resources list\|upgrade <ws> [<resource>] [--publish] [--deploy]` | the same for the shared resources |
 | `shared-resources kinds <ws>` | the kinds of entity of the gateway the workspace may create as [shared entities](../concepts/shared-resources.mdx#shared-entities), and the excluded ones |

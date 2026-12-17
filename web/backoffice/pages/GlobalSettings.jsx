@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useQuery, useRouter } from '../../shared/router.jsx';
 import { fmtDate, fmtNumber, fmtRelative } from '../../shared/lib.js';
-import { Badge, Callout, Code, Empty, Field, Icon, Input, Loader, NumberInput, Seg, Select, Setting, StatusBadge, Switch, TagsInput, errorMessage, useConfirm, useLoad, useToast } from '../../shared/ui.jsx';
+import { Badge, Callout, Code, Drawer, Empty, Field, Icon, Input, Loader, NumberInput, Seg, Select, Setting, StatusBadge, Switch, TagsInput, errorMessage, useConfirm, useLoad, useToast } from '../../shared/ui.jsx';
 import { api, useSession } from '../context.jsx';
 import { PageHead } from '../layout.jsx';
 import { ListToolbar, Pager, useLocalPaging, usePaging } from '../../shared/lists.jsx';
@@ -139,6 +139,69 @@ function Access({ u }) {
 }
 
 // the accounts of the installation: one per person, a member of a console here, a user of a portal there
+// where a person is signed in — the console, the portals —, from where, with what, since when, last used: one
+// session ended, or all of them, the person signed out there at once. Reading them is in the audit trail
+function Sessions({ u, onClose }) {
+  const toast = useToast();
+  const confirm = useConfirm();
+  const state = useLoad(() => api.get(`/users/${u.id}/sessions`), [u.id]);
+  const page = useLocalPaging(state.data, { local: true, size: 10, text: (x) => `${x.face} ${x.workspace || ''} ${x.ip || ''} ${x.user_agent || ''}` });
+  const end = async (handle) => {
+    if (!handle && !(await confirm({ title: tr('Sign {0} out everywhere?', [u.email]), danger: true, confirmLabel: tr('End every session'), message: tr('Every session of the person ends at once: the console and the portals ask them to sign in again. Their API tokens are not sessions: they keep working.') }))) return;
+    try {
+      const r = await api.del(`/users/${u.id}/sessions${handle ? `/${handle}` : ''}`);
+      toast(tr('{0} session(s) ended', [r.ended]));
+      state.reload();
+    } catch (e) {
+      toast(errorMessage(e), 'error');
+    }
+  };
+  return (
+    <Drawer
+      title={tr('Sessions of {0}', [u.name || u.email])}
+      subtitle={u.email}
+      onClose={onClose}
+      footer={
+        <button className="btn danger" disabled={!state.data?.length} onClick={() => end(null)}>
+          {tr('End every session')}
+        </button>
+      }
+    >
+      <div className="col gap-12">
+        <p className="muted small">{tr('Where the person is signed in: the console, the portals. A session ended signs them out there at once.')}</p>
+        <ListToolbar paging={page} placeholder={tr('search sessions, workspaces, addresses, browsers')} onReload={state.reload} loading={state.loading} />
+        <Loader state={state}>
+          {() =>
+            page.items.length ? (
+              <div>
+                {page.items.map((x) => (
+                  <div key={x.handle} className="list-item" style={{ paddingLeft: 0, paddingRight: 0, alignItems: 'flex-start' }}>
+                    <div className="grow col gap-4">
+                      <span>
+                        {x.face === 'console' ? tr('The console') : tr('The portal of {0}', [x.workspace_name || x.workspace || tr('a workspace')])}
+                      </span>
+                      <span className="faint small">
+                        <Tr text={'since {0} · last used {1}'} args={[fmtDate(x.created_at), fmtRelative(x.last_seen_at || x.created_at)]} />
+                      </span>
+                      {(x.ip || x.user_agent) && <span className="faint tiny">{[x.ip, x.user_agent].filter(Boolean).join(' · ')}</span>}
+                    </div>
+                    <button className="btn ghost sm" onClick={() => end(x.handle)}>
+                      {tr('End')}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <Empty title={page.q ? tr('No session matches') : tr('Signed in nowhere')} icon="monitor" />
+            )
+          }
+        </Loader>
+        <Pager paging={page} total={page.total} />
+      </div>
+    </Drawer>
+  );
+}
+
 function Accounts() {
   const usersPage = usePaging({ prefix: 'accounts', size: 25 });
   const [params, setParams] = useQuery();
@@ -165,8 +228,10 @@ function Accounts() {
     }
   };
   const [f, setF] = useState({ email: '', name: '', password: '', is_admin: false });
+  const [sessions, setSessions] = useState(null);
   return (
     <div className="col gap-16">
+      {sessions && <Sessions u={sessions} onClose={() => setSessions(null)} />}
       <p className="muted small">{tr('An account is a person of the installation — one per person, with memberships in several workspaces: a member of a console here, a user of a portal there. Bootstrap administrators come from APIM_BOOTSTRAP_ADMINS.')}</p>
       <div className="card">
         <div className="card-body row wrap">
@@ -235,7 +300,10 @@ function Accounts() {
                           ))}
                         </td>
                         <td className="muted small nowrap">{fmtRelative(u.created_at)}</td>
-                        <td style={{ textAlign: 'right' }}>
+                        <td style={{ textAlign: 'right' }} className="nowrap">
+                          <button className="btn ghost sm icon" aria-label={tr('sessions of {0}', [u.email])} title={tr('where they are signed in')} onClick={() => setSessions(u)}>
+                            <Icon name="monitor" />
+                          </button>
                           <button
                             className="btn ghost sm icon"
                             aria-label={tr('delete {0}', [u.email])}

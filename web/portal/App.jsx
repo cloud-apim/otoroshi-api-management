@@ -256,6 +256,39 @@ function NavLink({ to, children, onClick }) {
   );
 }
 
+// a portal under maintenance: its message, in the language of the reader; its administrators sign in
+const OPEN_UNDER_MAINTENANCE = ['/signin', '/forgot-password', '/reset-password'];
+function Maintenance({ title, logo }) {
+  const { portal, workspace } = usePortal();
+  const portalText = usePortalText(portal);
+  const { t } = useI18n();
+  const message = portalText(portal?.maintenance?.message);
+  return (
+    <div className="pt-app">
+      <main id="main" className="pt-main pt-maintenance">
+        <div className="card pt-maintenance-card">
+          <div className="card-body col gap-16">
+            <div className="row gap-12">
+              {logo ? <img src={logo} alt="" className="pt-logo" /> : <span className="pt-mark" aria-hidden="true">{(workspace?.name || 'A').slice(0, 1)}</span>}
+              <span className="pt-brand-name">{title || workspace?.name}</span>
+              <span className="spacer" />
+              <LangMenu />
+            </div>
+            <h1>{t('maint.title')}</h1>
+            <p className="pt-maintenance-message">{message || t('maint.default')}</p>
+            <div className="faint small">
+              {t('maint.admins')}{' '}
+              <Link to="/signin" className="link">
+                {t('nav.signin')}
+              </Link>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  );
+}
+
 function Shell() {
   const { portal, design, workspace, user, person } = usePortal();
   const portalText = usePortalText(portal);
@@ -265,8 +298,13 @@ function Shell() {
     if (title) document.title = title;
   }, [title]);
   const { t } = useI18n();
+  const { path } = useRouter();
   const [menu, setMenu] = useState(false);
   const close = () => setMenu(false);
+  // under maintenance, its visitors read its message — but on the way to sign in; its administrators use it
+  const maintenance = !!portal?.maintenance?.enabled;
+  const administers = !!user && (user.is_admin || user.role === 'admin');
+  if (maintenance && !administers && !OPEN_UNDER_MAINTENANCE.includes(path)) return <Maintenance title={title} logo={logo} />;
   return (
     <div className="pt-app">
       <a href="#main" className="pt-skip">
@@ -323,6 +361,7 @@ function Shell() {
         </div>
       </header>
       <JoinBanner />
+      {maintenance && administers && <div className="pt-maintenance-banner">{t('maint.banner')}</div>}
       <main id="main" className="pt-main">
         <Routes
           routes={[

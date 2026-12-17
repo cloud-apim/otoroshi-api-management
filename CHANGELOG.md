@@ -66,6 +66,14 @@ The notes of each release: the section of a version is the body of its GitHub re
   it on the portal — its keys disabled at once, for a key they fear leaked or a client to stop — and
   resumes it, without closing it; never what the team of the API or a missing payment suspended. A payment
   goes on meanwhile, as the portal says.
+- **The sessions of a person, listed and ended** (#23): where they are signed in — the console, the
+  portals —, from where, with what, since when, last used, in **Global settings › Accounts**; one ended,
+  or all of them. `GET /api/users/<id>/sessions`, `otoroshi-apim users sessions|sign-out`; reading them
+  and ending them audited.
+- **A portal under maintenance** (#23), from **Developer portal › Settings › Maintenance**: its message
+  to its visitors, in their language; its consumers do not sign in, nobody signs up, its administrators
+  use it as before. The APIs are not touched. `PUT …/portal/maintenance`, `otoroshi-apim portal
+  maintenance`; audited.
 
 ### Upgrades
 
@@ -80,7 +88,8 @@ The notes of each release: the section of a version is the body of its GitHub re
   before keep their members, every member seeing the secrets as before; their makers are their owners.
 - A migration of the database: the content of the emails, the links of the accounts, the failed
   sign-ins; who sees the secrets of a team, the invitations to the teams of the portal; the name of a
-  subscription.
+  subscription; where a session was opened, from where, when it was last used (the sessions opened
+  before say none of it).
 
 ## 0.5.0 — beta
 

@@ -59,18 +59,46 @@ export async function externalUser({ email, name }, via) {
 
 // ---------------------------------------------------------------- sessions & tokens
 
-export async function createSession(userId, kind) {
+// a session of the console or of a portal: where it was opened, from where, with what
+export async function createSession(userId, kind, { workspaceId = null, ip = null, userAgent = null } = {}) {
   const id = newId('ses') + Bun.randomUUIDv7().replace(/-/g, '');
   const expires = new Date(Date.now() + config.sessionTtlMs);
-  await db`insert into sessions (id, user_id, kind, expires_at) values (${id}, ${userId}, ${kind}, ${expires})`;
+  await db`insert into sessions (id, user_id, kind, expires_at, workspace_id, ip, user_agent, last_seen_at)
+    values (${id}, ${userId}, ${kind}, ${expires}, ${workspaceId}, ${ip}, ${userAgent ? String(userAgent).slice(0, 300) : null}, now())`;
   return { id, expires };
 }
 
+// the person of a session; when it was last used, noted every few minutes
+const SEEN_EVERY_MS = 5 * 60000;
 export async function sessionUser(sessionId, kind) {
   if (!sessionId) return null;
-  const rows = await db`select u.* from sessions s join users u on u.id = s.user_id
+  const rows = await db`select u.*, s.last_seen_at as session_seen_at from sessions s join users u on u.id = s.user_id
     where s.id = ${sessionId} and s.kind = ${kind} and s.expires_at > now()`;
-  return rows[0] || null;
+  if (!rows[0]) return null;
+  const { session_seen_at, ...user } = rows[0];
+  if (!session_seen_at || Date.now() - new Date(session_seen_at).getTime() > SEEN_EVERY_MS) await db`update sessions set last_seen_at = now() where id = ${sessionId}`;
+  return user;
+}
+
+// The sessions of a person, as an installation administrator reads them: the console or the portal of a
+// workspace, from where, with what, since when, last used. A session is named by a handle made from it,
+// never by its id — the id is what its cookie carries
+const handleOf = (id) => new Bun.CryptoHasher('sha256').update(id).digest('hex').slice(0, 16);
+export async function listSessions(userId) {
+  const rows = await db`select s.id, s.kind, s.created_at, s.expires_at, s.last_seen_at, s.ip, s.user_agent, w.slug as workspace, w.name as workspace_name
+    from sessions s left join workspaces w on w.id = s.workspace_id where s.user_id = ${userId} and s.expires_at > now()
+    order by coalesce(s.last_seen_at, s.created_at) desc`;
+  return rows.map(({ id, kind, ...r }) => ({ handle: handleOf(id), face: kind === 'backoffice' ? 'console' : 'portal', ...r }));
+}
+
+// one session of a person ended, by its handle, or all of them: they are signed out there at once
+export async function endSessions(ctx, user, handle = null) {
+  const all = await db`select id from sessions where user_id = ${user.id}`;
+  const ended = handle ? all.filter((s) => handleOf(s.id) === handle) : all;
+  if (handle && !ended.length) throw notFound('session not found');
+  if (ended.length) await db`delete from sessions where id in ${db(ended.map((s) => s.id))}`;
+  await audit(ctx, { action: 'user.sessions.end', entityKind: 'user', entityId: user.id, summary: handle ? `a session of ${user.email} ended` : `every session of ${user.email} ended (${ended.length})`, data: { ended: ended.length, ...(handle ? { handle } : {}) } });
+  return { ended: ended.length };
 }
 
 export async function deleteSession(sessionId) {
@@ -237,6 +265,10 @@ export async function updateWorkspace(ctx, ws, patch) {
   // what the AI calls of the consumers cost, shown to them on the portal or not: the purchase price of the
   // producer, hidden unless the workspace says so
   if (patch.portal && 'aiSpend' in patch.portal) portal.aiSpend = patch.portal.aiSpend === true;
+  // the maintenance of its portal: a message shown to its visitors, in its languages; only its administrators
+  // sign in meanwhile
+  if (patch.portal && 'maintenance' in patch.portal) portal.maintenance = maintenanceOf(patch.portal.maintenance);
+  const maintenanceChanged = !!portal?.maintenance?.enabled !== !!ws.portal?.maintenance?.enabled;
   if (patch.portal && 'playground' in patch.portal) {
     const playground = playgroundOf(patch.portal.playground, ws.portal?.playground);
     if (playground) portal.playground = playground;
@@ -274,6 +306,8 @@ export async function updateWorkspace(ctx, ws, patch) {
   }
   const rows = await db`update workspaces set name = ${name}, description = ${description}, portal = ${portal},
     metadata = ${metadata}, api_domains = ${apiDomains}, allow_shared_resources = ${allowShared}, gateway_location = ${location}, updated_at = now() where id = ${ws.id} returning *`;
+  if (maintenanceChanged)
+    await audit(ctx, { action: 'portal.maintenance', workspaceId: ws.id, entityKind: 'workspace', entityId: ws.id, summary: portal.maintenance?.enabled ? `the portal of ${name} put under maintenance: only its administrators sign in` : `the portal of ${name} open again`, data: { enabled: !!portal.maintenance?.enabled } });
   const where = normalizeLocation(location);
   await audit(ctx, {
     action: 'workspace.update',
@@ -342,6 +376,21 @@ export async function listMembers(workspaceId, { side = null } = {}) {
 
 export async function removeMember(workspaceId, userId) {
   await db`delete from workspace_members where workspace_id = ${workspaceId} and user_id = ${userId}`;
+}
+
+// the maintenance of a portal: whether it is on, and its message by language ({ en, fr }), 2000 characters each
+export function maintenanceOf(input) {
+  if (input === null || input === undefined || input === false) return { enabled: false, message: {} };
+  if (typeof input !== 'object' || Array.isArray(input)) throw badRequest('the maintenance of a portal is { "enabled": true, "message": { "en": "…" } }');
+  const raw = typeof input.message === 'string' ? { en: input.message } : input.message || {};
+  if (typeof raw !== 'object' || Array.isArray(raw)) throw badRequest('the message of the maintenance is a text, or a text per language');
+  const message = {};
+  for (const [lang, text] of Object.entries(raw)) {
+    if (!/^[a-z]{2}(-[a-z0-9]+)?$/i.test(lang) || typeof text !== 'string' || !text.trim()) continue;
+    if (text.length > 2000) throw badRequest('the message of the maintenance has 2000 characters at most');
+    message[lang.toLowerCase()] = text.trim();
+  }
+  return { enabled: input.enabled === true, message };
 }
 
 // ---------------------------------------------------------------- teams

@@ -55,6 +55,19 @@ with them ([Email](./install.mdx#email)). The accounts made before this verifica
 they are. Audited: `user.signup.request`, `user.signup`, `user.signup.existing`,
 `user.password.reset.request`, `user.password.reset`, `user.signin.throttled`.
 
+## Sessions
+
+Signing in opens a session — of the console, or of the portal of a workspace —, kept with where it was
+opened, the address of the caller, its browser, and when it was last used. An installation administrator
+reads where a person is signed in — **Global settings › Accounts**, the screen of their row;
+`GET /api/users/<id or email>/sessions`; `otoroshi-apim users sessions <email>` — and ends one session, or
+all of them: the person is signed out there at once (`DELETE …/sessions/<handle>`, `DELETE …/sessions`;
+`otoroshi-apim users sign-out <email> [--session <handle>]`). A session is named by a handle made from
+it, never by what its cookie carries. Reading the sessions of a person is a processing of personal
+data — their addresses —, in the audit trail like ending them (`user.sessions.read`, `user.sessions.end`).
+The API tokens of a person are not sessions: they keep working; resetting a password ends every
+session too.
+
 ## Console: OpenID Connect
 
 **Global settings → Authentication** (or the `APIM_OIDC_*` variables): issuer, client id and secret,

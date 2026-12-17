@@ -245,7 +245,7 @@ async function handleBackofficeApi(req, path, server) {
       if (url.searchParams.get('error')) throw new Error(url.searchParams.get('error_description') || url.searchParams.get('error'));
       const id = await completeLogin(auth.oidc, { code: url.searchParams.get('code'), state: url.searchParams.get('state') });
       const user = await identity.externalUser(id, 'oidc');
-      const s = await identity.createSession(user.id, 'backoffice');
+      const s = await identity.createSession(user.id, 'backoffice', { ip: clientIp(req, server), userAgent: req.headers.get('user-agent') });
       return redirect('/backoffice/', { 'set-cookie': cookie(BO_COOKIE, s.id, { path: '/backoffice', maxAge: config.sessionTtlMs / 1000 }) });
     } catch (e) {
       return redirect(`/backoffice/?error=${encodeURIComponent(e.message)}`);
@@ -258,7 +258,7 @@ async function handleBackofficeApi(req, path, server) {
     if (!user) return json({ error: 'invalid credentials' }, 401);
     // with the IdP as the norm, the local form stays open to bootstrap administrators only
     if (!publicAuthConfig(auth).local && !config.bootstrap.admins.map((x) => x.toLowerCase()).includes(user.email)) return json({ error: 'sign in with the identity provider' }, 403);
-    const s = await identity.createSession(user.id, 'backoffice');
+    const s = await identity.createSession(user.id, 'backoffice', { ip: clientIp(req, server), userAgent: req.headers.get('user-agent') });
     return json({ user: identity.publicUser(user) }, 200, { 'set-cookie': cookie(BO_COOKIE, s.id, { path: '/backoffice', maxAge: config.sessionTtlMs / 1000 }) });
   }
   // a forgotten password: a link by email, then a new password — where the console offers its local
@@ -327,6 +327,11 @@ async function handlePortal(req, url, server) {
   // a person signed in who is not a member — waiting for approval, refused, or a member of another
   // portal — is known, and has no right here
   const ctx = { user, workspace: ws, role, via: 'portal', ip: clientIp(req, server) };
+  // a portal under maintenance shows its message to its visitors; only its administrators — and those of the
+  // installation — sign in and use it meanwhile
+  const maintenance = !!ws.portal?.maintenance?.enabled;
+  const administers = async (u) => !!u && (u.is_admin || (await identity.membership(ws.id, u.id)) === 'admin');
+  const closed = () => json({ error: 'this portal is under maintenance: only its administrators sign in', maintenance: true }, 503);
 
   // the files of the design: its assets by digest, its script — served only where the portal allows
   // scripts, the published one (or the draft, through a preview link)
@@ -336,6 +341,7 @@ async function handlePortal(req, url, server) {
   if (rest.startsWith('/front/api/')) {
     const path = rest.slice('/front/api'.length);
     if (path === '/test' || path.startsWith('/test?')) {
+      if (maintenance && !(await administers(user))) return closed();
       return testProxy(req, ctx);
     }
     const pauth = portalAuth(ws);
@@ -349,7 +355,7 @@ async function handlePortal(req, url, server) {
       }
     }
     const signedIn = (u, body = {}) => async () => {
-      const s = await identity.createSession(u.id, 'portal');
+      const s = await identity.createSession(u.id, 'portal', { workspaceId: ws.id, ip: clientIp(req, server), userAgent: req.headers.get('user-agent') });
       return json({ user: identity.publicUser(u), ...body }, 200, { 'set-cookie': cookie(PORTAL_COOKIE, s.id, { path: '/', maxAge: config.sessionTtlMs / 1000 }) });
     };
     if (path.startsWith('/auth/oidc/callback') && pauth.oidc.enabled) {
@@ -359,6 +365,7 @@ async function handlePortal(req, url, server) {
         const id = await completeLogin(pauth.oidc, { code: url.searchParams.get('code'), state: url.searchParams.get('state') });
         if (id.context?.workspace !== ws.id) throw new Error('this login was started on another portal');
         const u = await identity.externalUser(id, `oidc:${ws.slug}`);
+        if (maintenance && !(await administers(u))) return redirect(`${base}/`);
         const next = String(id.context?.next || '/').startsWith('/') ? id.context.next : '/';
         const member = u.is_admin || (await identity.membership(ws.id, u.id));
         // the workspace's own IdP vouches for who its people are: they join as consumers at once — or
@@ -373,7 +380,7 @@ async function handlePortal(req, url, server) {
           if (after.status !== 'member') to = `/join?next=${encodeURIComponent(next)}`;
         }
         if (u.is_admin || (await identity.membership(ws.id, u.id))) await identity.personalTeam({ user: u, via: 'portal' }, ws.id, u);
-        const s = await identity.createSession(u.id, 'portal');
+        const s = await identity.createSession(u.id, 'portal', { workspaceId: ws.id, ip: clientIp(req, server), userAgent: req.headers.get('user-agent') });
         return redirect(`${base}${to}`, { 'set-cookie': cookie(PORTAL_COOKIE, s.id, { path: '/', maxAge: config.sessionTtlMs / 1000 }) });
       } catch (e) {
         return redirect(`${base}/signin?error=${encodeURIComponent(e.message)}`);
@@ -385,6 +392,7 @@ async function handlePortal(req, url, server) {
       // slowed down after failures, on the account and on the caller
       const u = await accounts.signIn({ email: body.email, password: body.password, ip: ctx.ip, face: 'portal', via: 'portal' }, identity.checkPassword, (o) => observeSignin('portal', o));
       if (!u) return json({ error: 'invalid credentials' }, 401);
+      if (maintenance && !(await administers(u))) return closed();
       if (u.is_admin || (await identity.membership(ws.id, u.id))) return signedIn(u, { joining: { status: 'member' } })();
       // not a member yet: a request of theirs, waiting or refused, is shown to them
       const state = await joining.joinState(ws, u, null);
@@ -397,6 +405,7 @@ async function handlePortal(req, url, server) {
     // a sign-up: its email verified before the account exists — a link sent to the address, the
     // account made from it; the answer is the same whether the address has an account or not
     if (path === '/auth/signup' && req.method === 'POST') {
+      if (maintenance) return closed();
       if (!ws.portal?.selfSignup || !pauth.localLogin) return json({ error: 'self signup is disabled on this portal' }, 403);
       const body = await readJson(req);
       accounts.checkNewPassword(body.password);
@@ -406,6 +415,7 @@ async function handlePortal(req, url, server) {
     }
     // the link of a sign-up opened: the account made, signed in, and the portal joined — or asked to
     if (path === '/auth/verify' && req.method === 'POST') {
+      if (maintenance) return closed();
       if (!ws.portal?.selfSignup || !pauth.localLogin) return json({ error: 'self signup is disabled on this portal' }, 403);
       const body = await readJson(req);
       const { user: u, given, next } = await accounts.verifySignup(ctx, ws, body.token, identity.createUser);
@@ -427,6 +437,8 @@ async function handlePortal(req, url, server) {
       return json({ ok: true }, 200, { 'set-cookie': cookie(PORTAL_COOKIE, '', { path: '/', maxAge: 0 }) });
     }
     checkCsrf(req);
+    // under maintenance: what the portal is — its message — and nothing else, but for its administrators
+    if (maintenance && !(path === '/portal' && req.method === 'GET') && !(await administers(user))) return closed();
     return dispatch(portalRouter, req, path, ctx);
   }
   return spaIndex('portal', { workspace: ws.slug, base, exposure: currentForm().kind }, { csp: portalCsp(ws) });

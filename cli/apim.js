@@ -31,6 +31,8 @@ Commands:
                                        the accounts of the installation (an installation administrator's) and
                                        where they reach: the console of a workspace, its portal — or both
   users delete <email|id>              a person deleted: their personal applications closed and deleted, their access gone
+  users sessions <email|id>            where a person is signed in: the console, the portals, from where, since when
+  users sign-out <email|id> [--session handle]   one of their sessions ended, or all of them
   email test [<address>]               an email through the transport of the installation (default: to you)
   email deliveries [--q text] [--status sent|failed|kept]   the emails sent, failed, or kept without a transport
   email show <id>                                     what an email says, its links with it, while it is kept
@@ -126,6 +128,8 @@ ${SETUP_HELP}
                                        --watch pushes again on every change, and prints the preview link;
                                        --force takes over a design a catalog owns
   portal preview <ws>                  a link to the portal showing the draft, for an hour
+  portal maintenance <ws> on|off [--message m] [--message-fr m]
+                                       a message shown to the visitors of the portal; its administrators alone sign in
   portal publish <ws> [--comment c]    a version of the design, from the draft
   portal versions <ws>
   policy-groups list <ws>              the groups, their latest version, the apis that pin them and the ones behind
@@ -376,6 +380,15 @@ async function main() {
         const r = await call('DELETE', `/users/${encodeURIComponent(need(a1, '<email|id>'))}`);
         if (OUTPUT !== 'table') return print(r);
         return console.log(`${r.email} deleted: ${r.applications} application(s), ${r.subscriptions} subscription(s) closed`);
+      }
+      if (sub === 'sessions') {
+        const who = encodeURIComponent(need(a1, '<email|id>'));
+        return print(await call('GET', `/users/${who}/sessions`), [['face', 'face'], ['workspace', (x) => x.workspace || ''], ['since', 'created_at'], ['last used', (x) => x.last_seen_at || ''], ['from', (x) => x.ip || ''], ['with', (x) => (x.user_agent || '').slice(0, 60)], ['handle', 'handle']]);
+      }
+      if (sub === 'sign-out') {
+        const who = encodeURIComponent(need(a1, '<email|id>'));
+        const r = await call('DELETE', `/users/${who}/sessions${typeof flags.session === 'string' ? `/${encodeURIComponent(flags.session)}` : ''}`);
+        return console.log(`${r.ended} session(s) ended`);
       }
       if (sub && sub !== 'list') throw new Error(`unknown users subcommand ${sub}`);
       const q = new URLSearchParams({ limit: '200' });
@@ -760,6 +773,13 @@ async function main() {
     }
     case 'portal': {
       // the design of a portal as a folder: portal.yaml and the files it names, beside it
+      if (sub === 'maintenance') {
+        const state = need(a2, 'on|off');
+        if (!['on', 'off'].includes(state)) throw new Error('portal maintenance <ws> on|off [--message m] [--message-fr m]');
+        const message = Object.fromEntries(Object.entries(flags).filter(([k, v]) => (k === 'message' || k.startsWith('message-')) && typeof v === 'string').map(([k, v]) => [k === 'message' ? 'en' : k.slice('message-'.length), v]));
+        const r = await call('PUT', `${ws(a1)}/portal/maintenance`, { enabled: state === 'on', message });
+        return console.log(r.enabled ? `the portal is under maintenance: its visitors read the message, its administrators alone sign in` : 'the portal is open');
+      }
       const dir = a2 && !String(a2).startsWith('-') ? a2 : 'portal';
       if (sub === 'pull') return console.log(await pullPortal(a1, dir));
       if (sub === 'push') {

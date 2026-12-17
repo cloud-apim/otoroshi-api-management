@@ -1070,6 +1070,11 @@
     "chapter": "portal-themed"
   },
   {
+    "file": "portal-maintenance.png",
+    "title": "A portal under maintenance — its message to its visitors; its administrators sign in and use it",
+    "chapter": "portal-maintenance"
+  },
+  {
     "file": "portal-themed-dark.png",
     "title": "A themed portal — its colors for the dark theme",
     "chapter": "portal-dark"
