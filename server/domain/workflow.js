@@ -122,9 +122,9 @@ async function beginEmail(sub, step) {
 async function beginHttp(sub, step) {
   const token = newToken();
   const deadline = new Date(Date.now() + step.deadlineHours * 3600e3);
-  const saved = await save(sub, withState(sub.process, { status: 'calling', started_at: now(), attempts: 0, next_at: now(), deadline_at: deadline.toISOString(), callback: seal(token) }));
+  const saved = await save(sub, withState(sub.process, { status: 'calling', started_at: now(), attempts: 0, next_at: now(), deadline_at: deadline.toISOString() }));
   if (!saved) return 'moved';
-  await db`insert into validation_links (id, subscription_id, step_id, kind, token_hash, expires_at) values (${newId('vlk')}, ${sub.id}, ${step.id}, 'callback', ${hashToken(token)}, ${deadline})`;
+  await db`insert into validation_links (id, subscription_id, step_id, kind, token_hash, sealed, expires_at) values (${newId('vlk')}, ${sub.id}, ${step.id}, 'callback', ${hashToken(token)}, ${seal(token)}, ${deadline})`;
   await callOnce(saved);
   return 'called';
 }
@@ -168,7 +168,9 @@ export async function callOnce(sub) {
   const [endpoint] = await db`select * from decision_endpoints where id = ${step.endpointId} and workspace_id = ${sub.workspace_id}`;
   if (!endpoint) return fail(claimed, 'its decision endpoint was deleted');
   const { portalBase } = await import('./accounts.js');
-  const body = JSON.stringify(await payloadOf(claimed, step, `${portalBase(ws)}/front/api/validations/callback/${open(state.callback)}`));
+  const [back] = await db`select sealed from validation_links where subscription_id = ${sub.id} and step_id = ${step.id} and kind = 'callback' and used_at is null order by created_at desc limit 1`;
+  if (!back) return fail(claimed, 'its call back url is used or expired');
+  const body = JSON.stringify(await payloadOf(claimed, step, `${portalBase(ws)}/front/api/validations/callback/${open(back.sealed)}`));
   const id = `${sub.id}.${step.id}`;
   const timestamp = Math.floor(Date.now() / 1000);
   let status = null;
@@ -353,6 +355,17 @@ export async function callback(token, body = {}) {
     throw badRequest(`refused: ${e.message}`);
   }
   return { ok: true };
+}
+
+// where a request stands, as its consumer reads it: the steps by their name, what each said — never the addresses
+// of the validators, the endpoints, nor what a system answered
+export function consumerProcess(process) {
+  if (!process) return null;
+  return {
+    at: process.at,
+    expires_at: process.expires_at,
+    steps: process.steps.map((s, i) => ({ name: s.name || null, kind: s.kind, status: process.states[i]?.status || 'queued' })),
+  };
 }
 
 // ---------------------------------------------------------------- the sweep: calls due, deadlines, requests expired

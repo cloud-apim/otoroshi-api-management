@@ -585,8 +585,10 @@ r.get('/applications/:app', async ({ ctx, params }) => {
   };
   const sees = await seesSecrets(ctx, app);
   const withCreds = await Promise.all(
-    subs.map(async ({ overrides, own_metadata, ...s }) => ({
+    subs.map(async ({ overrides, own_metadata, process, ...s }) => ({
       ...s,
+      // where a request validated in steps stands: the steps by their name, never who they ask
+      process: workflow.consumerProcess(process),
       credentials: (await subscriptions.credentialsOf(s.id)).map((c) => (sees ? c : withoutSecret(c))),
       renewal: await subscriptions.renewalState(s),
       access: await accessOf({ ...s, overrides }),
@@ -640,10 +642,13 @@ r.delete('/applications/:app', async ({ ctx, params }) => {
 
 // ---------------------------------------------------------------- subscriptions
 
+// a subscription as its consumer reads it: where its validation stands, never who the steps ask
+const forConsumer = (s) => (s && typeof s === 'object' && 'process' in s ? { ...s, process: workflow.consumerProcess(s.process) } : s);
+
 r.post('/subscriptions', async ({ ctx, body }) => {
   requireUser(ctx);
   const entry = await findEntry(ctx, body.api_id);
-  return subscriptions.requestSubscription(ctx, ctx.workspace.id, { ...body, api_id: entry.row.id });
+  return forConsumer(await subscriptions.requestSubscription(ctx, ctx.workspace.id, { ...body, api_id: entry.row.id }));
 });
 
 const mySub = async (ctx, id) => {
@@ -815,13 +820,13 @@ r.post('/apis/:api/test', async ({ ctx, params, body }) => {
   };
 });
 
-r.post('/subscriptions/:sub/close', async ({ ctx, params }) => subscriptions.closeSubscription(ctx, await mySub(ctx, params.sub)));
+r.post('/subscriptions/:sub/close', async ({ ctx, params }) => forConsumer(await subscriptions.closeSubscription(ctx, await mySub(ctx, params.sub))));
 // suspended by its consumer — a member of the team of its application —, its keys disabled; resumed by them,
 // never what the team of the API or a missing payment suspended. A payment goes on meanwhile
-r.post('/subscriptions/:sub/suspend', async ({ ctx, params }) => subscriptions.suspendSubscription(ctx, await mySub(ctx, params.sub), { byConsumer: true }));
-r.post('/subscriptions/:sub/resume', async ({ ctx, params }) => subscriptions.resumeSubscription(ctx, await mySub(ctx, params.sub), { byConsumer: true }));
+r.post('/subscriptions/:sub/suspend', async ({ ctx, params }) => forConsumer(await subscriptions.suspendSubscription(ctx, await mySub(ctx, params.sub), { byConsumer: true })));
+r.post('/subscriptions/:sub/resume', async ({ ctx, params }) => forConsumer(await subscriptions.resumeSubscription(ctx, await mySub(ctx, params.sub), { byConsumer: true })));
 // the name its consumer gives a subscription — Production key, CI —; null for none
-r.put('/subscriptions/:sub/name', async ({ ctx, params, body }) => subscriptions.nameSubscription(ctx, await mySub(ctx, params.sub), body?.name ?? null));
+r.put('/subscriptions/:sub/name', async ({ ctx, params, body }) => forConsumer(await subscriptions.nameSubscription(ctx, await mySub(ctx, params.sub), body?.name ?? null)));
 
 // what the consumer is billed for its usage: the calls reported to the payment provider
 r.get('/subscriptions/:sub/usage', async ({ ctx, params, query }) => {

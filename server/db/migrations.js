@@ -1087,6 +1087,8 @@ create table validation_links (
   kind text not null check (kind in ('email', 'callback')),
   email text,
   token_hash text not null unique,
+  -- the url a third-party system calls back is sent with each call: its token, sealed
+  sealed text,
   expires_at timestamptz not null,
   used_at timestamptz,
   decision text,

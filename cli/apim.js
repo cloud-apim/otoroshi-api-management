@@ -194,6 +194,11 @@ ${SETUP_HELP}
   subscriptions resync <ws> <id>       project the subscription on the gateway again
   subscriptions ending <ws> <id> <date|none>   the end date of a subscription (past: it expires; none: renewed)
   subscriptions name <ws> <id> <name|none>     the name its consumer gives it — Production key, CI —, beside its plan
+  subscriptions steps <ws> <id>        where a request validated in steps stands: each step, what it said, by whom
+  subscriptions retry-step <ws> <id>   the step it waits at run again: a third-party system called, the links sent anew
+                                       (accept|reject decide it in its place)
+  decision-endpoints list|add|edit|secret|rotate|remove <ws> [<id>] [--name n] [--url u]
+                                       the third-party systems a plan validated in steps asks over HTTP
   subscriptions renew <ws> <id>        another term for a subscription with one, the same keys (from its end, or from now once ended)
   subscriptions renewal <ws> <id> accept|decline [--message m]   the review of a renewal a consumer asked for
   subscriptions usage <ws> <id>        the usage billed: the batches of calls sent to the meter of the payment provider
@@ -970,6 +975,24 @@ async function main() {
       if (sub === 'close' || sub === 'reopen') return console.log(`conversation ${(await call('POST', `${base}/${id()}/${sub}`)).status}`);
       throw new Error('messages list|show|reply|close|reopen');
     }
+    case 'decision-endpoints': {
+      const base = `${ws(a1)}/decision-endpoints`;
+      const id = () => need(a2, '<id>');
+      if (sub === 'list' || !sub) return print(await call('GET', base), [['id', 'id'], ['name', 'name'], ['url', 'url'], ['secret', 'secret']]);
+      if (sub === 'add') {
+        const e = await call('POST', base, { name: need(flags.name, '--name <name>'), url: need(flags.url, '--url <url>') });
+        if (OUTPUT !== 'table') return print(e);
+        return console.log(`decision endpoint ${e.name} (${e.id}) — its secret, shown this once: ${e.secret}`);
+      }
+      if (sub === 'edit') return print(await call('PUT', `${base}/${id()}`, { ...(flags.name ? { name: flags.name } : {}), ...(flags.url ? { url: flags.url } : {}) }));
+      if (sub === 'secret') return console.log((await call('POST', `${base}/${id()}/secret`)).secret);
+      if (sub === 'rotate') return console.log((await call('POST', `${base}/${id()}/rotate`)).secret);
+      if (sub === 'remove') {
+        await call('DELETE', `${base}/${id()}`);
+        return console.log('decision endpoint removed');
+      }
+      throw new Error('decision-endpoints list|add|edit|secret|rotate|remove');
+    }
     case 'webhooks': {
       const base = `${ws(a1)}/webhooks`;
       const id = () => need(a2, '<id>');
@@ -1151,7 +1174,22 @@ async function main() {
       }
       if (['accept', 'reject', 'suspend', 'resume', 'close', 'resync'].includes(sub)) {
         const r = await call('POST', `${ws(a1)}/subscriptions/${need(a2, '<id>')}/${sub}`, { message: flags.message || '' });
-        return console.log(`subscription ${r.id || a2}: ${r.status || 'done'}`);
+        return console.log(`subscription ${r.id || a2}: ${r.status || 'done'}${r.status === 'pending' && r.process ? `, at step ${r.process.at + 1} of ${r.process.steps.length}` : ''}`);
+      }
+      // where a request validated in steps stands; the step it waits at run again
+      if (sub === 'steps') {
+        const s = await call('GET', `${ws(a1)}/subscriptions/${need(a2, '<id>')}`);
+        if (OUTPUT !== 'table') return print(s.process);
+        if (!s.process) return console.log(s.status === 'pending' ? 'waiting for the review of the team' : `no steps: ${s.status}`);
+        console.log(`${s.status}${s.status === 'pending' ? `, at step ${s.process.at + 1} of ${s.process.steps.length}, expires ${s.process.expires_at}` : ''}`);
+        return print(
+          s.process.steps.map((st, i) => ({ ...st, ...s.process.states[i] })),
+          [['#', (x) => s.process.steps.indexOf(s.process.steps.find((y) => y.id === x.id)) + 1], ['kind', 'kind'], ['name', 'name'], ['status', 'status'], ['by', (x) => (x.by ? `${x.by}${x.instead ? ' (in its place)' : ''}` : '')], ['message', (x) => x.error || x.message || '']]
+        );
+      }
+      if (sub === 'retry-step') {
+        const r = await call('POST', `${ws(a1)}/subscriptions/${need(a2, '<id>')}/step/retry`);
+        return console.log(`subscription ${r.id}: ${r.status}${r.process ? `, step ${r.process.at + 1} run again` : ''}`);
       }
       if (sub === 'own-metadata') {
         const id = need(a2, '<id>');

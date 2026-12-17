@@ -99,6 +99,7 @@ export async function exportWorkspace(workspace, { passphrase = null } = {}) {
   const requests = await db`select r.*, u.email as user_email, d.email as decided_by_email from membership_requests r join users u on u.id = r.user_id
     left join users d on d.id = r.decided_by where r.workspace_id = ${W} order by r.created_at`;
   const webhooks = await db`select * from webhook_endpoints where workspace_id = ${W} order by created_at`;
+  const decisionEndpoints = await db`select * from decision_endpoints where workspace_id = ${W} order by created_at`;
   const catalogs = await db`select * from remote_catalogs where workspace_id = ${W} order by created_at`;
   const exporters = await db`select * from audit_exporters where workspace_id = ${W} and managed_by is null order by created_at`;
   const portalVersions = await db`select v.*, u.email as published_by_email from portal_versions v left join users u on u.id = v.published_by where v.workspace_id = ${W} order by v.number`;
@@ -263,6 +264,8 @@ export async function exportWorkspace(workspace, { passphrase = null } = {}) {
       created_at: iso(r.created_at),
     })),
     webhooks: webhooks.map((e) => ({ id: e.id, name: e.name, url: e.url, secret: reveal(e.secret), types: e.types || [], enabled: !!e.enabled, created_at: iso(e.created_at) })),
+    // the third-party systems the validation of its plans asks, their secrets sealed with the passphrase
+    decision_endpoints: decisionEndpoints.map((e) => ({ id: e.id, name: e.name, url: e.url, secret: reveal(e.secret), created_at: iso(e.created_at) })),
     catalogs: catalogs.map((c) => ({ id: c.id, name: c.name, kind: c.kind, url: c.url, ref: c.ref, path: c.path, headers: mapValues(c.headers, reveal), mode: c.mode, prune: !!c.prune, interval_seconds: c.interval_seconds, enabled: !!c.enabled, options: c.options || {} })),
     audit_exporters: exporters.map((e) => ({ id: e.id, name: e.name, kind: e.kind, url: e.url, headers: mapValues(e.headers, reveal), actions: e.actions || [], enabled: !!e.enabled, batch_size: e.batch_size })),
     portal_versions: portalVersions.map((v) => ({ id: v.id, number: v.number, design: v.design, comment: v.comment, published_by: v.published_by_email || null, published_at: iso(v.published_at) })),
@@ -288,6 +291,7 @@ const OWNED = [
   ['conversations', 'conversations'],
   ['membership_requests', 'membership_requests'],
   ['webhooks', 'webhook_endpoints'],
+  ['decision_endpoints', 'decision_endpoints'],
   ['catalogs', 'remote_catalogs'],
   ['audit_exporters', 'audit_exporters'],
   ['portal_versions', 'portal_versions'],
@@ -486,10 +490,10 @@ export async function importWorkspace(ctx, ws, input) {
     }
     for (const s of doc.subscriptions || []) {
       await tx`insert into subscriptions (id, workspace_id, api_id, plan_id, application_id, auth_kind, status, request, review, payment, dates, history, metadata,
-          projection, shares_credential, requested_by, pending_transfer, managed_by, renewals, pending_renewal)
+          projection, shares_credential, requested_by, pending_transfer, managed_by, renewals, pending_renewal, process)
         values (${s.id}, ${ws.id}, ${s.api_id}, ${s.plan_id}, ${s.application_id}, ${s.auth_kind}, ${s.status}, ${s.request || {}}, ${s.review || {}},
           ${s.payment || {}}, ${s.dates || {}}, ${s.history || []}, ${s.metadata || {}}, ${{ status: 'none' }}, ${!!s.shares_credential}, ${await personOf(s.requested_by)},
-          ${s.pending_transfer || null}, ${s.managed_by || null}, ${s.renewals || []}, ${s.pending_renewal || null})
+          ${s.pending_transfer || null}, ${s.managed_by || null}, ${s.renewals || []}, ${s.pending_renewal || null}, ${s.process || null})
         on conflict (id) do nothing`;
       count('subscriptions');
     }
@@ -536,6 +540,13 @@ export async function importWorkspace(ctx, ws, input) {
         values (${e.id}, ${ws.id}, ${e.name}, ${e.url}, ${seal(secret)}, ${types}::text[], ${e.enabled !== false}, ${lastEvent})
         on conflict (id) do update set name = excluded.name, url = excluded.url, secret = excluded.secret, types = excluded.types, enabled = excluded.enabled`;
       count('webhooks');
+    }
+    for (const e of doc.decision_endpoints || []) {
+      const was = (await tx`select secret from decision_endpoints where id = ${e.id}`)[0];
+      const secret = reveal(e.secret, was ? open(was.secret) : '');
+      await tx`insert into decision_endpoints (id, workspace_id, name, url, secret) values (${e.id}, ${ws.id}, ${e.name}, ${e.url}, ${seal(secret)})
+        on conflict (id) do update set name = excluded.name, url = excluded.url, secret = excluded.secret`;
+      count('decision_endpoints');
     }
     for (const c of doc.catalogs || []) {
       const was = (await tx`select headers, enabled from remote_catalogs where id = ${c.id}`)[0];
