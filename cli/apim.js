@@ -88,6 +88,17 @@ ${SETUP_HELP}
                                        the secrets the member could see anew (every call with the old ones stops)
   teams secrets <ws> <team> members|owners
                                        who sees the secrets of the applications of a team of the portal
+  access requests <ws> [--status pending|accepted|rejected|all] [--api id] [--q text]
+                                       the requests of the teams of the portal: the access to an API or a plan listed on
+                                       request (semi_public), a plan out of self-service for one of their applications
+  access accept <ws> <request> [--message text] [--payment offered|consumer] [--validate]
+                                       the team obtains the access, or its application a subscription to the plan, granted
+                                       (--validate: through the validation of the plan)
+  access reject <ws> <request> [--message text]
+  access list <ws> <api>               the teams that have the access to an API listed on request, and to its plans
+  access grant <ws> <api> <team> [--plan id]
+  access revoke <ws> <api> <team> [--plan id]
+                                       its applications no longer subscribe; their subscriptions stay
   apis list <ws> [--type http|ai|mcp|events]
   apis get <ws> <api> [--kubernetes [--namespace ns]]
                                        the declarative document of an api-version (-o yaml), for apply and the
@@ -614,6 +625,34 @@ async function main() {
         return console.log(value === 'owners' ? 'the secrets of its applications are seen by its owners only' : 'every member sees the secrets of its applications');
       }
       throw new Error('teams list|show|invite|cancel|role|remove|secrets');
+    }
+    case 'access': {
+      const R = (id) => `${ws(a1)}/access-requests/${encodeURIComponent(need(id, '<request>'))}`;
+      const what = (r) => (r.kind === 'subscription' ? `plan ${r.plan_name || r.plan_id} for ${r.application_name}` : r.plan_id ? `plan ${r.plan_name || r.plan_id}` : 'the api');
+      if (sub === 'requests' || !sub) {
+        const status = flags.status === 'all' ? '' : flags.status || 'pending';
+        const query = new URLSearchParams({ limit: String(flags.limit || 100), ...(status ? { status } : {}), ...(flags.api ? { api: flags.api } : {}), ...(flags.q ? { q: flags.q } : {}) });
+        const page = await call('GET', `${ws(a1)}/access-requests?${query}`);
+        if (OUTPUT !== 'table') return print(page);
+        return print(page.items, [['team', 'team_name'], ['api', (r) => `${r.api_name} ${r.api_version}`], ['asks for', what], ['by', 'email'], ['status', 'status'], ['asked', 'created_at'], ['id', 'id']]);
+      }
+      if (sub === 'accept') {
+        const r = await call('POST', `${R(a2)}/accept`, { message: flags.message || '', payment: flags.payment || 'offered', skip_validation: !flags.validate });
+        if (OUTPUT !== 'table') return print(r);
+        return console.log(r.kind === 'subscription' ? `${r.application_name} granted plan ${r.plan_name}: subscription ${r.subscription_id}` : `${r.team_name} has the access to ${what(r)} of ${r.api_name} ${r.api_version}`);
+      }
+      if (sub === 'reject') {
+        const r = await call('POST', `${R(a2)}/reject`, { message: flags.message || '' });
+        if (OUTPUT !== 'table') return print(r);
+        return console.log(`the request of ${r.team_name} is rejected: they are told`);
+      }
+      const A = `${ws(a1)}/apis/${encodeURIComponent(need(a2, '<api>'))}/access`;
+      const rows = (x) => [...x.api.map((t) => ({ ...t, plan: '' })), ...Object.entries(x.plans).flatMap(([p, l]) => l.map((t) => ({ ...t, plan: p })))];
+      const show = (x) => (OUTPUT !== 'table' ? print(x) : print(rows(x), [['team', 'name'], ['plan', (t) => t.plan || '(the api)'], ['id', 'id']]));
+      if (sub === 'list') return show(await call('GET', A));
+      if (sub === 'grant') return show(await call('POST', A, { team_id: need(a3, '<team>'), plan_id: flags.plan || null }));
+      if (sub === 'revoke') return show(await call('DELETE', `${A}/${encodeURIComponent(need(a3, '<team>'))}${flags.plan ? `?plan=${encodeURIComponent(flags.plan)}` : ''}`));
+      throw new Error('access requests|accept|reject|list|grant|revoke');
     }
     case 'apis': {
       const w = a1;

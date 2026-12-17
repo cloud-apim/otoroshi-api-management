@@ -70,6 +70,16 @@ const en = {
   'team.member.remove': (v) => ({ title: `You are no longer a member of the team ${v.team}`, body: 'Its applications and their keys are not yours any more.' }),
   'team.leave': (v) => ({ title: `${v.person} left the team ${v.team}`, body: v.email || '' }),
   'application.move': (v) => ({ title: v.here ? `${v.application} moved here from ${v.from}` : `${v.application} moved to ${v.to}`, body: `By ${v.by}: its subscriptions and their keys go with it.` }),
+  // ---- access on request
+  'access.request': (v) => ({
+    title: v.kind === 'subscription' ? `${v.api} — ${v.team} asks for ${v.plan} for ${v.application}` : `${v.api} — ${v.team} asks for the access${v.plan ? ` to ${v.plan}` : ''}`,
+    body: v.message || '',
+  }),
+  'access.accept': (v) => ({
+    title: v.kind === 'subscription' ? `${v.api} — ${v.plan}: granted to ${v.application}` : `${v.api}: ${v.team} has the access${v.plan ? ` to ${v.plan}` : ''}`,
+    body: v.answer || (v.kind === 'subscription' ? 'Its subscription is made.' : 'Its applications can subscribe now.'),
+  }),
+  'access.reject': (v) => ({ title: `${v.api}: the request of ${v.team}${v.plan ? ` for ${v.plan}` : ''} was declined`, body: v.answer || '' }),
   // ---- webhooks
   'webhook.failing': (v) => ({ title: `Webhook ${v.webhook}: a delivery failed`, body: `${v.error}, after ${v.attempts} attempt(s). The deliveries are kept ${v.keep_days} days: replay them once the endpoint answers.` }),
   'webhook.disabled': (v) => ({ title: `Webhook ${v.webhook} turned off`, body: `${v.reason}. Its events are kept: turn it on again once its endpoint answers, and replay what failed.` }),
@@ -123,6 +133,15 @@ const fr = {
   'team.member.remove': (v) => ({ title: `Vous n’êtes plus membre de l’équipe ${v.team}`, body: 'Ses applications et leurs clés ne sont plus les vôtres.' }),
   'team.leave': (v) => ({ title: `${v.person} a quitté l’équipe ${v.team}`, body: v.email || '' }),
   'application.move': (v) => ({ title: v.here ? `${v.application} est arrivée ici depuis ${v.from}` : `${v.application} est partie dans ${v.to}`, body: `Par ${v.by} : ses souscriptions et leurs clés la suivent.` }),
+  'access.request': (v) => ({
+    title: v.kind === 'subscription' ? `${v.api} — ${v.team} demande ${v.plan} pour ${v.application}` : `${v.api} — ${v.team} demande l’accès${v.plan ? ` à ${v.plan}` : ''}`,
+    body: v.message || '',
+  }),
+  'access.accept': (v) => ({
+    title: v.kind === 'subscription' ? `${v.api} — ${v.plan} : attribué à ${v.application}` : `${v.api} : ${v.team} a l’accès${v.plan ? ` à ${v.plan}` : ''}`,
+    body: v.answer || (v.kind === 'subscription' ? 'Sa souscription est faite.' : 'Ses applications peuvent souscrire.'),
+  }),
+  'access.reject': (v) => ({ title: `${v.api} : la demande de ${v.team}${v.plan ? ` pour ${v.plan}` : ''} a été refusée`, body: v.answer || '' }),
   'webhook.failing': (v) => ({ title: `Webhook ${v.webhook} : une livraison a échoué`, body: `${v.error}, après ${v.attempts} tentative(s). Les livraisons sont gardées ${v.keep_days} jours : rejouez-les une fois que le point d’arrivée répond.` }),
   'webhook.disabled': (v) => ({ title: `Webhook ${v.webhook} désactivé`, body: `${v.reason}. Ses événements sont gardés : réactivez-le une fois que son point d’arrivée répond, et rejouez ce qui a échoué.` }),
 };

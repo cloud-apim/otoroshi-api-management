@@ -1014,6 +1014,35 @@ alter table users add column lang text;
 alter table notifications add column "values" jsonb;
 `,
   },
+  {
+    version: '0044_access_on_request',
+    sql: `
+-- the teams that obtained the access to an API listed on request (semi_public) — to the API, and to each of its
+-- plans by its id —, kept on the API itself, live like its team and its tags: { "api": [team…], "plans": { plan: [team…] } }
+alter table apis add column authorized_teams jsonb not null default '{}'::jsonb;
+-- the requests of the teams of the portal: the access to an API or a plan listed on request, or a plan out of
+-- self-service for one of their applications; accepted or rejected by the team of the API
+create table access_requests (
+  id text primary key,
+  workspace_id text not null references workspaces(id) on delete cascade,
+  api_id text not null references apis(id) on delete cascade,
+  plan_id text,
+  kind text not null check (kind in ('access', 'subscription')),
+  team_id text not null references teams(id) on delete cascade,
+  application_id text references applications(id) on delete cascade,
+  user_id text references users(id) on delete set null,
+  message text not null default '',
+  status text not null default 'pending' check (status in ('pending', 'accepted', 'rejected')),
+  answer text not null default '',
+  decided_by text,
+  decided_at timestamptz,
+  subscription_id text,
+  created_at timestamptz not null default now()
+);
+create index access_requests_ws on access_requests (workspace_id, status, created_at desc);
+create unique index access_requests_pending on access_requests (api_id, coalesce(plan_id, ''), team_id, kind) where status = 'pending';
+`,
+  },
 ];
 
 export const analyticsMigrations = [

@@ -37,6 +37,7 @@ import { usageOf } from '../payments/usage.js';
 import { portalUrl } from '../portal-exposure.js';
 import * as joining from '../domain/joining.js';
 import * as teams from '../domain/teams.js';
+import * as access from '../domain/access.js';
 import { followComputed } from '../domain/subscription-fields.js';
 import { changedPaths } from '../domain/field-rules.js';
 import { portalAuth } from '../auth/settings.js';
@@ -76,6 +77,8 @@ function publicPlan(p, draft) {
     auth_kind: p.auth.kind,
     validation: p.validation,
     subscribable: p.subscribable && p.status === 'published',
+    // listed on request: subscribing needs the access a team asks for
+    on_request: p.visibility === 'semi_public',
     rate_limit: p.rateLimit.enabled ? { calls: p.rateLimit.calls, window_ms: p.rateLimit.windowMs } : null,
     // what each subscription of a plan of an AI api may spend
     ai_budget: draft.type === 'ai' ? budgetSummary(p) : null,
@@ -331,12 +334,53 @@ r.get('/apis', async ({ ctx, query }) => {
     .sort(sort);
 });
 
+// Listed on request: for the API and each of its plans, whether it is, and which of the teams of the reader have
+// the access — or asked for it —; the requests of their teams for this API
+r.get('/apis/:api/access', async ({ ctx, params }) => {
+  const entry = await findEntry(ctx, params.api);
+  const draft = normalizeDraft(entry.row.content.draft);
+  const snapshotApi = entry.row.content.api;
+  const plans = visiblePlans(entry, draft);
+  const onRequest = snapshotApi.visibility === 'semi_public' || plans.some((p) => p.visibility === 'semi_public' || !p.subscribable);
+  if (!ctx.user || !ctx.role || !onRequest) return { on_request: snapshotApi.visibility === 'semi_public', teams: [], plans: Object.fromEntries(plans.map((p) => [p.id, { on_request: p.visibility === 'semi_public', teams: [] }])), requests: [] };
+  const [api] = await db`select * from apis where id = ${entry.row.id}`;
+  const mine = await identity.listTeams(ctx.workspace.id, ctx.user.id, { side: 'portal' });
+  const requests = await access.requestsOfPerson(ctx.workspace.id, ctx.user, api.id);
+  const pending = (teamId, planId, kind) => requests.find((r) => r.status === 'pending' && r.team_id === teamId && (r.plan_id || null) === (planId || null) && r.kind === kind) || null;
+  const tags = entry.tags;
+  const teamsFor = (plan) =>
+    mine.map((t) => {
+      const has = access.hasAccess({ api, snapshotApi, plan, teamId: t.id, userTags: tags });
+      return { id: t.id, name: t.name, personal: !!t.personal, has: plan ? has.ok : has.api, pending: pending(t.id, plan?.id || null, 'access')?.id || null };
+    });
+  return {
+    on_request: snapshotApi.visibility === 'semi_public',
+    teams: teamsFor(null),
+    plans: Object.fromEntries(plans.map((p) => [p.id, { on_request: p.visibility === 'semi_public', subscribable: !!p.subscribable, teams: teamsFor(p) }])),
+    requests,
+  };
+});
+
+// a team of the reader asks: the access to the API or to one of its plans listed on request, or a plan out of
+// self-service for one of its applications
+r.post('/apis/:api/access-requests', async ({ ctx, params, body }) => {
+  requireSignedIn(ctx);
+  if (!ctx.role) throw forbidden('you are not a member of this portal');
+  const entry = await findEntry(ctx, params.api);
+  const draft = normalizeDraft(entry.row.content.draft);
+  const plan = body.plan_id ? visiblePlans(entry, draft).find((p) => p.id === body.plan_id) : null;
+  if (body.plan_id && !plan) throw notFound('plan not found');
+  const [api] = await db`select * from apis where id = ${entry.row.id}`;
+  return access.requestAccess(ctx, ctx.workspace, { api, snapshotApi: entry.row.content.api, plan, teamId: body.team_id, applicationId: body.application_id || null, message: body.message, kind: body.kind === 'subscription' ? 'subscription' : 'access' });
+});
+
 r.get('/apis/:api', async ({ ctx, params }) => {
   const entry = await findEntry(ctx, params.api);
   const view = await apiView(entry, { full: true, sig: await signals(ctx) });
   const versions = (await catalogue(ctx)).filter((e) => e.row.slug === entry.row.slug).map((e) => ({ id: e.row.id, version: e.row.content.api.version, lifecycle: e.row.lifecycle }));
   const announced = (await db`select count(*)::int as n from api_announcements where workspace_id = ${ctx.workspace.id} and api_slug = ${entry.row.slug}`)[0].n;
-  return { ...view, versions, announcements_count: announced };
+  // listed on request: subscribing needs the access a team asks for
+  return { ...view, versions, announcements_count: announced, on_request: entry.row.content.api.visibility === 'semi_public' };
 });
 
 // the announcements of an api, across its versions, to whoever can see the api: the most recent first

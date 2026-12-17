@@ -552,9 +552,11 @@ export async function userAclTags(user, workspaceId) {
   return [...tags];
 }
 
+// whether the reader sees an API or a plan: semi_public is listed for anyone who sees the catalogue — subscribing
+// to it needs the access (access.js)
 export function aclAllows(visibility, acl, userTags, isProducer = false) {
   if (isProducer) return true;
-  if (visibility === 'public') return true;
+  if (visibility === 'public' || visibility === 'semi_public') return true;
   if (!userTags.length) return false;
   if (visibility === 'authenticated') return true;
   return (acl || []).some((t) => userTags.includes(t));

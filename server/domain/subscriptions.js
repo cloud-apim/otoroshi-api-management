@@ -5,6 +5,7 @@
 
 import { db, newId } from '../db/index.js';
 import { badRequest, conflict, forbidden, notFound } from '../http/router.js';
+import { hasAccess } from './access.js';
 import { audit } from './audit.js';
 import { CREDENTIAL_KINDS, DEFAULT_REMINDERS, normalizeDraft, plansAreEquivalent, termEnd, termMs, termOf } from './model.js';
 import { enqueue, registerTaskHandler, PermanentError } from './tasks.js';
@@ -188,12 +189,20 @@ export async function requestSubscription(ctx, workspaceId, input) {
   const privileged = ctx.user?.is_admin || ctx.role === 'admin' || ctx.role === 'producer';
   if (grant && (!privileged || ctx.via === 'portal')) throw forbidden('only the producers and the administrators of the workspace grant a subscription');
   if (!privileged && !(await isTeamMember(app.team_id, ctx.user.id))) throw forbidden('you are not a member of the team owning this application');
-  const { plan } = await findPlan(api, plan_id);
+  const { plan, snapshot } = await findPlan(api, plan_id);
   if (plan.status !== 'published') throw badRequest(`plan ${plan.name} is ${plan.status}: it does not accept subscriptions`);
   // a non subscribable plan is out of self-service: only a producer can put a consumer on it (a contract)
   if (!plan.subscribable && !privileged) throw badRequest(`plan ${plan.name} is not open to self-service subscription`);
   const tags = await userAclTags(ctx.user, workspaceId);
   if (!privileged && !aclAllows(plan.visibility, plan.acl, tags)) throw forbidden('this plan is not visible to you');
+  // listed on request: the team of the application obtained the access — to the API, to the plan (access.js)
+  if (!privileged) {
+    const access = hasAccess({ api, snapshotApi: snapshot?.content?.api, plan, teamId: app.team_id, userTags: tags });
+    if (!access.ok) {
+      const [team] = await db`select name from teams where id = ${app.team_id}`;
+      throw forbidden(`${team?.name || 'the team of this application'} has no access to ${access.api ? `plan ${plan.name}` : api.name} yet: ask for it from its page`);
+    }
+  }
   if (!grant && plan.usageStatement?.enabled && plan.usageStatement?.required && !(input.usage || '').trim())
     throw badRequest('this plan asks you to describe your intended usage');
   if (!grant && plan.terms?.enabled && !input.terms_accepted) throw badRequest('you must accept the terms of use of this plan');

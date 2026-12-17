@@ -372,7 +372,8 @@ export async function newVersion(ctx, api, { version }) {
   if (!version) throw badRequest('version is required');
   const draft = normalizeDraft(api.draft);
   // fresh plan ids: two versions share nothing
-  draft.plans = draft.plans.map((p) => ({ ...p, id: newId('plan'), status: p.status === 'closed' ? 'closed' : 'staging' }));
+  const renamed = {};
+  draft.plans = draft.plans.map((p) => ({ ...p, id: (renamed[p.id] = newId('plan')), status: p.status === 'closed' ? 'closed' : 'staging' }));
   const pages = await listPages(api.id, { withContent: true });
   const created = await createApi(ctx, api.workspace_id, {
     name: api.name,
@@ -387,6 +388,13 @@ export async function newVersion(ctx, api, { version }) {
     draft,
     pages: pages.map((p) => ({ slug: p.slug, title: p.title, content: p.content, position: p.position })),
   });
+  // the teams that obtained the access to the API listed on request keep it on its new version — to its plans too
+  const was = api.authorized_teams || {};
+  const plans = Object.fromEntries(Object.entries(was.plans || {}).filter(([p]) => renamed[p]).map(([p, list]) => [renamed[p], list]));
+  if ((was.api || []).length || Object.keys(plans).length) {
+    created.authorized_teams = { api: was.api || [], plans };
+    await db`update apis set authorized_teams = ${created.authorized_teams} where id = ${created.id}`;
+  }
   await audit(ctx, { action: 'api.version.create', workspaceId: api.workspace_id, entityKind: 'api', entityId: created.id, summary: `${api.name} ${version} created from ${api.version}` });
   return created;
 }

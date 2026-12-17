@@ -7,6 +7,7 @@ import { db } from '../db/index.js';
 import { config } from '../config.js';
 import * as identity from '../domain/identity.js';
 import * as teams from '../domain/teams.js';
+import * as access from '../domain/access.js';
 import * as portalDesign from '../domain/portal-design.js';
 import * as apis from '../domain/apis.js';
 import * as deployments from '../domain/deployments.js';
@@ -1077,6 +1078,44 @@ r.delete('/workspaces/:ws/teams/:team/invitations/:id', async ({ ctx, params }) 
   const t = await identity.findTeam(c.workspace.id, params.team);
   if (!t) throw notFound('team not found');
   return teams.cancelInvitation(c, t, params.id);
+});
+
+// ---------------------------------------------------------------- access on request
+
+// the requests of the teams of the portal — the access to an API or a plan listed on request, a plan out of
+// self-service —, beside the subscriptions to review: by status, of an API, searched and paged
+r.get('/workspaces/:ws/access-requests', async ({ ctx, params, query }) => {
+  const c = await ws(ctx, params, ['admin', 'producer']);
+  const status = ['pending', 'accepted', 'rejected'].includes(query.get('status')) ? query.get('status') : null;
+  return access.listRequests(c.workspace.id, { ...pageParams(query), status, apiId: query.get('api') || null });
+});
+r.get('/workspaces/:ws/access-requests/:id', async ({ ctx, params }) => {
+  const c = await ws(ctx, params, ['admin', 'producer']);
+  return access.getRequest(c.workspace.id, params.id);
+});
+// decided by who manages the API: the team obtains the access, or its application a subscription to the plan —
+// granted: { "skip_validation": true, "payment": "offered|consumer" }
+const accessDecision = (fn) => async ({ ctx, params, body }) => {
+  const c = await ws(ctx, params, ['admin', 'producer']);
+  const req = await access.getRequest(c.workspace.id, params.id);
+  await apis.requireManageApi(c, await apis.getApi(c.workspace.id, req.api_id));
+  return fn(c, req, body || {});
+};
+r.post('/workspaces/:ws/access-requests/:id/accept', accessDecision((c, req, b) => access.acceptRequest(c, req, { message: b.message, grant: { skip_validation: b.skip_validation, payment: b.payment } }, { requestSubscription: subscriptions.requestSubscription })));
+r.post('/workspaces/:ws/access-requests/:id/reject', accessDecision((c, req, b) => access.rejectRequest(c, req, { message: b.message })));
+
+// the teams that have the access to an API and to its plans; given to a team directly, or taken back
+r.get('/workspaces/:ws/apis/:api/access', async ({ ctx, params }) => {
+  const c = await ws(ctx, params);
+  return access.accessOf(await apiOf(c, params));
+});
+r.post('/workspaces/:ws/apis/:api/access', async ({ ctx, params, body }) => {
+  const c = await ws(ctx, params);
+  return access.grantAccess(c, await apiOf(c, params, { manage: true }), { teamId: body.team_id, planId: body.plan_id || null });
+});
+r.delete('/workspaces/:ws/apis/:api/access/:team', async ({ ctx, params, query }) => {
+  const c = await ws(ctx, params);
+  return access.revokeAccess(c, await apiOf(c, params, { manage: true }), { teamId: params.team, planId: query.get('plan') || null });
 });
 
 // ---------------------------------------------------------------- apis

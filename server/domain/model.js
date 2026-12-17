@@ -47,7 +47,9 @@ export const SERVED_STATUSES = ['published', 'deprecated'];
 export const API_TYPES = ['http', 'ai', 'mcp', 'events'];
 
 export const PLAN_STATUSES = ['staging', 'published', 'deprecated', 'closed'];
-export const VISIBILITIES = ['public', 'authenticated', 'restricted'];
+// public, authenticated, listed and open on request (semi_public, as Otoroshi names it: subscribing needs the
+// access a team asks for), restricted by ACL tags
+export const VISIBILITIES = ['public', 'authenticated', 'semi_public', 'restricted'];
 
 export function defaultBackend(overrides = {}) {
   return {
