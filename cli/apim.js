@@ -181,6 +181,9 @@ ${SETUP_HELP}
   applications create <ws> --name n [--team t] [--for-user email|id]
                                        an application; for someone else (producers and administrators): in one
                                        of their teams of the console, or in their own team on the portal
+  applications move <ws> <app> <team>  to another team of its side, with its subscriptions and their keys; refused
+                                       while a paid subscription is under way, or when the team has an application
+                                       of that name
   drift <ws>                            run drift detection and print the reports
   reports usage <ws> [--period last-month | --from 2026-10-01 --to 2026-10-31]
           [--by api|plan|application|team|subscription] [--split month|week|day] [--compare]
@@ -1153,6 +1156,10 @@ async function main() {
         if (typeof flags['for-user'] === 'string') body.for_user = await userOf(flags['for-user']);
         const app = await call('POST', `${ws(a1)}/applications`, body);
         return OUTPUT !== 'table' ? print(app) : console.log(`${app.id}  ${app.name}`);
+      }
+      if (sub === 'move') {
+        const r = await call('POST', `${ws(a1)}/applications/${need(a2, '<app>')}/move`, { team_id: need(a3, '<team>') });
+        return OUTPUT !== 'table' ? print(r) : console.log(`${r.name} moved to ${r.team_name}, with its subscriptions and their keys`);
       }
       const q = new URLSearchParams();
       if (typeof flags.user === 'string') q.set('user', await userOf(flags.user));

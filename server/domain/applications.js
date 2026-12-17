@@ -1,10 +1,12 @@
 // Application: groups the subscriptions and the technical identity of a consumer — its
 // expected client_id (oauth2, mtls) and client certificates. It groups identity, never counters.
-// Whoever can see an application can see its credentials.
+// Whoever can see an application can see its credentials — unless its team, of the portal, keeps them
+// to its owners (teams.js).
 
 import { db, newId } from '../db/index.js';
 import { badRequest, conflict, forbidden, notFound } from '../http/router.js';
 import { audit } from './audit.js';
+import { notify } from './notifications.js';
 import { findTeam, findUser, isTeamMember, membership, personalTeam } from './identity.js';
 import { checkValues } from './metadata.js';
 import { readCertificate } from './pki.js';
@@ -130,6 +132,43 @@ export async function createApplication(ctx, workspaceId, input) {
 // what a Kubernetes resource describes changes there: the console refuses, the controller does not
 export function requireUnmanaged(ctx, obj, what) {
   if (obj.managed_by && ctx.managedBy !== obj.managed_by) throw conflict(`this ${what} is managed by ${obj.managed_by}: change it at its source`, { managed_by: obj.managed_by });
+}
+
+// An application moved to another team of its side, with its subscriptions, their history, their usage and
+// their keys unchanged: what is to come — the notifications, the renewals — goes to the team that takes it.
+// The payer of a paid subscription is the account of its team at the payment provider, which does not move
+// a subscription from one customer to another: an application with a payment under way stays where it is,
+// until it is cancelled at the end of its period. Both teams are told
+export async function moveApplication(ctx, app, team) {
+  requireUnmanaged(ctx, app, 'application');
+  const from = await findTeam(app.workspace_id, app.team_id);
+  if (!team || team.workspace_id !== app.workspace_id) throw notFound('team not found');
+  if (team.id === app.team_id) throw badRequest(`${app.name} belongs to ${team.name} already`);
+  if (team.side !== from.side) throw badRequest(team.side === 'console' ? `${team.name} is a team of the console: an application of the portal moves to a team of the portal` : `${team.name} is a team of the portal: an application of the console moves to a team of the console`);
+  const [twin] = await db`select name from applications where team_id = ${team.id} and lower(name) = lower(${app.name}) limit 1`;
+  if (twin) throw conflict(`${team.name} has an application named ${twin.name} already: rename one of them first`);
+  const [paid] = await db`select id, coalesce(request->>'plan_name', plan_id) as plan from subscriptions where application_id = ${app.id}
+      and (status = 'pending_payment' or (status in ('active', 'suspended', 'expired') and payment->>'provider_subscription' is not null and coalesce(payment->>'status', '') <> 'canceled'))
+    limit 1`;
+  if (paid) throw badRequest(`its subscription to ${paid.plan} is paid through the account of ${from.name}: cancel it at the end of its period, then move ${app.name}`);
+  const [moved] = await db`update applications set team_id = ${team.id}, updated_at = now() where id = ${app.id} returning *`;
+  await audit(ctx, {
+    action: 'application.move',
+    workspaceId: app.workspace_id,
+    entityKind: 'application',
+    entityId: app.id,
+    summary: `application ${app.name} moved from ${from.name} to ${team.name}, with its subscriptions and their keys`,
+    data: { from: { id: from.id, name: from.name }, to: { id: team.id, name: team.name } },
+  });
+  const face = team.side === 'console' ? 'console' : 'portal';
+  const link = face === 'console' ? `/applications/${app.id}` : `/apps/${app.id}`;
+  const by = ctx.user?.name || ctx.user?.email || 'an administrator';
+  for (const [t, title] of [
+    [from, `${app.name} moved to ${team.name}`],
+    [team, `${app.name} moved here from ${from.name}`],
+  ])
+    await notify({ workspaceId: app.workspace_id, teamId: t.id, face, kind: 'application.move', title, body: `By ${by}: its subscriptions and their keys go with it.`, link, data: { application_id: app.id, from: from.id, to: team.id } });
+  return { ...moved, team_name: team.name };
 }
 
 export async function updateApplication(ctx, app, patch) {

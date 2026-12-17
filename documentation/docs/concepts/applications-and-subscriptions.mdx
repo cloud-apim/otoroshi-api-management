@@ -56,7 +56,32 @@ subscribe to the same plan with the same `client_id`; changing it moves the subs
 application to the new one.
 
 **Whoever can see an application can see its credentials** — the members of its team, and the
-workspace administrators. Reading credentials is recorded in the audit trail.
+workspace administrators —, unless its team, of the portal, keeps them to its owners
+([the teams of the portal](./workspaces-teams-users.mdx#the-teams-of-the-portal)). Reading credentials
+is recorded in the audit trail.
+
+### Moved to another team
+
+An application moves to another team of its side, with its subscriptions, their history, their usage
+and their **keys, unchanged**: they keep working. The usual story: a developer tries an API from their
+personal team, then their company makes a team on the portal, and the application joins it. What is to
+come — the notifications of its subscriptions, their renewals — goes to the team that takes it; the
+reports count its usage under its team of now.
+
+- **On the portal**, by an owner of the team it leaves — one always is of their personal team — to
+  another of their teams: **My apps** › the application › its team. A member who is not an owner does
+  not take it to a team where they would read the secrets its team keeps to its owners.
+- **In the console**, by an administrator, or a producer member of both teams (the application ›
+  **Move to another team**); `POST /api/workspaces/<ws>/applications/<app>/move` with `{"team_id": …}`;
+  `otoroshi-apim applications move <ws> <app> <team>`.
+
+Refused to a team of the other side, to a team that has an application of that name already, for an
+application a source declares (a remote catalog, Kubernetes), and **while a paid subscription is under
+way** — a subscription at the payment provider, or a payment awaited: its payer is the account of its
+team at the provider, which does not move a subscription from one customer to another. The team cancels
+it at the end of its period, then moves the application; nobody sees the invoices of another team. Both
+teams are told (`application.move`, by email when the workspace sends it), and the audit trail records it
+— and with it the [webhooks](../webhooks.mdx).
 
 ## Subscriptions
 

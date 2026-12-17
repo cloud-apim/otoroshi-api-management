@@ -539,6 +539,18 @@ r.put('/applications/:app', async ({ ctx, params, body }) => {
   return applications.updateApplication(ctx, app, { name: body.name, description: body.description, client_id: body.client_id, certificates: body.certificates, metadata: body.metadata, shared_credential: body.shared_credential });
 });
 
+// an application moved to another of the teams of the person signed in, with its keys: by an owner of the
+// team it leaves — one always is of their personal team —, never with a payment under way
+r.post('/applications/:app/move', async ({ ctx, params, body }) => {
+  requireUser(ctx);
+  const app = await applications.getApplication(ctx.workspace.id, params.app);
+  await applications.requireSeeApplication(ctx, app);
+  const from = await identity.findTeam(ctx.workspace.id, app.team_id);
+  if (!(await identity.canManageTeam(ctx, from))) throw forbidden('only an owner of its team moves an application to another team');
+  const team = await myTeam(ctx, body.team_id || '');
+  return applications.moveApplication(ctx, app, team);
+});
+
 r.delete('/applications/:app', async ({ ctx, params }) => {
   requireUser(ctx);
   const app = await applications.getApplication(ctx.workspace.id, params.app);

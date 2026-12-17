@@ -50,6 +50,15 @@ The notes of each release: the section of a version is the body of its GitHub re
   calls through the portal. The administrators of the workspace do the same in **Developer portal ›
   Users › Teams**, the admin API and the CLI (`otoroshi-apim teams …`); audited, and in the export of a
   workspace.
+- **An application moved to another team, with its keys** (#20). An application never changed team: a
+  developer who tried an API from their personal team, then joined the team of their company, had to
+  subscribe again and get new keys. It now moves to another team of its side, its subscriptions, their
+  history, their usage and their keys unchanged — on the portal by an owner of the team it leaves, to
+  another of their teams; in the console by an administrator, or a producer member of both teams; the
+  admin API (`POST …/applications/<app>/move`) and the CLI (`otoroshi-apim applications move`). Refused to
+  a team of the other side, to a team that has an application of that name, for an application a source
+  declares, and while a paid subscription is under way — its payer is the account of its team at the
+  payment provider. Both teams told (`application.move`), audited, sent to the webhooks.
 
 ### Upgrades
 

@@ -139,6 +139,57 @@ export function ApplicationsPage() {
   );
 }
 
+// an application moved to another team of its side, with its subscriptions and their keys — never with a
+// payment under way, nor to a team that has an application of that name
+function MoveAppModal({ app, onClose, onMoved }) {
+  const { wapi } = useWs();
+  const toast = useToast();
+  const teams = useLoad(() => wapi.get('/teams'), []);
+  const [q, setQ] = useState('');
+  const [team, setTeam] = useState('');
+  const [error, setError] = useState(null);
+  const side = (teams.data || []).find((t) => t.id === app.team_id)?.side;
+  const options = (teams.data || []).filter((t) => t.side === side && t.id !== app.team_id && `${t.name} ${t.id}`.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 200);
+  const move = async () => {
+    try {
+      const r = await wapi.post(`/applications/${app.id}/move`, { team_id: team });
+      toast(tr('{0} moved to {1}', [app.name, r.team_name]));
+      onMoved();
+    } catch (e) {
+      setError(e);
+    }
+  };
+  return (
+    <Modal
+      title={tr('Move {0} to another team', [app.name])}
+      onClose={onClose}
+      footer={
+        <>
+          <button className="btn" onClick={onClose}>
+            {tr('Cancel')}
+          </button>
+          <button className="btn primary" disabled={!team} onClick={move}>
+            {tr('Move')}
+          </button>
+        </>
+      }
+    >
+      <div className="col gap-12">
+        <p className="muted">{tr('Its subscriptions, their history, their usage and their keys go with it, unchanged; both teams are told. A team of the console takes an application of the console, a team of the portal one of the portal.')}</p>
+        <Loader state={teams}>
+          {() => (
+            <>
+              <Input value={q} onChange={setQ} placeholder={tr('search teams')} aria-label={tr('search teams')} />
+              <Select value={team} onChange={setTeam} options={[{ value: '', label: options.length ? tr('Choose a team') : tr('No other team') }, ...options.map((t) => ({ value: t.id, label: t.personal ? tr('{0} (personal)', [t.name]) : t.name }))]} aria-label={tr('team')} />
+            </>
+          )}
+        </Loader>
+        {error && <Callout kind="negative">{errorMessage(error)}</Callout>}
+      </div>
+    </Modal>
+  );
+}
+
 export function ApplicationPage({ id }) {
   const { wapi, slug } = useWs();
   const { navigate } = useRouter();
@@ -148,6 +199,7 @@ export function ApplicationPage({ id }) {
   const metaFields = useMetadataFields('application');
   const [form, setForm] = useState(null);
   const [tab, setTab] = useState('subscriptions');
+  const [moving, setMoving] = useState(false);
   return (
     <div className="page">
       <Loader state={state}>
@@ -242,6 +294,9 @@ export function ApplicationPage({ id }) {
                         {tr('Save')}
                       </button>
                       <span className="spacer" />
+                      <button className="btn" onClick={() => setMoving(true)}>
+                        <Icon name="swap" /> {tr('Move to another team')}
+                      </button>
                       <button
                         className="btn danger"
                         onClick={async () => {
@@ -259,6 +314,16 @@ export function ApplicationPage({ id }) {
                     </div>
                   </fieldset>
                 </div>
+              )}
+              {moving && (
+                <MoveAppModal
+                  app={app}
+                  onClose={() => setMoving(false)}
+                  onMoved={() => {
+                    setMoving(false);
+                    state.reload();
+                  }}
+                />
               )}
             </>
           );

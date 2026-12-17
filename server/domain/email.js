@@ -58,8 +58,9 @@ export const EMAIL_KINDS = {
     'membership.accept',
     'membership.reject',
     'team.invite',
+    'application.move',
   ],
-  console: ['subscription.request', 'subscription.grant', 'subscription.renew.request', 'subscription.transfer.request', 'subscription.transfer.decline', 'pin.behind', 'webhook.failing', 'webhook.disabled', 'message.received', 'membership.request'],
+  console: ['application.move', 'subscription.request', 'subscription.grant', 'subscription.renew.request', 'subscription.transfer.request', 'subscription.transfer.decline', 'pin.behind', 'webhook.failing', 'webhook.disabled', 'message.received', 'membership.request'],
 };
 
 const env = process.env;

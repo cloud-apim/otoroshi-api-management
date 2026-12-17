@@ -277,6 +277,7 @@ function AppDetailView({ id }) {
                       <Field label={t('sub.app.name')}>
                         <Input value={form.name} onChange={(v) => setForm({ ...form, name: v })} aria-label={t('sub.app.name')} />
                       </Field>
+                      <MoveApp app={app} onMoved={state.reload} />
                       <Field label={t('apps.description')}>
                         <TextArea value={form.description} onChange={(v) => setForm({ ...form, description: v })} rows={3} aria-label={t('apps.description')} />
                       </Field>
@@ -302,9 +303,6 @@ function AppDetailView({ id }) {
                         clientId={form.client_id}
                         onClientId={(v) => setForm({ ...form, client_id: v })}
                       />
-                      <div className="faint tiny">
-                        {t('apps.team')}: {app.team_name}
-                      </div>
                       <div className="row">
                         <button className="btn ghost danger sm" onClick={remove}>
                           <Icon name="trash" />
@@ -645,6 +643,47 @@ function Renewal({ sub, onChange }) {
     );
   if (r.opens_at && new Date(r.opens_at) > new Date()) return <div className="muted small">{t('renew.opens', { date: fmtDate(r.opens_at) })}</div>;
   return null;
+}
+
+// the team of an application, and another of the teams of the person to move it to, with its keys — by an
+// owner of its team (one always is of their personal team); never with a payment under way
+function MoveApp({ app, onMoved }) {
+  const { t } = useI18n();
+  const toast = useToast();
+  const confirm = useConfirm();
+  const teams = useLoad(() => api.get('/teams'), [app.team_id]);
+  const [target, setTarget] = useState('');
+  const list = teams.data || [];
+  const current = list.find((x) => x.id === app.team_id);
+  const others = list.filter((x) => x.id !== app.team_id);
+  const owns = current?.my_role === 'owner';
+  const move = async () => {
+    const to = others.find((x) => x.id === target);
+    if (!to || !(await confirm({ title: t('apps.move'), message: t('apps.move.confirm', { app: app.name, team: to.name }), confirmLabel: t('apps.move') }))) return;
+    try {
+      await api.post(`/applications/${app.id}/move`, { team_id: to.id });
+      toast(t('apps.moved', { team: to.name }));
+      setTarget('');
+      onMoved();
+    } catch (e) {
+      toast(errorMessage(e), 'error');
+    }
+  };
+  return (
+    <Field label={t('apps.team')} hint={owns && others.length ? t('apps.move.hint') : null}>
+      <div className="col gap-8">
+        <span>{current?.personal ? t('apps.team.personal') : app.team_name}</span>
+        {owns && others.length > 0 && (
+          <div className="row gap-6">
+            <Select value={target} onChange={setTarget} options={[{ value: '', label: t('apps.move.to') }, ...others.map((x) => ({ value: x.id, label: x.personal ? t('apps.team.personal') : x.name }))]} style={{ flex: 1, minWidth: 0 }} aria-label={t('apps.move.to')} />
+            <button className="btn sm" onClick={move} disabled={!target}>
+              <Icon name="swap" size={14} /> {t('apps.move')}
+            </button>
+          </div>
+        )}
+      </div>
+    </Field>
+  );
 }
 
 function SubscriptionCard({ sub, app, onChange }) {

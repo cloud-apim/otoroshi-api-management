@@ -3042,5 +3042,15 @@
   "the keys and secrets of its applications; a member who does not still calls with them through the portal, never reading them": "les clés et secrets de ses applications ; un membre qui ne les voit pas appelle quand même avec eux depuis le portail, sans jamais les lire",
   "Every member": "Tous les membres",
   "Its owners only": "Ses propriétaires seulement",
-  "who sees the secrets": "qui voit les secrets"
+  "who sees the secrets": "qui voit les secrets",
+  "{0} moved to {1}": "{0} déplacée vers {1}",
+  "Move {0} to another team": "Déplacer {0} vers une autre équipe",
+  "Move": "Déplacer",
+  "Its subscriptions, their history, their usage and their keys go with it, unchanged; both teams are told. A team of the console takes an application of the console, a team of the portal one of the portal.": "Ses souscriptions, leur historique, leur usage et leurs clés la suivent, inchangés ; les deux équipes sont prévenues. Une équipe de la console prend une application de la console, une équipe du portail une application du portail.",
+  "Choose a team": "Choisir une équipe",
+  "No other team": "Aucune autre équipe",
+  "{0} (personal)": "{0} (personnelle)",
+  "team": "équipe",
+  "Move to another team": "Déplacer vers une autre équipe",
+  "an application moved to another team": "une application déplacée vers une autre équipe"
 }

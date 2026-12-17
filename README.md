@@ -224,8 +224,6 @@ cluster. Next:
 - **Subscription validation workflows** — the ordered steps of a plan: its form, the review of the
   API team, an external validator by email, the decision of a third-party system over HTTP, the
   payment ([#16](https://github.com/cloud-apim/otoroshi-api-management/issues/16)).
-- **An application moved to another team**, with its keys
-  ([#20](https://github.com/cloud-apim/otoroshi-api-management/issues/20)).
 - **Asking for access** to an API or a plan listed on request
   ([#18](https://github.com/cloud-apim/otoroshi-api-management/issues/18)).
 - **Notifications and emails in the language of their reader**, set per workspace

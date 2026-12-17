@@ -1634,6 +1634,18 @@ r.delete('/workspaces/:ws/applications/:app', async ({ ctx, params }) => {
   return { deleted: true };
 });
 
+// an application moved to another team of its side, with its keys: an administrator, or a producer member of
+// both teams; never with a payment under way
+r.post('/workspaces/:ws/applications/:app/move', async ({ ctx, params, body }) => {
+  const c = await ws(ctx, params, ['admin', 'producer']);
+  const app = await applications.getApplication(c.workspace.id, params.app);
+  await applications.requireSeeApplication(c, app);
+  const team = await identity.findTeam(c.workspace.id, body.team_id || '');
+  if (!team) throw notFound('team not found');
+  if (c.role !== 'admin' && !ctx.user?.is_admin && !(await identity.isTeamMember(team.id, ctx.user.id))) throw forbidden('you are not a member of the team it would move to');
+  return applications.moveApplication(c, app, team);
+});
+
 // ---------------------------------------------------------------- subscriptions
 
 r.get('/workspaces/:ws/subscriptions', async ({ ctx, params, query }) => {
