@@ -308,6 +308,40 @@ describe.skipIf(!ready)('the console', () => {
     await call('DELETE', ws(`/shared-resources/${entity.id}`));
   });
 
+  test('the audit trail filtered by a period, and exported as it shows', async () => {
+    const context = await browser.createBrowserContext();
+    const page = await watchedPage(context);
+    await go(page, '/backoffice/');
+    await page.type('input[type=email]', 'admin@otoroshi.io');
+    await page.type('input[type=password]', 'password');
+    await click(page, 'Sign in');
+    await page.waitForFunction(() => location.pathname.startsWith('/backoffice/ws/'), { timeout: 15000 });
+    // a period without an event: nothing listed, nothing to export
+    await go(page, `/backoffice/ws/${WS}/audit?range=custom&from=2020-01-01T00:00:00.000Z&to=2020-01-02T00:00:00.000Z`);
+    expect(await text(page)).toContain('No event matches');
+    expect(await page.evaluate(() => [...document.querySelectorAll('.page-head button')].find((b) => b.innerText.includes('Export')).disabled)).toBe(true);
+    // any time, and an action prefix: the events of the workspace
+    await page.select('select[aria-label="timeframe"]', 'all');
+    await page.waitForFunction(() => document.querySelectorAll('tr.clickable').length > 0, { timeout: 10000 });
+    expect(await page.evaluate(() => new URLSearchParams(location.search).has('range'))).toBe(false);
+    await go(page, `/backoffice/ws/${WS}/audit?action=api.&range=7d`);
+    await click(page, 'Export');
+    const links = await page.evaluate(() => [...document.querySelectorAll('a[download]')].map((a) => a.getAttribute('href')));
+    expect(links.map((l) => new URLSearchParams(l.split('?')[1]).get('format'))).toEqual(['csv', 'xlsx', 'json']);
+    const q = new URLSearchParams(links[0].split('?')[1]);
+    expect(links[0]).toStartWith(`/backoffice/api/workspaces/${WS}/audit/export?`);
+    expect(q.get('action')).toBe('api.');
+    expect(Date.now() - new Date(q.get('from')).getTime()).toBeGreaterThan(7 * 86400e3 - 60e3);
+    // what the session downloads: the events of the list
+    const csv = await page.evaluate(async (href) => (await fetch(href)).text(), links[0]);
+    const lines = csv.trim().split('\r\n');
+    expect(lines[0]).toStartWith('Time (UTC),Actor');
+    expect(lines.length).toBeGreaterThan(1);
+    expect(lines.slice(1).every((l) => l.split(',')[4].startsWith('api.'))).toBe(true);
+    expect(page.problems).toEqual([]);
+    await context.close();
+  });
+
   test('the console speaks French', async () => {
     const context = await browser.createBrowserContext();
     const page = await watchedPage(context);

@@ -14,6 +14,7 @@ import { normalizeDraft } from './model.js';
 import { deployedSnapshot } from './deployments.js';
 import { rolledUntil } from './retention.js';
 import { xlsx } from '../http/xlsx.js';
+import { csv as toCsv } from '../http/csv.js';
 
 export const GROUPS = ['api', 'plan', 'application', 'team', 'subscription'];
 export const SPLITS = ['none', 'month', 'week', 'day'];
@@ -441,18 +442,7 @@ export function table(report) {
   return { columns, rows: [...report.rows, total].map((r) => columns.map((c) => c.value(r))) };
 }
 
-const csvCell = (v) => {
-  if (v === null || v === undefined) return '';
-  if (typeof v === 'number') return String(v);
-  // a text a spreadsheet would read as a formula stays a text
-  const s = /^[=+\-@\t\r]/.test(String(v)) ? `'${v}` : String(v);
-  return /[",\n\r;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-};
-
-export function csv(report) {
-  const { columns, rows } = table(report);
-  return [columns.map((c) => csvCell(c.header)), ...rows.map((r) => r.map(csvCell))].map((r) => r.join(',')).join('\r\n') + '\r\n';
-}
+export const csv = (report) => toCsv(table(report));
 
 export function spreadsheet(report, { workspace, by: who }) {
   const { columns, rows } = table(report);

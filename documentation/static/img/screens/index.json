@@ -432,6 +432,10 @@
     "title": "An audit event, read-only"
   },
   {
+    "file": "console-audit-export.png",
+    "title": "Audit — the subscriptions of the last 7 days, exported as the list shows them: CSV, a spreadsheet, JSON"
+  },
+  {
     "file": "console-ws-general.png",
     "title": "Workspace settings — general, and where its entities land on the gateway: a tenant and its teams"
   },

@@ -36,18 +36,20 @@ const REFRESHES = [
 ];
 const STATUS_CLASSES = ['2xx', '3xx', '4xx', '5xx'];
 
-// the range a dashboard reads, from its url: a preset, or a custom range (from, to)
-export function timeframe(params) {
-  const range = params.get('range') || '24h';
+// the range a dashboard or a list reads, from its url: a preset, or a custom range (from, to); a list that
+// goes back to the beginning has `all` (any time) for fallback
+export function timeframe(params, fallback = '24h') {
+  const range = params.get('range') || fallback;
   if (range === 'custom' && params.get('from'))
     return {
       range,
       from: params.get('from'),
-      to: params.get('to') || new Date().toISOString(),
+      to: params.get('to') || (fallback === 'all' ? null : new Date().toISOString()),
       ms: null,
     };
-  const ms = RANGES.find((r) => r.value === range)?.ms || 86400e3;
-  return { range, from: new Date(Date.now() - ms).toISOString(), to: null, ms };
+  const ms = RANGES.find((r) => r.value === range)?.ms;
+  if (!ms && fallback === 'all') return { range, from: null, to: null, ms: null };
+  return { range, from: new Date(Date.now() - (ms || 86400e3)).toISOString(), to: null, ms: ms || 86400e3 };
 }
 
 // a datetime-local value, in the local time of the reader
@@ -57,8 +59,8 @@ const localInput = (iso) => {
   return new Date(d.getTime() - d.getTimezoneOffset() * 60e3).toISOString().slice(0, 16);
 };
 
-function TimeframePicker({ params, setParams, resetPage }) {
-  const range = params.get('range') || '24h';
+export function TimeframePicker({ params, setParams, resetPage, fallback = '24h' }) {
+  const range = params.get('range') || fallback;
   const [from, setFrom] = useState(localInput(params.get('from')));
   const [to, setTo] = useState(localInput(params.get('to')));
   return (
@@ -67,12 +69,12 @@ function TimeframePicker({ params, setParams, resetPage }) {
         value={range}
         onChange={(v) =>
           setParams({
-            range: v,
+            range: v === fallback ? null : v,
             ...(v === 'custom' ? {} : { from: null, to: null }),
             ...resetPage,
           })
         }
-        options={[...RANGES.map((r) => ({ value: r.value, label: r.label })), { value: 'custom', label: tr('Custom range…') }]}
+        options={[...(fallback === 'all' ? [{ value: 'all', label: tr('Any time') }] : []), ...RANGES.map((r) => ({ value: r.value, label: r.label })), { value: 'custom', label: tr('Custom range…') }]}
         style={{ width: 190 }}
         aria-label={tr('timeframe')}
       />

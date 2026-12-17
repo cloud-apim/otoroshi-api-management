@@ -646,6 +646,9 @@ async function consoleTour(page) {
   await click(page, '', { selector: 'tr.clickable' });
   await editors(page);
   await shot(page, 'console-audit-event', 'An audit event, read-only', { full: false });
+  await go(page, `${W}/audit?range=7d&action=subscription.`);
+  await click(page, 'Export', { selector: '.page-head button' });
+  await shot(page, 'console-audit-export', 'Audit — the subscriptions of the last 7 days, exported as the list shows them: CSV, a spreadsheet, JSON', { full: false });
 
   for (const [tab, name, title] of [
     ['general', 'console-ws-general', 'Workspace settings — general, and where its entities land on the gateway: a tenant and its teams'],

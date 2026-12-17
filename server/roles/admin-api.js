@@ -19,7 +19,9 @@ import { invalidatePolicy as invalidateIngestPolicy, normalize as normalizeInges
 import { sealSettings } from '../domain/secrets-store.js';
 import { EXPORTER_ID, forgetReadiness, readiness, runSetup, setupState } from '../domain/setup.js';
 import { runRetention } from '../domain/retention.js';
-import { listAudit, searchAudit, audit } from '../domain/audit.js';
+import { listAudit, searchAudit, exportAudit, auditTable, audit } from '../domain/audit.js';
+import { csv } from '../http/csv.js';
+import { xlsx } from '../http/xlsx.js';
 import { likePattern, pageParams } from '../http/paging.js';
 import { validateDraft, resolutionOrder, normalizeDraft, AUTH_KINDS } from '../domain/model.js';
 import { MAX_SPEC_BYTES, designFromOpenapi, parseOpenapi, summaryOf } from '../domain/openapi-design.js';
@@ -1865,14 +1867,89 @@ r.get('/workspaces/:ws/analytics/security', async ({ ctx, params, query }) => {
   return rows;
 });
 
+// the filter of a list of the audit trail, from its url: an entity, an action prefix, a period — from and to,
+// included, dates or instants (ISO 8601); a date alone as `to` is the whole of that day, in UTC
+const auditFilter = (query) => {
+  const when = (k) => {
+    const v = (query.get(k) || '').trim();
+    if (!v) return null;
+    const d = new Date(k === 'to' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? `${v}T23:59:59.999Z` : v);
+    if (Number.isNaN(d.getTime())) throw badRequest(`${k}: a date or an instant (ISO 8601)`);
+    return d.toISOString();
+  };
+  return { entityId: query.get('entity'), action: query.get('action'), from: when('from'), to: when('to') };
+};
+
+// the events a list of the audit trail shows, to download — csv, a spreadsheet or json —, up to 50 000: an
+// export of personal data (who did what, from where), traced as such
+async function auditDownload(c, workspaceId, query, { name, workspace }) {
+  const format = query.get('format') || 'csv';
+  if (!['csv', 'xlsx', 'json'].includes(format)) throw badRequest('format: csv, xlsx or json');
+  const filter = { ...auditFilter(query), q: (query.get('q') || '').trim() };
+  const out = await exportAudit(workspaceId, filter);
+  await audit(c, {
+    action: 'audit.export',
+    workspaceId,
+    entityKind: workspaceId ? 'workspace' : 'installation',
+    entityId: workspaceId,
+    summary: `audit trail exported: ${out.count} events${out.truncated ? ' (truncated)' : ''}`,
+    data: { filter: Object.fromEntries(query), format, count: out.count },
+  });
+  const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+  const table = auditTable(out.items, { workspaces: !workspaceId });
+  const body =
+    format === 'json'
+      ? JSON.stringify(out.items.map(({ workspace_slug, ...e }) => (workspaceId ? e : { ...e, workspace: workspace_slug })), null, 2)
+      : format === 'csv'
+        ? '\uFEFF' + csv(table)
+        : xlsx([
+            { name: 'Audit', ...table },
+            {
+              name: 'About',
+              columns: [{ header: 'What', width: 24 }, { header: 'Value', width: 60 }],
+              rows: [
+                ['Workspace', workspace || 'every workspace'],
+                ['From (UTC)', filter.from ? new Date(filter.from) : 'the beginning'],
+                ['To (UTC, included)', filter.to ? new Date(filter.to) : 'now'],
+                ...(filter.action ? [['Actions starting with', filter.action]] : []),
+                ...(filter.entityId ? [['Entity', filter.entityId]] : []),
+                ...(filter.q ? [['Search', filter.q]] : []),
+                ['Events', out.count],
+                ...(out.truncated ? [['Truncated', 'the most recent 50 000 events: narrow the period to have the others']] : []),
+                ['Made', new Date()],
+                ...(c.user?.email ? [['By', c.user.email]] : []),
+              ],
+            },
+          ]);
+  return new Response(body, {
+    headers: {
+      'content-type': { csv: 'text/csv; charset=utf-8', json: 'application/json; charset=utf-8', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }[format],
+      'content-disposition': `attachment; filename="${name}-${stamp}.${format}"`,
+      'x-apim-exported': String(out.count),
+      'x-apim-truncated': String(out.truncated),
+      'cache-control': 'no-store',
+    },
+  });
+}
+
 r.get('/workspaces/:ws/audit', async ({ ctx, params, query }) => {
   const c = await ws(ctx, params, ['admin', 'producer']);
-  return searchAudit(c.workspace.id, { ...pageParams(query), entityId: query.get('entity'), action: query.get('action') });
+  return searchAudit(c.workspace.id, { ...pageParams(query), ...auditFilter(query) });
+});
+
+r.get('/workspaces/:ws/audit/export', async ({ ctx, params, query }) => {
+  const c = await ws(ctx, params, ['admin', 'producer']);
+  return auditDownload(c, c.workspace.id, query, { name: `audit-${c.workspace.slug}`, workspace: c.workspace.name });
 });
 
 r.get('/audit', async ({ ctx, query }) => {
   identity.requireAdmin(ctx);
-  return searchAudit(null, { ...pageParams(query), action: query.get('action') });
+  return searchAudit(null, { ...pageParams(query), ...auditFilter(query) });
+});
+
+r.get('/audit/export', async ({ ctx, query }) => {
+  identity.requireAdmin(ctx);
+  return auditDownload(ctx, null, query, { name: 'audit' });
 });
 
 // audit trail exporters (installation level)

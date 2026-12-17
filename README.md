@@ -160,6 +160,10 @@ a Grafana dashboard come with it, which the Helm chart installs (documentation â
 curl -H 'Authorization: Bearer apim-metrics-token' localhost:9000/api/metrics
 ```
 
+The audit trail records every write of the admin API and the reads of credentials and request logs:
+searched over a period in the console, exported as CSV, a spreadsheet or JSON, and sent in batches to a
+SIEM by its exporters.
+
 ## Architecture
 
 ```

@@ -180,7 +180,11 @@ ${SETUP_HELP}
                                        what an api of an extension did by its own figures: the tokens and
                                        cost of an AI api by model, the tool calls of an MCP server by tool,
                                        the events of an event broker proxy by channel
-  audit <ws> [--limit n] [--q text]
+  audit <ws> [--limit n] [--q text] [--action prefix] [--from date] [--to date] [-o …|csv|xlsx|json-all] [--out file]
+                                       the audit trail, the most recent first; a period from and to, included
+                                       (a date alone as --to is that whole day, UTC); -o csv, xlsx or json-all
+                                       downloads every event it matches (up to 50 000) to --out (or the name the
+                                       server gives) — an export is itself in the audit trail
   export <ws> [--passphrase p]         the whole workspace, re-importable — its secrets sealed with the passphrase
                                        (better: APIM_EXPORT_PASSPHRASE), or left out
   import <ws> -f <file> [--passphrase p]   idempotent; deploys nothing, writes nothing to the gateway, catalogs disabled
@@ -1096,13 +1100,25 @@ async function main() {
         ['changes', (r) => (r.diff || []).map((d) => d.path).join(', ')],
       ]);
     }
-    case 'audit':
-      return print((await call('GET', `${ws(sub)}/audit?limit=${flags.limit || 50}${flags.q ? `&q=${encodeURIComponent(flags.q)}` : ''}`)).items, [
+    case 'audit': {
+      const q = new URLSearchParams();
+      for (const k of ['q', 'action', 'from', 'to']) if (typeof flags[k] === 'string') q.set(k, flags[k]);
+      if (['csv', 'xlsx', 'json-all'].includes(OUTPUT)) {
+        q.set('format', OUTPUT === 'json-all' ? 'json' : OUTPUT);
+        const res = await fetch(`${URL_BASE}/api${ws(sub)}/audit/export?${q}`, { headers: { authorization: `Bearer ${TOKEN}` } });
+        if (!res.ok) throw new Error(`${res.status} ${(await res.json().catch(() => ({}))).error || ''}`);
+        const target = typeof flags.out === 'string' ? flags.out : /filename="([^"]+)"/.exec(res.headers.get('content-disposition') || '')?.[1] || `audit.${q.get('format')}`;
+        writeFileSync(target, new Uint8Array(await res.arrayBuffer()));
+        return console.error(`written: ${target} — ${res.headers.get('x-apim-exported')} events${res.headers.get('x-apim-truncated') === 'true' ? ' (the 50 000 most recent: narrow the period for the others)' : ''}`);
+      }
+      q.set('limit', flags.limit || 50);
+      return print((await call('GET', `${ws(sub)}/audit?${q}`)).items, [
         ['at', 'at'],
         ['actor', (e) => e.actor?.email],
         ['action', 'action'],
         ['summary', 'summary'],
       ]);
+    }
     case 'promote': {
       const opts = { dry_run: !!flags['dry-run'], deploy: !!flags.deploy, replace_draft: !!flags['replace-draft'] };
       if (flags.file) {
