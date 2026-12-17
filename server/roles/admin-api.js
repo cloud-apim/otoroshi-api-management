@@ -1395,6 +1395,12 @@ r.put('/workspaces/:ws/apis/:api/testers', async ({ ctx, params, body }) => {
   const c = await ws(ctx, params);
   return testers.setTesters(c, await apiOf(c, params, { manage: true }), body || {});
 });
+// the test key made by the product: the application of the API kept for it subscribed to the plan chosen, its
+// request form filled — `{"plan_id": …, "metadata": {…}, "audience": "everyone|signed_in"}`; the testers reference it
+r.post('/workspaces/:ws/apis/:api/testers/test-key', async ({ ctx, params, body }) => {
+  const c = await ws(ctx, params);
+  return testers.makeTestKey(c, await apiOf(c, params, { manage: true }), body || {});
+});
 
 // the catalogue as a discovery system: where an api stands (categories, featured), its reviews
 r.put('/workspaces/:ws/apis/:api/placement', async ({ ctx, params, body }) => {

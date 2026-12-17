@@ -108,10 +108,12 @@ ${SETUP_HELP}
   apis deploy <ws> <api> [--snapshot n] [--dry-run]
   apis undeploy <ws> <api>
   apis placement <ws> <api> [--categories a,b] [--featured true|false]   where it stands in the catalogue
-  apis testers <ws> <api> [--test-client-id id [--test-client-secret s] [--test-audience everyone|signed_in] | --no-test-key]
+  apis testers <ws> <api> [--test-plan plan [--test-metadata k=v,…] | --test-client-id id [--test-client-secret s] | --no-test-key]
+                         [--test-audience everyone|signed_in]
                          [--chat-url u [--chat-model m] [--chat-key k] | --no-chat]
                                        how the portal tries it: its test key, sent by the testers for whoever tries
-                                       without a subscription; the LLM of the chat of an MCP server (secrets sealed,
+                                       without a subscription — made on a plan (--test-plan, its id or name: the
+                                       application of the API kept for it subscribed), or given by hand; the LLM of the chat of an MCP server (secrets sealed,
                                        APIM_TEST_CLIENT_SECRET and APIM_CHAT_KEY read when not given)
   apis reviews <ws> <api>              the reviews of its consumers, the hidden ones too
   announcements list <ws> <api>        the announcements of an api, across its versions
@@ -725,6 +727,16 @@ async function main() {
         }
         case 'testers': {
           const T = `${ws(w)}/apis/${need(api, '<api>')}/testers`;
+          // made on a plan: the product subscribes the application of the API kept for it
+          if (flags['test-plan']) {
+            const { plans } = await call('GET', `${ws(w)}/apis/${api}/plans`);
+            const plan = plans.find((p) => p.id === flags['test-plan'] || p.name.toLowerCase() === String(flags['test-plan']).toLowerCase());
+            if (!plan) throw new Error(`no plan ${flags['test-plan']} on the deployed version of this api`);
+            const metadata = Object.fromEntries(String(flags['test-metadata'] || '').split(',').filter((x) => x.includes('=')).map((x) => x.split('=').map((y) => y.trim())));
+            const t = await call('POST', `${T}/test-key`, { plan_id: plan.id, metadata, audience: flags['test-audience'] || 'everyone' });
+            if (OUTPUT !== 'table') return print(t);
+            return console.log(`test key: the key of ${t.test_key.application_name} on plan ${t.test_key.plan_name} (${t.test_key.subscription_id}), for ${t.test_key.audience === 'everyone' ? 'everyone' : 'the people signed in'}`);
+          }
           const body = {};
           if (flags['no-chat'] || flags.chat === false) body.chat = null;
           else if (flags['chat-url']) body.chat = { url: flags['chat-url'], model: flags['chat-model'] || '', apiKey: flags['chat-key'] || process.env.APIM_CHAT_KEY || '' };
@@ -733,7 +745,11 @@ async function main() {
             body.test_key = { client_id: flags['test-client-id'], client_secret: flags['test-client-secret'] || process.env.APIM_TEST_CLIENT_SECRET || '', audience: flags['test-audience'] || 'everyone' };
           const t = Object.keys(body).length ? await call('PUT', T, body) : await call('GET', T);
           if (OUTPUT !== 'table') return print(t);
-          console.log(t.test_key ? `test key: ${t.test_key.client_id}, for ${t.test_key.audience === 'everyone' ? 'everyone' : 'the people signed in'}` : 'test key: none');
+          console.log(
+            t.test_key
+              ? `test key: ${t.test_key.subscription_id ? `the key of ${t.test_key.application_name} on plan ${t.test_key.plan_name} (${t.test_key.status})` : t.test_key.client_id}, for ${t.test_key.audience === 'everyone' ? 'everyone' : 'the people signed in'}`
+              : 'test key: none'
+          );
           if (t.type === 'mcp') console.log(t.chat ? `chat: ${t.chat.url}${t.chat.model ? ` (${t.chat.model})` : ''}${t.chat.apiKey ? `, key ${t.chat.apiKey}` : ''}` : 'chat: none');
           return;
         }

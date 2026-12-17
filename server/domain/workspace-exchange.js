@@ -130,7 +130,7 @@ export async function exportWorkspace(workspace, { passphrase = null } = {}) {
             testers: {
               ...a.testers,
               ...(a.testers.chat ? { chat: { ...a.testers.chat, apiKey: reveal(a.testers.chat.apiKey) } } : {}),
-              ...(a.testers.test_key ? { test_key: { ...a.testers.test_key, client_secret: reveal(a.testers.test_key.client_secret) } } : {}),
+              ...(a.testers.test_key?.client_secret ? { test_key: { ...a.testers.test_key, client_secret: reveal(a.testers.test_key.client_secret) } } : {}),
             },
           }
         : {}),
@@ -441,7 +441,7 @@ export async function importWorkspace(ctx, ws, input) {
       };
       const testers = { ...(a.testers || {}) };
       if (testers.chat) testers.chat = { ...testers.chat, apiKey: sealedAgain(testers.chat.apiKey, wasTesters.chat?.apiKey) };
-      if (testers.test_key) testers.test_key = { ...testers.test_key, client_secret: sealedAgain(testers.test_key.client_secret, wasTesters.test_key?.client_secret) };
+      if (testers.test_key?.client_secret) testers.test_key = { ...testers.test_key, client_secret: sealedAgain(testers.test_key.client_secret, wasTesters.test_key?.client_secret) };
       await tx`insert into apis (id, workspace_id, team_id, slug, name, version, description, tags, visibility, acl, lifecycle, previous_version_id, draft, metadata, categories, featured, managed_by, draft_updated_by, authorized_teams, testers)
         values (${a.id}, ${ws.id}, ${a.team_id || null}, ${a.slug}, ${a.name}, ${a.version}, ${a.description || ''}, ${a.tags || []}, ${a.visibility || 'public'},
           ${a.acl || []}, ${a.lifecycle || 'created'}, ${a.previous_version_id || null}, ${draft}, ${a.metadata || {}}, ${a.categories || []}, ${!!a.featured},

@@ -402,7 +402,7 @@ r.get('/apis/:api', async ({ ctx, params }) => {
   const [row] = await db`select testers from apis where id = ${entry.row.id}`;
   const chat = row?.testers?.chat?.url ? { model: row.testers.chat.model || null } : null;
   // listed on request: subscribing needs the access a team asks for
-  return { ...view, versions, announcements_count: announced, on_request: entry.row.content.api.visibility === 'semi_public', chat, test_key: testers.offersTestKey(row || {}, ctx) };
+  return { ...view, versions, announcements_count: announced, on_request: entry.row.content.api.visibility === 'semi_public', chat, test_key: await testers.offersTestKey(row || {}, ctx) };
 });
 
 // the announcements of an api, across its versions, to whoever can see the api: the most recent first
@@ -670,7 +670,7 @@ r.post('/apis/:api/playground/chat', async ({ ctx, params, body }) => {
   // with the test key of the API, for whom it is offered; with a subscription of the reader otherwise
   const withTestKey = body?.subscription_id === testers.TEST_KEY;
   if (withTestKey) {
-    if (!testers.offersTestKey(row, ctx)) throw ctx.user ? forbidden('this api offers you no test key') : unauthorized('please sign in');
+    if (!(await testers.offersTestKey(row, ctx))) throw ctx.user ? forbidden('this api offers you no test key') : unauthorized('please sign in');
   } else requireUser(ctx);
   const conf = testers.chatConf(row);
   if (!conf) throw notFound('this MCP server has no LLM for its chat');
@@ -755,7 +755,7 @@ r.post('/apis/:api/test', async ({ ctx, params, body }) => {
   // the test key of the API, for whom it is offered: sent by the portal, never shown
   if (body.subscription_id === testers.TEST_KEY) {
     const [row] = await db`select testers from apis where id = ${entry.row.id}`;
-    const key = testers.testKeyFor(row, ctx);
+    const key = await testers.testKeyFor(row, ctx);
     if (!key) throw ctx.user ? forbidden('this api offers you no test key') : unauthorized('please sign in');
     headers.authorization = 'Basic ' + Buffer.from(`${key.client_id}:${key.client_secret}`).toString('base64');
   } else if (body.subscription_id) {
@@ -1075,7 +1075,7 @@ export async function testProxy(req, ctx) {
   let testKey = null;
   if (url.searchParams.get('with') === testers.TEST_KEY) {
     const [row] = await db`select testers from apis where id = ${hosts.get(t.hostname).row.id}`;
-    testKey = testers.testKeyFor(row || {}, ctx);
+    testKey = await testers.testKeyFor(row || {}, ctx);
     if (!testKey) return new Response(JSON.stringify({ error: 'this api offers you no test key' }), { status: ctx.user ? 403 : 401, headers: { 'content-type': 'application/json' } });
   }
   const gw = await gatewaySettings();

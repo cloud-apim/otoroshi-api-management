@@ -152,4 +152,38 @@ describe('the test key of an API', () => {
     expect((await ok('GET', T)).test_key).toBeNull();
     expect((await tried(true)).status).toBe(403);
   });
+
+  test('made from a plan: the application of the API kept for it, its subscription referenced — a rotation followed —, closed when replaced or removed', async () => {
+    const T = `/workspaces/${WS}/apis/${ids.api}/testers`;
+    const { plans } = await ok('GET', `/workspaces/${WS}/apis/${ids.api}/plans`);
+    const [pub, tryPlan] = [plans.find((p) => p.name === 'Public'), plans.find((p) => p.name === 'Try')];
+    const made = (await ok('POST', `${T}/test-key`, { plan_id: pub.id })).test_key;
+    expect(made).toMatchObject({ application_name: 'Trial 1.0.0 — test key', plan_name: 'Public', status: 'active', audience: 'everyone' });
+    expect((await db`select team_id from applications where id = ${made.application_id}`)[0].team_id).toBe(ids.makers);
+    await drain();
+    // a visitor tries with it
+    const call200 = async () => {
+      let r;
+      for (let i = 0; i < 40; i++) {
+        r = await tried();
+        if (r.body?.status === 200) return 200;
+        await Bun.sleep(500);
+      }
+      return r.body?.status ?? r.status;
+    };
+    expect(await call200()).toBe(200);
+    // its key made anew: the testers follow, nothing to copy
+    const sub = await ok('GET', `/workspaces/${WS}/subscriptions/${made.subscription_id}`);
+    await ok('POST', `/workspaces/${WS}/subscriptions/${made.subscription_id}/credentials/${sub.credentials[0].id}/rotate`);
+    await drain();
+    expect(await call200()).toBe(200);
+    // another plan: the same application, the previous subscription closed
+    const next = (await ok('POST', `${T}/test-key`, { plan_id: tryPlan.id, audience: 'signed_in' })).test_key;
+    expect(next).toMatchObject({ application_id: made.application_id, plan_name: 'Try', audience: 'signed_in' });
+    expect((await db`select status from subscriptions where id = ${made.subscription_id}`)[0].status).toBe('closed');
+    // removed: its subscription closed too
+    await ok('PUT', T, { test_key: null });
+    expect((await db`select status from subscriptions where id = ${next.subscription_id}`)[0].status).toBe('closed');
+    expect((await front('GET', `/apis/${ids.api}`)).body.test_key).toBe(false);
+  });
 });
