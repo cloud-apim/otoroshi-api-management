@@ -4,7 +4,8 @@
 // of the portal added as a member of the console leaves the portal's list.
 import React, { useEffect, useState } from 'react';
 import { Link, useQuery, useRouter } from '../../shared/router.jsx';
-import { Badge, Callout, Drawer, Empty, Field, Icon, Input, Loader, Seg, Select, StatusBadge, TextArea, errorMessage, useLoad, useToast } from '../../shared/ui.jsx';
+import { Badge, Callout, Drawer, Empty, Field, Icon, Input, Loader, Seg, Select, StatusBadge, TextArea, errorMessage, useConfirm, useLoad, useToast } from '../../shared/ui.jsx';
+import { confirmKeys } from './api/SubscriptionFields.jsx';
 import { fmtDate, fmtRelative } from '../../shared/lib.js';
 import { useWs, useMetadataFields } from '../context.jsx';
 import { MetadataForm, MetadataView } from '../../shared/metadata.jsx';
@@ -552,6 +553,7 @@ function MemberDrawer({ id, onClose, title = tr('Member') }) {
   const [granting, setGranting] = useState(null);
   const { wapi, slug } = useWs();
   const toast = useToast();
+  const confirm = useConfirm();
   const state = useLoad(() => wapi.get('/members'), [slug, id]);
   const fields = useMetadataFields('member');
   const [meta, setMeta] = useState(null);
@@ -588,6 +590,9 @@ function MemberDrawer({ id, onClose, title = tr('Member') }) {
                     style={{ alignSelf: 'flex-start' }}
                     onClick={async () => {
                       try {
+                        // the keys whose fields compute from the metadata of the person follow: said first
+                        const dry = await wapi.put(`/members/${id}/metadata?dry_run=true`, meta);
+                        if (!(await confirmKeys(confirm, dry.keys))) return;
                         await wapi.put(`/members/${id}/metadata`, meta);
                         setMeta(null);
                         toast(tr('Metadata saved'));

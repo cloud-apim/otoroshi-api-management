@@ -589,7 +589,21 @@ export function SubscriptionDrawer({ id, onClose, onChanged }) {
               {(s.metadata_fields || []).length > 0 && (
                 <>
                   <p className="faint small">{tr('The fields of the subscriptions of its plan — the workspace’s, the API’s, the plan’s. The ones asked form the request form; the others are filled here; the ones written in hard are the plan’s.')}</p>
-                  <MetadataForm fields={s.metadata_fields.filter((f) => !isFixed(f))} values={meta || s.metadata} onChange={setMeta} />
+                  <MetadataForm fields={s.metadata_fields.filter((f) => !isFixed(f) && !f.computed)} values={meta || s.metadata} onChange={setMeta} />
+                  {s.metadata_fields.filter((f) => f.computed).length > 0 && (
+                    <dl className="kv">
+                      {s.metadata_fields
+                        .filter((f) => f.computed)
+                        .map((f) => (
+                          <React.Fragment key={f.key}>
+                            <dt>{f.label}</dt>
+                            <dd>
+                              {s.computed_values?.[f.key] || <span className="faint">{tr('none')}</span>} <span className="faint small mono">{f.computed}</span>
+                            </dd>
+                          </React.Fragment>
+                        ))}
+                    </dl>
+                  )}
                   {s.metadata_fields.filter(isFixed).length > 0 && (
                     <dl className="kv">
                       {s.metadata_fields.filter(isFixed).map((f) => (

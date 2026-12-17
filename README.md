@@ -230,8 +230,6 @@ cluster. Next:
   ([#19](https://github.com/cloud-apim/otoroshi-api-management/issues/19)).
 - **Trying an API before subscribing**, with a try-it key of its team
   ([#21](https://github.com/cloud-apim/otoroshi-api-management/issues/21)).
-- **Metadata computed on the keys**, from the application, its team and the person
-  ([#22](https://github.com/cloud-apim/otoroshi-api-management/issues/22)).
 - **The local accounts**: the email of a sign-up verified, a forgotten password reset, the failed
   sign-ins slowed down ([#13](https://github.com/cloud-apim/otoroshi-api-management/issues/13) to
   [#15](https://github.com/cloud-apim/otoroshi-api-management/issues/15)); a consumer deleting their own

@@ -74,6 +74,12 @@ The notes of each release: the section of a version is the body of its GitHub re
   to its visitors, in their language; its consumers do not sign in, nobody signs up, its administrators
   use it as before. The APIs are not touched. `PUT …/portal/maintenance`, `otoroshi-apim portal
   maintenance`; audited.
+- **Metadata computed on the keys** (#22): a field of the subscriptions whose value is an expression —
+  `${team.name}`, `${user.email}`, `cc-${application.metadata.cost_center}`, `${plan.metadata.tier}` — reading
+  the application, its team, the person who asked, the API, the plan; on the keys when the subscription
+  becomes effective, and again when what it reads changes, the console saying how many keys follow first
+  (`?dry_run=true` on an application, a team, the metadata of a member, an API). The backend reads the name of
+  the team of its caller in the metadata of its key; an email lands there only when a field says so.
 
 ### Upgrades
 
@@ -89,7 +95,7 @@ The notes of each release: the section of a version is the body of its GitHub re
 - A migration of the database: the content of the emails, the links of the accounts, the failed
   sign-ins; who sees the secrets of a team, the invitations to the teams of the portal; the name of a
   subscription; where a session was opened, from where, when it was last used (the sessions opened
-  before say none of it).
+  before say none of it); the expression of a field computed.
 
 ## 0.5.0 — beta
 

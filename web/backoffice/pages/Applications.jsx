@@ -11,6 +11,7 @@ import { ListToolbar, Pager, useLocalPaging } from '../../shared/lists.jsx';
 import { SubscriptionsTable } from './Subscriptions.jsx';
 import { AnalyticsDashboard } from './Observability.jsx';
 import { tr, Tr } from '../../shared/i18n.jsx';
+import { confirmKeys } from './api/SubscriptionFields.jsx';
 
 function CreateAppModal({ onClose, onCreated }) {
   const { wapi, slug } = useWs();
@@ -282,6 +283,9 @@ export function ApplicationPage({ id }) {
                         disabled={!form}
                         onClick={async () => {
                           try {
+                            // the keys whose fields compute from the application follow: said first
+                            const dry = await wapi.put(`/applications/${app.id}?dry_run=true`, form);
+                            if (!(await confirmKeys(confirm, dry.keys))) return;
                             await wapi.put(`/applications/${app.id}`, form);
                             setForm(null);
                             toast(tr('Application saved'));

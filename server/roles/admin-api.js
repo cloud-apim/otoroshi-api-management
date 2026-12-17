@@ -14,7 +14,7 @@ import * as applications from '../domain/applications.js';
 import * as subscriptions from '../domain/subscriptions.js';
 import * as subscriptionFields from '../domain/subscription-fields.js';
 import { lastPushes } from '../domain/ingest-pushes.js';
-import { keyDefinitions } from '../domain/field-rules.js';
+import { changedPaths, keyDefinitions } from '../domain/field-rules.js';
 import * as analytics from '../domain/analytics.js';
 import { invalidatePolicy as invalidateIngestPolicy, normalize as normalizeIngest, policy as ingestPolicy, publicPolicy } from '../domain/ingest-policy.js';
 import { sealSettings } from '../domain/secrets-store.js';
@@ -576,6 +576,9 @@ r.put('/users/:id', async ({ ctx, params, body }) => {
   const rows = await db`update users set name = ${body.name ?? u.name}, tags = ${body.tags ?? u.tags}, is_admin = ${body.is_admin ?? u.is_admin},
     password_hash = ${hash}, updated_at = now() where id = ${u.id} returning *`;
   await audit(ctx, { action: 'user.update', entityKind: 'user', entityId: u.id, summary: `user ${u.email} updated` });
+  // the keys whose fields compute from the person follow, in each of their workspaces
+  const paths = changedPaths('user', u, rows[0]);
+  if (paths.length) for (const m of await db`select workspace_id from workspace_members where user_id = ${u.id}`) await subscriptionFields.followComputed(ctx, m.workspace_id, 'user', [u.id], paths, { what: `${u.email} changed` });
   return identity.publicUser(rows[0]);
 });
 
@@ -865,11 +868,16 @@ r.post('/workspaces/:ws/members', async ({ ctx, params, body }) => {
 
 // the metadata of a membership: the answers given on the way in, and the member fields the
 // administrators fill
-r.put('/workspaces/:ws/members/:user/metadata', async ({ ctx, params, body }) => {
+r.put('/workspaces/:ws/members/:user/metadata', async ({ ctx, params, body, query }) => {
   const c = await ws(ctx, params, ['admin']);
   const values = await metadata.checkValues(c.workspace.id, 'member', body || {}, { requireAll: false });
+  const before = (await db`select metadata from workspace_members where workspace_id = ${c.workspace.id} and user_id = ${params.user}`)[0]?.metadata || {};
+  const paths = changedPaths('user', { metadata: before }, { metadata: values });
+  // the keys whose fields compute from the metadata of the person follow — ?dry_run=true says how many, before
+  if (query.get('dry_run') === 'true') return { dry_run: true, keys: await subscriptionFields.followComputed(c, c.workspace.id, 'user', [params.user], paths, { dryRun: true }) };
   const saved = await identity.setMemberMetadata(c.workspace.id, params.user, values);
   await audit(c, { action: 'workspace.member.metadata', entityKind: 'user', entityId: params.user, summary: 'member metadata updated' });
+  await subscriptionFields.followComputed(c, c.workspace.id, 'user', [params.user], paths, { what: 'the metadata of the person who asked for them changed' });
   return saved;
 });
 
@@ -950,12 +958,16 @@ r.get('/workspaces/:ws/teams/:team', async ({ ctx, params }) => {
   return teams.teamView(c, t);
 });
 
-r.put('/workspaces/:ws/teams/:team', async ({ ctx, params, body }) => {
+r.put('/workspaces/:ws/teams/:team', async ({ ctx, params, body, query }) => {
   const c = await ws(ctx, params);
   const t = await identity.findTeam(c.workspace.id, params.team);
   if (!t) throw notFound('team not found');
   await identity.requireManageTeam(c, t);
-  return identity.updateTeam(c, t, body);
+  // the keys whose fields compute from the team follow — ?dry_run=true says how many, before
+  if (query.get('dry_run') === 'true') return { dry_run: true, keys: await subscriptionFields.followComputed(c, c.workspace.id, 'team', [t.id], changedPaths('team', t, { ...t, name: body.name ?? t.name }), { dryRun: true }) };
+  const updated = await identity.updateTeam(c, t, body);
+  await subscriptionFields.followComputed(c, c.workspace.id, 'team', [t.id], changedPaths('team', t, updated), { what: `team ${updated.name} changed` });
+  return updated;
 });
 
 r.delete('/workspaces/:ws/teams/:team', async ({ ctx, params }) => {
@@ -1067,10 +1079,18 @@ r.get('/workspaces/:ws/apis/:api', async ({ ctx, params }) => {
   };
 });
 
-r.put('/workspaces/:ws/apis/:api', async ({ ctx, params, body }) => {
+// the identity of an API: the keys whose fields compute from its name or its metadata follow — ?dry_run=true says
+// how many, before
+r.put('/workspaces/:ws/apis/:api', async ({ ctx, params, body, query }) => {
   const c = await ws(ctx, params);
   const api = await apiOf(c, params, { manage: true });
-  return apis.updateApi(c, api, body);
+  if (query.get('dry_run') === 'true') {
+    const after = { ...api, ...(body.name !== undefined ? { name: body.name } : {}), metadata: body.metadata !== undefined ? body.metadata : api.metadata };
+    return { dry_run: true, keys: await subscriptionFields.followComputed(c, c.workspace.id, 'api', [api.id], changedPaths('api', api, after), { dryRun: true }) };
+  }
+  const updated = await apis.updateApi(c, api, body);
+  await subscriptionFields.followComputed(c, c.workspace.id, 'api', [api.id], changedPaths('api', api, updated), { what: `API ${updated.name} changed` });
+  return updated;
 });
 
 r.put('/workspaces/:ws/apis/:api/draft', async ({ ctx, params, body }) => {
@@ -1652,11 +1672,19 @@ r.get('/workspaces/:ws/applications/:app', async ({ ctx, params }) => {
     shared_key: await applications.sharedCredentialOf(app.id),
   };
 });
-r.put('/workspaces/:ws/applications/:app', async ({ ctx, params, body }) => {
+// an application changed: the keys of its subscriptions whose fields compute from it follow — ?dry_run=true
+// says how many, before
+r.put('/workspaces/:ws/applications/:app', async ({ ctx, params, body, query }) => {
   const c = await ws(ctx, params);
   const app = await applications.getApplication(c.workspace.id, params.app);
   await applications.requireSeeApplication(c, app);
-  return applications.updateApplication(c, app, body);
+  if (query.get('dry_run') === 'true') {
+    const after = { ...app, ...(body.name !== undefined ? { name: body.name } : {}), ...(body.client_id !== undefined ? { client_id: body.client_id || null } : {}), metadata: body.metadata !== undefined ? { ...app.metadata, ...body.metadata } : app.metadata };
+    return { dry_run: true, keys: await subscriptionFields.followComputed(c, c.workspace.id, 'application', [app.id], changedPaths('application', app, after), { dryRun: true }) };
+  }
+  const updated = await applications.updateApplication(c, app, body);
+  await subscriptionFields.followComputed(c, c.workspace.id, 'application', [app.id], changedPaths('application', app, updated), { what: `application ${updated.name} changed` });
+  return updated;
 });
 r.delete('/workspaces/:ws/applications/:app', async ({ ctx, params }) => {
   const c = await ws(ctx, params);
@@ -1716,6 +1744,8 @@ r.get('/workspaces/:ws/subscriptions/:sub', async ({ ctx, params }) => {
     // the fields of its metadata — the workspace's, the api's, the plan's —, and what lands on its keys
     metadata_fields: await subscriptionFields.subscriptionFields(sub.workspace_id, sub.api_id, sub.plan_id),
     key_metadata: await subscriptionFields.keyMetadataFor(sub),
+    // the values of its computed fields, read from what it belongs to
+    computed_values: await subscriptionFields.computedValuesFor(sub),
     // the type of its api, and the access of its plan, its own parts, what applies to its keys
     ...(await (async () => {
       const draft = await subscriptionFields.runningDraft(sub.api_id);

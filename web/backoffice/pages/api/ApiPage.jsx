@@ -2,7 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link, useRouter } from '../../../shared/router.jsx';
 import { InsightLinks } from '../../insights.jsx';
 import { fmtDate, fmtRelative } from '../../../shared/lib.js';
-import { Badge, Callout, DiffView, Dropdown, Field, Icon, Input, Loader, MenuItem, Modal, StatusBadge, SubTabs, Switch, Tabs, errorMessage, useLoad, useToast } from '../../../shared/ui.jsx';
+import { Badge, Callout, DiffView, Dropdown, Field, Icon, Input, Loader, MenuItem, Modal, StatusBadge, SubTabs, Switch, Tabs, errorMessage, useConfirm, useLoad, useToast } from '../../../shared/ui.jsx';
+import { confirmKeys } from './SubscriptionFields.jsx';
 import { useWs } from '../../context.jsx';
 import { PageHead } from '../../layout.jsx';
 import { OverviewTab, ResourcesTab, BackendsTab, FlowsTab, SettingsTab } from './tabs.jsx';
@@ -68,6 +69,7 @@ function ApiEditor({ api, tab, item, reload }) {
   const { wapi, slug } = useWs();
   const { navigate } = useRouter();
   const toast = useToast();
+  const confirm = useConfirm();
   const [draft, setDraftState] = useState(api.draft);
   const [identity, setIdentity] = useState(pick(api, IDENTITY));
   const [dirty, setDirty] = useState(false);
@@ -114,6 +116,9 @@ function ApiEditor({ api, tab, item, reload }) {
   const save = async () => {
     setSaving(true);
     try {
+      // the keys whose fields compute from the name or the metadata of the API follow: said first
+      const dry = await wapi.put(`/apis/${api.id}?dry_run=true`, identity);
+      if (!(await confirmKeys(confirm, dry.keys))) return;
       await wapi.put(`/apis/${api.id}`, identity);
       const res = await wapi.put(`/apis/${api.id}/draft`, { draft });
       setValidation(res.validation);

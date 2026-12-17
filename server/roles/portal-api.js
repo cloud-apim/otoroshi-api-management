@@ -37,6 +37,8 @@ import { usageOf } from '../payments/usage.js';
 import { portalUrl } from '../portal-exposure.js';
 import * as joining from '../domain/joining.js';
 import * as teams from '../domain/teams.js';
+import { followComputed } from '../domain/subscription-fields.js';
+import { changedPaths } from '../domain/field-rules.js';
 import { portalAuth } from '../auth/settings.js';
 
 const r = new Router();
@@ -447,7 +449,9 @@ r.put('/teams/:team', async ({ ctx, params, body }) => {
   const team = await myTeam(ctx, params.team);
   await identity.requireManageTeam(ctx, team);
   if (team.personal && body.secrets) throw badRequest('a personal team has its user alone');
-  return teams.teamView(ctx, await identity.updateTeam(ctx, team, { name: body.name, description: body.description, secrets: body.secrets }));
+  const updated = await identity.updateTeam(ctx, team, { name: body.name, description: body.description, secrets: body.secrets });
+  await followComputed(ctx, ctx.workspace.id, 'team', [team.id], changedPaths('team', team, updated), { what: `team ${updated.name} changed` });
+  return teams.teamView(ctx, updated);
 });
 
 // the invitations waiting for the person signed in
@@ -536,7 +540,10 @@ r.put('/applications/:app', async ({ ctx, params, body }) => {
   requireUser(ctx);
   const app = await applications.getApplication(ctx.workspace.id, params.app);
   await applications.requireSeeApplication(ctx, app);
-  return applications.updateApplication(ctx, app, { name: body.name, description: body.description, client_id: body.client_id, certificates: body.certificates, metadata: body.metadata, shared_credential: body.shared_credential });
+  const updated = await applications.updateApplication(ctx, app, { name: body.name, description: body.description, client_id: body.client_id, certificates: body.certificates, metadata: body.metadata, shared_credential: body.shared_credential });
+  // the keys whose fields compute from the application follow
+  await followComputed(ctx, ctx.workspace.id, 'application', [app.id], changedPaths('application', app, updated), { what: `application ${updated.name} changed` });
+  return updated;
 });
 
 // an application moved to another of the teams of the person signed in, with its keys: by an owner of the

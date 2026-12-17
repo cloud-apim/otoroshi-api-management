@@ -12,6 +12,8 @@ import { tr, Tr } from '../../../shared/i18n.jsx';
 const TYPES = ['string', 'text', 'number', 'boolean', 'date', 'url', 'email', 'enum'];
 const ORIGINS = { workspace: () => tr('workspace'), api: () => tr('API'), plan: () => tr('plan') };
 const isFixed = (f) => f?.value !== undefined && f?.value !== null && f?.value !== '';
+// a value computed for each subscription, from what it belongs to: ${team.name}, ${user.email}…
+const isComputed = (f) => typeof f?.computed === 'string' && f.computed.trim() !== '';
 const shown = (v) => (v === true ? tr('yes') : v === false ? tr('no') : String(v));
 
 // the fields of the levels above, merged as the product merges them
@@ -32,11 +34,16 @@ export function mergeFields(levels) {
 export function FieldFlags({ f }) {
   return (
     <span className="row wrap gap-4">
-      {f.required && !isFixed(f) && <Badge kind="warning">{tr('required')}</Badge>}
-      {f.portal && !isFixed(f) && <Badge kind="accent">{tr('asked')}</Badge>}
+      {f.required && !isFixed(f) && !isComputed(f) && <Badge kind="warning">{tr('required')}</Badge>}
+      {f.portal && !isFixed(f) && !isComputed(f) && <Badge kind="accent">{tr('asked')}</Badge>}
       {isFixed(f) && (
         <Badge kind="info">
           <Tr text={'= {0}'} args={[shown(f.value)]} />
+        </Badge>
+      )}
+      {isComputed(f) && (
+        <Badge kind="info" title={tr('computed for each subscription')}>
+          <span className="mono">{f.computed}</span>
         </Badge>
       )}
       {f.key_name && (
@@ -46,6 +53,16 @@ export function FieldFlags({ f }) {
       )}
     </span>
   );
+}
+
+// a change that rebuilds the keys of the subscriptions whose fields compute from it: asked first, with how many
+export async function confirmKeys(confirm, count) {
+  if (!count) return true;
+  return confirm({
+    title: tr('The keys of {0} subscription(s) will be synchronised again', [count]),
+    message: tr('Their fields computed read what changes: Otoroshi rebuilds their keys with the new values — the applications keep calling with the same client ids and secrets, and read the new values in the metadata of their keys.'),
+    confirmLabel: tr('Save'),
+  });
 }
 
 // the subscriptions whose keys a change rebuilds: said before it is made, in plain words
@@ -59,7 +76,7 @@ export function KeysResync({ count, plans = [], when }) {
   );
 }
 
-const fieldText = (f) => `${f.key} ${f.label || ''} ${f.type} ${f.origin || ''} ${f.key_name || ''} ${f.value ?? ''} ${f.help || ''}`;
+const fieldText = (f) => `${f.key} ${f.label || ''} ${f.type} ${f.origin || ''} ${f.key_name || ''} ${f.value ?? ''} ${f.computed || ''} ${f.help || ''}`;
 
 export function SubscriptionFields({ fields = [], onChange, readOnly = false, inherited = [], level }) {
   const [editing, setEditing] = useState(null);
@@ -189,6 +206,7 @@ export function FieldModal({ value, taken = [], onClose, onApply, title }) {
   const keyOk = /^[a-z][a-z0-9_.-]*$/.test(f.key || '');
   const dup = taken.includes(f.key);
   const fixed = isFixed(f);
+  const computed = isComputed(f);
   return (
     <Modal
       title={title || (value._new ? tr('New field') : tr('Field {0}', [value.key]))}
@@ -201,6 +219,12 @@ export function FieldModal({ value, taken = [], onClose, onApply, title }) {
             const { _new, _index, ...clean } = f;
             const out = { ...clean, label: clean.label || clean.key, options: clean.type === 'enum' ? clean.options || [] : [] };
             if (!isFixed(out)) delete out.value;
+            if (!isComputed(out)) delete out.computed;
+            else {
+              out.computed = out.computed.trim();
+              out.portal = false;
+              out.required = false;
+            }
             if (!out.key_name) delete out.key_name;
             onApply(out);
           }}
@@ -232,10 +256,20 @@ export function FieldModal({ value, taken = [], onClose, onApply, title }) {
       <Field label={tr('Help')}>
         <Input value={f.help || ''} onChange={(v) => set({ help: v })} />
       </Field>
-      <Field label={tr('Written in hard')} hint={tr('a value every subscription has: nobody is asked for it, nobody changes it on a subscription. Empty: given by the requester, or by the producers.')}>
-        <MetadataForm fields={[{ ...f, key: 'value', label: tr('Value'), help: '', required: false }]} values={{ value: f.value }} onChange={(v) => set({ value: v.value })} />
-      </Field>
+      {!computed && (
+        <Field label={tr('Written in hard')} hint={tr('a value every subscription has: nobody is asked for it, nobody changes it on a subscription. Empty: given by the requester, or by the producers.')}>
+          <MetadataForm fields={[{ ...f, key: 'value', label: tr('Value'), help: '', required: false }]} values={{ value: f.value }} onChange={(v) => set({ value: v.value })} />
+        </Field>
+      )}
       {!fixed && (
+        <Field
+          label={tr('Computed')}
+          hint={tr('a value computed for each subscription from what it belongs to, again when that changes: ${application.name}, ${application.client_id}, ${application.metadata.<key>}, ${team.name}, ${team.metadata.<key>}, ${user.email}, ${user.name}, ${user.metadata.<key>} (the person who asked for it, their membership), ${api.name}, ${api.version}, ${api.metadata.<key>}, ${plan.name}, ${plan.metadata.<key>}, ${subscription.name}. Nobody is asked for it; an email lands on a key only when a field says so.')}
+        >
+          <Input value={f.computed || ''} onChange={(v) => set({ computed: v })} mono placeholder={'${team.name}'} />
+        </Field>
+      )}
+      {!fixed && !computed && (
         <div className="row gap-24">
           <Switch checked={!!f.required} onChange={(v) => set({ required: v })} label={tr('Required')} />
           <Switch checked={!!f.portal} onChange={(v) => set({ portal: v })} label={tr('Asked in the request form')} />

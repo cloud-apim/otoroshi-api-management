@@ -995,6 +995,14 @@ alter table sessions add column last_seen_at timestamptz;
 create index sessions_user on sessions (user_id);
 `,
   },
+  {
+    version: '0042_metadata_fields_computed',
+    sql: `
+-- a field of the subscriptions whose value is computed for each one, from what it belongs to — an expression,
+-- \${team.name}, \${user.email}… —, rather than asked or written in hard
+alter table metadata_fields add column computed text;
+`,
+  },
 ];
 
 export const analyticsMigrations = [

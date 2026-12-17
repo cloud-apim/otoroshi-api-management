@@ -2,7 +2,7 @@
 // the fields of the workspace, the API and the plan merged, what lands on the keys of the gateway.
 
 import { describe, expect, test } from 'bun:test';
-import { effectiveValues, fieldProblems, keyDefinitions, keyMetadata, mergeFields, normalizeFieldDef, normalizeOwnMetadata, OWN_METADATA_MAX, validateValues } from '../server/domain/field-rules.js';
+import { changedPaths, computedProblems, effectiveValues, fieldProblems, keyComputedPaths, keyDefinitions, keyMetadata, mergeFields, normalizeFieldDef, normalizeOwnMetadata, OWN_METADATA_MAX, renderComputed, validateValues } from '../server/domain/field-rules.js';
 
 const ws = [
   { key: 'tier', label: 'Tier', type: 'enum', options: ['gold', 'silver'], portal: true, key_name: 'tier' },
@@ -67,5 +67,52 @@ describe('the fields of a subscription', () => {
   test('a field as a draft declares it: typed, its value coerced, nothing said left out', () => {
     expect(normalizeFieldDef({ key: 'seats', type: 'number', value: '12', key_name: ' seats ' })).toEqual({ key: 'seats', label: 'seats', type: 'number', options: [], required: false, portal: false, help: '', value: 12, key_name: 'seats' });
     expect(normalizeFieldDef({ key: 'x', type: 'nope' })).toEqual({ key: 'x', label: 'x', type: 'string', options: [], required: false, portal: false, help: '' });
+  });
+});
+
+describe('values computed for each subscription', () => {
+  const context = {
+    application: { id: 'app_1', name: 'Ledger client', client_id: null, metadata: { cost_center: 'C42', 'cost.code': 'X' } },
+    team: { id: 'team_1', name: 'Acme', metadata: {} },
+    user: { email: 'ann@acme.test', name: 'Ann', metadata: { country: 'FR' } },
+    api: { id: 'api_1', name: 'Ledger', version: '1.0.0', slug: 'ledger', metadata: {} },
+    plan: { id: 'plan_1', name: 'Gold', metadata: { tier: 'gold' } },
+    subscription: { id: 'sub_1', name: 'CI' },
+  };
+  const fields = [
+    { key: 'org', type: 'string', computed: '${team.name}', key_name: 'org' },
+    { key: 'billing', type: 'string', computed: '${team.name}/${application.metadata.cost.code}', key_name: 'billing' },
+    { key: 'country', type: 'string', computed: '${user.metadata.country}' },
+    { key: 'none', type: 'string', computed: '${team.metadata.region}', key_name: 'region' },
+  ];
+
+  test('an expression read in the context of a subscription; nothing read, no value', () => {
+    expect(renderComputed('${team.name}', context)).toBe('Acme');
+    expect(renderComputed('cc-${application.metadata.cost_center}-${plan.metadata.tier}', context)).toBe('cc-C42-gold');
+    expect(renderComputed('${ subscription.name }', context)).toBe('CI');
+    expect(renderComputed('x-${team.metadata.region}', context)).toBe('');
+    expect(renderComputed('${user.email}', { ...context, user: null })).toBe('');
+  });
+
+  test('on the keys when given a name there, never asked, never kept with the values', () => {
+    expect(keyMetadata(fields, {}, context)).toEqual({ org: 'Acme', billing: 'Acme/X' });
+    expect(effectiveValues(fields, {}, context)).toEqual({ org: 'Acme', billing: 'Acme/X', country: 'FR' });
+    expect(validateValues(fields, { org: 'given', other: 1 }).values).toEqual({ other: 1 });
+    expect(keyComputedPaths(fields)).toEqual(['team.name', 'application.metadata.cost.code', 'team.metadata.region']);
+    expect(keyDefinitions(fields).find((d) => d.key === 'org').computed).toBe('${team.name}');
+  });
+
+  test('what an expression may read is checked; a field computed is asked to nobody', () => {
+    expect(computedProblems('${team.name} ${user.email}')).toEqual([]);
+    expect(computedProblems('${team.password}')[0]).toContain('team.password');
+    expect(computedProblems('just text')[0]).toContain('reads nothing');
+    expect(fieldProblems([{ key: 'x', type: 'string', computed: '${team.name}', value: 'y' }])[0]).toContain('not both');
+    expect(fieldProblems([{ key: 'x', type: 'string', computed: '${team.name}', portal: true }])[0]).toContain('asked to nobody');
+    expect(normalizeFieldDef({ key: 'org', computed: ' ${team.name} ', key_name: 'org' })).toMatchObject({ computed: '${team.name}', key_name: 'org' });
+  });
+
+  test('what changed on an object, path by path', () => {
+    expect(changedPaths('team', { name: 'Acme', metadata: { a: 1 } }, { name: 'Acme Corp', metadata: { a: 1 } })).toEqual(['team.name']);
+    expect(changedPaths('application', { metadata: { a: 1 } }, { metadata: { a: 2, b: 3 } })).toEqual(['application.metadata.a', 'application.metadata.b']);
   });
 });

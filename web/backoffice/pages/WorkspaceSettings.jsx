@@ -694,6 +694,9 @@ function MetadataSettings() {
                       // a value written in hard and a name on the key: the fields of a subscription only
                       if (clean.scope !== 'subscription' || clean.value === '' || clean.value === undefined) clean.value = null;
                       if (clean.scope !== 'subscription' || !clean.key_name) clean.key_name = null;
+                      // a value computed for each subscription: asked to nobody
+                      if (clean.scope !== 'subscription' || !String(clean.computed || '').trim()) clean.computed = null;
+                      else Object.assign(clean, { computed: clean.computed.trim(), portal: false, required: false, value: null });
                       setFields(_new ? [...list, clean] : list.map((x, j) => (j === _index ? clean : x)));
                       setEditing(null);
                     }}
@@ -743,9 +746,19 @@ function MetadataSettings() {
                 })}
                 {editing.scope === 'subscription' && (
                   <>
-                    <Field label={tr('Written in hard')} hint={tr('a value every subscription has: nobody is asked for it, nobody changes it on a subscription. Empty: given by the requester, or by the producers.')}>
-                      <MetadataForm fields={[{ ...editing, key: 'value', label: tr('Value'), help: '', required: false }]} values={{ value: editing.value ?? undefined }} onChange={(v) => setEditing({ ...editing, value: v.value })} />
-                    </Field>
+                    {!String(editing.computed || '').trim() && (
+                      <Field label={tr('Written in hard')} hint={tr('a value every subscription has: nobody is asked for it, nobody changes it on a subscription. Empty: given by the requester, or by the producers.')}>
+                        <MetadataForm fields={[{ ...editing, key: 'value', label: tr('Value'), help: '', required: false }]} values={{ value: editing.value ?? undefined }} onChange={(v) => setEditing({ ...editing, value: v.value })} />
+                      </Field>
+                    )}
+                    {(editing.value === null || editing.value === undefined || editing.value === '') && (
+                      <Field
+                        label={tr('Computed')}
+                        hint={tr('a value computed for each subscription from what it belongs to, again when that changes: ${application.name}, ${application.client_id}, ${application.metadata.<key>}, ${team.name}, ${team.metadata.<key>}, ${user.email}, ${user.name}, ${user.metadata.<key>} (the person who asked for it, their membership), ${api.name}, ${api.version}, ${api.metadata.<key>}, ${plan.name}, ${plan.metadata.<key>}, ${subscription.name}. Nobody is asked for it; an email lands on a key only when a field says so.')}
+                      >
+                        <Input value={editing.computed || ''} onChange={(v) => setEditing({ ...editing, computed: v })} mono placeholder={'${team.name}'} />
+                      </Field>
+                    )}
                     <Field label={tr('On the key as')} hint={tr('the name its value takes in the metadata of the keys of the gateway — the application reads it there with the identity of its caller. Empty: it stays in the product.')}>
                       <Input value={editing.key_name || ''} onChange={(v) => setEditing({ ...editing, key_name: v.trim() })} mono placeholder={tr('tier')} />
                     </Field>

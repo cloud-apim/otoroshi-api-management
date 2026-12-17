@@ -24,6 +24,7 @@ An administrator declares the fields of the workspace in **Workspace settings �
 | help | shown under the field |
 | translations | the label and the help in other languages — `{"fr": {"label": …, "help": …}}`: the console and the portal show the ones of the reader's language, the label and the help otherwise |
 | value | subscription scope: a value **written in hard** — every subscription has it, nobody is asked for it nor changes it on a subscription |
+| computed | subscription scope: a value **computed** for each subscription from what it belongs to — `${team.name}` (below) |
 | key_name | subscription scope: the name its value takes **on the keys of the gateway** (below) |
 
 The type drives both the rendering and the validation. Values live on each object; keys that are
@@ -72,6 +73,34 @@ the `ApiSubscription`, which Otoroshi copies on the keys it mints for it. The ap
 there with the identity of its caller — a tier, a shop, a contract — without asking the product. The
 names the gateway and the product put on a key themselves (`created_by`, `id_ref`, `api_id`,
 `plan_id`, `apim_…`, `otoroshi…`) are refused.
+
+### Computed
+
+A field may compute its value for each subscription, from what it belongs to: an **expression** the
+administrator writes, `${…}` reading one value each — `${team.name}`, `acme-${application.metadata.cost_center}`,
+`${user.email}`. It reads:
+
+| | |
+|---|---|
+| `application` | its application: `id`, `name`, `client_id`, `metadata.<key>` |
+| `team` | the team of the application: `id`, `name`, `metadata.<key>` |
+| `user` | the person who asked for the subscription: `email`, `name`, `metadata.<key>` (the metadata of their membership of the workspace) |
+| `api` | its API: `id`, `name`, `version`, `slug`, `metadata.<key>` |
+| `plan` | its plan: `id`, `name`, `metadata.<key>` |
+| `subscription` | itself: `id`, `name` |
+
+Nobody is asked for it nor changes it on a subscription; a value that reads nothing has none. Given a name
+on the key, it lands on the keys when the subscription becomes effective — and **again when what it reads
+changes**: the keys of the subscriptions whose fields read it are synchronised again, the console saying how
+many before it saves (an application, a team, the metadata of a member, the identity of an API:
+`?dry_run=true` answers `{"keys": n}`; the name and the metadata of a plan, with its deployment). The
+backend of an API reads the name of the team of its caller in the metadata of the key, without calling the
+product. **Personal data stays a choice**: an email lands on a key because a field says so, never implied.
+
+```yaml
+- { scope: subscription, key: org, label: Organisation, type: string, computed: '${team.name}', key_name: org }
+- { scope: subscription, key: requester, label: Requested by, type: email, computed: '${user.email}', key_name: requester }
+```
 
 ### Given by hand
 

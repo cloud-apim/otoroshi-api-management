@@ -6,7 +6,7 @@
 import { db, newId } from '../db/index.js';
 import { badRequest } from '../http/router.js';
 import { audit } from './audit.js';
-import { TYPES as FIELD_TYPES, coerce, fieldProblems, isFixed, keyDefinitions, validateValues } from './field-rules.js';
+import { TYPES as FIELD_TYPES, coerce, fieldProblems, isComputed, isFixed, keyDefinitions, validateValues } from './field-rules.js';
 export { validateValues } from './field-rules.js';
 
 // member: a person in a workspace — the fields marked for the portal are what it asks the people who join
@@ -43,7 +43,7 @@ export async function saveFields(ctx, workspaceId, fields) {
     if (seen.has(`${f.scope}:${f.key}`)) throw badRequest(`duplicate key ${f.scope}:${f.key}`);
     if (f.type === 'enum' && !(f.options || []).length) throw badRequest(`enum field ${f.key} needs options`);
     // a value written in hard, a name on the key: the fields of a subscription only
-    if (f.scope !== 'subscription' && (isFixed(f) || f.key_name)) throw badRequest(`field ${f.scope}:${f.key}: a value written in hard and a name on the key are for the fields of a subscription`);
+    if (f.scope !== 'subscription' && (isFixed(f) || f.key_name || isComputed(f))) throw badRequest(`field ${f.scope}:${f.key}: a value written in hard or computed, and a name on the key, are for the fields of a subscription`);
     seen.add(`${f.scope}:${f.key}`);
   }
   const problems = fieldProblems(fields.filter((f) => f.scope === 'subscription'), 'the subscriptions of the workspace');
@@ -52,9 +52,9 @@ export async function saveFields(ctx, workspaceId, fields) {
     await tx`delete from metadata_fields where workspace_id = ${workspaceId}`;
     for (const [i, f] of fields.entries()) {
       const value = isFixed(f) ? coerce(f, f.value) : null;
-      await tx`insert into metadata_fields (id, workspace_id, scope, key, label, type, options, required, portal, help, position, translations, value, key_name)
+      await tx`insert into metadata_fields (id, workspace_id, scope, key, label, type, options, required, portal, help, position, translations, value, key_name, computed)
         values (${f.id || newId('mf')}, ${workspaceId}, ${f.scope}, ${f.key}, ${f.label || f.key}, ${f.type || 'string'}, ${f.options || []},
-          ${!!f.required}, ${!!f.portal}, ${f.help || ''}, ${f.position ?? i}, ${translationsOf(f)}, ${value}, ${f.key_name ? String(f.key_name).trim() : null})`;
+          ${!!f.required}, ${!!f.portal}, ${f.help || ''}, ${f.position ?? i}, ${translationsOf(f)}, ${value}, ${f.key_name ? String(f.key_name).trim() : null}, ${isComputed(f) ? f.computed.trim() : null})`;
     }
   });
   await audit(ctx, { action: 'metadata.fields.update', workspaceId, entityKind: 'workspace', entityId: workspaceId, summary: `${fields.length} metadata fields defined` });
