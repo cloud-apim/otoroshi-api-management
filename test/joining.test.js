@@ -45,7 +45,7 @@ async function portal(who, method, path, body, slug = WS) {
   const res = await fetch(`${ROOT}/${slug}/front/api${path}`, { method, headers: { 'content-type': 'application/json', ...(cookies[who] ? { cookie: cookies[who] } : {}) }, body: body ? JSON.stringify(body) : undefined });
   return { status: res.status, body: await res.json().catch(() => null), cookie: res.headers.get('set-cookie')?.split(';')[0] };
 }
-// a sign-up, its email verified (D-45): the link of the email it is sent opened — the email kept by
+// a sign-up, its email verified: the link of the email it is sent opened — the email kept by
 // the installation, read by an administrator — answers as the sign-up did before
 async function signup(who, extra = {}) {
   const asked = await portal(who, 'POST', '/auth/signup', { email: email(who), name: who, password: PASSWORD, ...extra });

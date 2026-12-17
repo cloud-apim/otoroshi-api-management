@@ -1,4 +1,4 @@
-// The local accounts of the installation (D-45): the email of a sign-up on a portal verified before the
+// The local accounts of the installation: the email of a sign-up on a portal verified before the
 // account exists, a forgotten password reset by a link, the failed sign-ins slowed down. The product
 // does not manage the life of accounts — an identity provider does —, but the local accounts it offers
 // get that minimum; two-factor authentication stays the identity provider's.

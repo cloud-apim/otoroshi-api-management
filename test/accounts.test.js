@@ -1,4 +1,4 @@
-// The local accounts (D-45), against a real server: a sign-up of a portal makes no account until its
+// The local accounts, against a real server: a sign-up of a portal makes no account until its
 // email is verified from the link it is sent, and an address that has an account is told so by email,
 // the answer the same; a forgotten password reset from a link, every session ended; the failed sign-ins
 // slowed down, on the account and on the caller; the emails kept with what they say — without a

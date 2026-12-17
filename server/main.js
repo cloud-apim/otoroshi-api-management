@@ -253,7 +253,7 @@ async function handleBackofficeApi(req, path, server) {
   }
   if (path === '/auth/login' && req.method === 'POST') {
     const body = await readJson(req);
-    // slowed down after failures, on the account and on the caller (D-45)
+    // slowed down after failures, on the account and on the caller
     const user = await accounts.signIn({ email: body.email, password: body.password, ip: clientIp(req, server), face: 'console', via: 'backoffice' }, identity.checkPassword, (o) => observeSignin('console', o));
     if (!user) return json({ error: 'invalid credentials' }, 401);
     // with the IdP as the norm, the local form stays open to bootstrap administrators only
@@ -382,7 +382,7 @@ async function handlePortal(req, url, server) {
     if (path === '/auth/login' && req.method === 'POST') {
       if (!pauth.localLogin) return json({ error: 'sign in with the identity provider of this portal' }, 403);
       const body = await readJson(req);
-      // slowed down after failures, on the account and on the caller (D-45)
+      // slowed down after failures, on the account and on the caller
       const u = await accounts.signIn({ email: body.email, password: body.password, ip: ctx.ip, face: 'portal', via: 'portal' }, identity.checkPassword, (o) => observeSignin('portal', o));
       if (!u) return json({ error: 'invalid credentials' }, 401);
       if (u.is_admin || (await identity.membership(ws.id, u.id))) return signedIn(u, { joining: { status: 'member' } })();
@@ -394,7 +394,7 @@ async function handlePortal(req, url, server) {
       if (!(await joining.asksForm(ws))) return signedIn(u, { joining: await joining.join({ via: 'portal' }, ws, u, { via: 'portal' }, { checked: true }) })();
       return signedIn(u, { joining: state })();
     }
-    // a sign-up: its email verified before the account exists (D-45) — a link sent to the address, the
+    // a sign-up: its email verified before the account exists — a link sent to the address, the
     // account made from it; the answer is the same whether the address has an account or not
     if (path === '/auth/signup' && req.method === 'POST') {
       if (!ws.portal?.selfSignup || !pauth.localLogin) return json({ error: 'self signup is disabled on this portal' }, 403);

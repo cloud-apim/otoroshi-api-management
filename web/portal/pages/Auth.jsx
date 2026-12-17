@@ -9,7 +9,7 @@ import { JoinQuestions, answered, safeNext, useJoinForm } from './Join.jsx';
 const after = (r, next) => (r?.joining && r.joining.status !== 'member' ? `/join${next ? `?next=${encodeURIComponent(next)}` : ''}` : safeNext(next));
 
 // what went wrong, said in the language of the portal when it is known: a sign-in slowed down after
-// failures (D-45), wrong credentials
+// failures, wrong credentials
 function authError(t, err) {
   if (err?.status === 429) return t('auth.throttled', { seconds: err.details?.retry_after ?? '…' });
   if (err?.status === 401) return t('auth.invalid');

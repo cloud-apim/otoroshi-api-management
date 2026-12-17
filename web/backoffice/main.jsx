@@ -87,7 +87,7 @@ function PortalsOnly({ user, portals, onSignedOut }) {
   );
 }
 
-// what a sign-in answers, said: slowed down after failures (D-45), wrong credentials
+// what a sign-in answers, said: slowed down after failures, wrong credentials
 function signinError(err) {
   if (err?.status === 429) return tr('Too many failed attempts: try again in {0} seconds.', [err.details?.retry_after ?? '…']);
   if (err?.status === 401) return tr('Wrong email or password.');
