@@ -207,6 +207,14 @@ run = "npm run serve"
 description = "Capture the screens of the console and the portal — every chapter, or the ones named (mise run screenshots console-audit; --list) — and regenerate the screens tour page; a screen that did not change keeps its file (needs the stack with demo data, and chromium)"
 run = "bun run screenshots"
 
+[tasks."video:tutorial"]
+description = "Film the tutorial (expose and consume an API) as a captioned video, into documentation/static/video — it remakes the workspace acme, and makes a few minutes of traffic (needs the stack with the data exporter, chromium and ffmpeg)"
+run = "bun scripts/video/tutorial.js"
+
+[tasks."video:teaser"]
+description = "Make the 30-second teaser of the product — screens and clips of the demo data, motion design, synthesized music — into documentation/static/video (needs the stack with demo data, chromium and ffmpeg; --no-capture renders it again from the last captures)"
+run = "bun scripts/video/teaser.js"
+
 # ─── Release ─────────────────────────────────────────────────────────
 
 [tasks.release]
