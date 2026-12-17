@@ -55,7 +55,8 @@ spec:
                   items: { type: string }
                 visibility:
                   type: string
-                  enum: [public, authenticated, restricted]
+                  enum: [public, authenticated, semi_public, restricted]
+                  description: who sees it on the portal — semi_public, listed for anyone, subscribing needs the access a team asks for
                 acl:
                   type: array
                   items: { type: string }
