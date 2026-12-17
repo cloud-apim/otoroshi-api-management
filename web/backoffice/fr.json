@@ -3052,5 +3052,8 @@
   "{0} (personal)": "{0} (personnelle)",
   "team": "équipe",
   "Move to another team": "Déplacer vers une autre équipe",
-  "an application moved to another team": "une application déplacée vers une autre équipe"
+  "an application moved to another team": "une application déplacée vers une autre équipe",
+  "the name its consumer gives it": "le nom que lui donne son consommateur",
+  "Suspended by": "Suspendue par",
+  "{0}, its consumer: they resume it": "{0}, son consommateur : c’est lui qui la reprend"
 }

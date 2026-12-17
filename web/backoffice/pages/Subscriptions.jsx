@@ -31,7 +31,7 @@ export function SubscriptionsTable({ query = '', showApi = true, showApp = true,
   const page = useLocalPaging(state.data, {
     prefix: 'subs',
     size: 25,
-    text: (x) => `${x.application_name} ${x.team_name} ${x.api_name} ${x.api_version} ${x.request?.plan_name || x.plan_id} ${x.status} ${x.requested_by_email} ${x.id}`,
+    text: (x) => `${x.application_name} ${x.team_name} ${x.api_name} ${x.api_version} ${x.request?.plan_name || x.plan_id} ${x.name || ''} ${x.status} ${x.requested_by_email} ${x.id}`,
   });
   return (
     <div className="col gap-16">
@@ -95,7 +95,10 @@ export function SubscriptionsTable({ query = '', showApi = true, showApp = true,
                       )}
                       <td>
                         <div>{s.request?.plan_name || s.plan_id}</div>
-                        <div className="faint tiny">{tr(AUTH_LABELS[s.auth_kind])}</div>
+                        <div className="faint tiny">
+                          {tr(AUTH_LABELS[s.auth_kind])}
+                          {s.name && <> · <span title={tr('the name its consumer gives it')}>{s.name}</span></>}
+                        </div>
                       </td>
                       <td>
                         <StatusBadge status={s.status} />
@@ -489,6 +492,18 @@ export function SubscriptionDrawer({ id, onClose, onChanged }) {
               <dd>
                 {s.request?.plan_name} <span className="faint mono">{s.plan_id}</span>
               </dd>
+              {s.name && (
+                <>
+                  <dt>{tr('Name')}</dt>
+                  <dd>{s.name}</dd>
+                </>
+              )}
+              {s.status === 'suspended' && s.review?.suspended_by && (
+                <>
+                  <dt>{tr('Suspended by')}</dt>
+                  <dd>{s.review.suspended_by_consumer ? tr('{0}, its consumer: they resume it', [s.review.suspended_by]) : s.review.suspended_by}</dd>
+                </>
+              )}
               <dt>{tr('Requested')}</dt>
               <dd>{fmtDate(s.created_at)}</dd>
               {s.dates?.processed_at && (

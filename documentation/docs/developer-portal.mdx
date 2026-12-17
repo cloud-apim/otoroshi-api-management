@@ -257,9 +257,11 @@ portal.
 
 ## My apps
 
-The consumer's applications: their subscriptions with their status, the credentials (reveal, copy,
-**rotate**), the live quotas of each key as the gateway counts them, the expected `client_id`, and
-**close** a subscription. Whoever can see an application can see its credentials. A subscription with
+The consumer's applications: their subscriptions with their status and their name — *Production key*,
+*CI*, given when subscribing or later —, the credentials (reveal, copy, **rotate**), the live quotas of
+each key as the gateway counts them, the expected `client_id`; **suspend** a subscription — its keys
+disabled at once, for a key one fears leaked, a payment going on meanwhile — and resume it, or
+**close** it. Whoever can see an application can see its credentials. A subscription with
 an end date shows it — its term, or a date a producer set —; its team is told before the end and
 when it expires.
 

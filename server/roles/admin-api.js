@@ -1723,7 +1723,15 @@ const subAction = (fn) => async ({ ctx, params, body, query }) => {
 
 r.post('/workspaces/:ws/subscriptions/:sub/accept', subAction((c, s, b) => subscriptions.acceptSubscription(c, s, b)));
 r.post('/workspaces/:ws/subscriptions/:sub/reject', subAction((c, s, b) => subscriptions.rejectSubscription(c, s, b)));
-r.post('/workspaces/:ws/subscriptions/:sub/suspend', subAction((c, s, b) => subscriptions.suspendSubscription(c, s, b)));
+r.post('/workspaces/:ws/subscriptions/:sub/suspend', subAction((c, s, b) => subscriptions.suspendSubscription(c, s, { message: b?.message || '' })));
+// the name of a subscription, its consumer's — Production key, CI —: the team of its application, or an
+// administrator; { "name": null } for none
+r.put('/workspaces/:ws/subscriptions/:sub/name', async ({ ctx, params, body }) => {
+  const c = await ws(ctx, params);
+  const sub = await subscriptions.getSubscription(c.workspace.id, params.sub);
+  await applications.requireSeeApplication(c, await applications.getApplication(c.workspace.id, sub.application_id));
+  return subscriptions.nameSubscription(c, sub, body?.name ?? null);
+});
 // the end date of a subscription: { "at": "2027-01-31T00:00:00Z" }, or { "at": null } for none
 r.post('/workspaces/:ws/subscriptions/:sub/ending', subAction((c, s, b) => subscriptions.setEnding(c, s, b)));
 r.post('/workspaces/:ws/subscriptions/:sub/resume', subAction((c, s) => subscriptions.resumeSubscription(c, s)));

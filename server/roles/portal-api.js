@@ -724,6 +724,12 @@ r.post('/apis/:api/test', async ({ ctx, params, body }) => {
 });
 
 r.post('/subscriptions/:sub/close', async ({ ctx, params }) => subscriptions.closeSubscription(ctx, await mySub(ctx, params.sub)));
+// suspended by its consumer — a member of the team of its application —, its keys disabled; resumed by them,
+// never what the team of the API or a missing payment suspended. A payment goes on meanwhile
+r.post('/subscriptions/:sub/suspend', async ({ ctx, params }) => subscriptions.suspendSubscription(ctx, await mySub(ctx, params.sub), { byConsumer: true }));
+r.post('/subscriptions/:sub/resume', async ({ ctx, params }) => subscriptions.resumeSubscription(ctx, await mySub(ctx, params.sub), { byConsumer: true }));
+// the name its consumer gives a subscription — Production key, CI —; null for none
+r.put('/subscriptions/:sub/name', async ({ ctx, params, body }) => subscriptions.nameSubscription(ctx, await mySub(ctx, params.sub), body?.name ?? null));
 
 // what the consumer is billed for its usage: the calls reported to the payment provider
 r.get('/subscriptions/:sub/usage', async ({ ctx, params, query }) => {

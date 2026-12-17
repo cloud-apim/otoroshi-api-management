@@ -59,6 +59,13 @@ The notes of each release: the section of a version is the body of its GitHub re
   a team of the other side, to a team that has an application of that name, for an application a source
   declares, and while a paid subscription is under way — its payer is the account of its team at the
   payment provider. Both teams told (`application.move`), audited, sent to the webhooks.
+- **A subscription named by its consumer** (#23) — *Production key*, *CI* —, when subscribing or later,
+  shown beside its plan on the portal and in the console; `PUT …/subscriptions/<id>/name`,
+  `otoroshi-apim subscriptions name`.
+- **A subscription suspended by its consumer** (#23): any member of the team of its application suspends
+  it on the portal — its keys disabled at once, for a key they fear leaked or a client to stop — and
+  resumes it, without closing it; never what the team of the API or a missing payment suspended. A payment
+  goes on meanwhile, as the portal says.
 
 ### Upgrades
 
@@ -72,7 +79,8 @@ The notes of each release: the section of a version is the body of its GitHub re
   makes an invitation, accepted with `POST …/front/api/teams/invitations/<id>/accept`. The teams made
   before keep their members, every member seeing the secrets as before; their makers are their owners.
 - A migration of the database: the content of the emails, the links of the accounts, the failed
-  sign-ins; who sees the secrets of a team, the invitations to the teams of the portal.
+  sign-ins; who sees the secrets of a team, the invitations to the teams of the portal; the name of a
+  subscription.
 
 ## 0.5.0 — beta
 

@@ -102,6 +102,7 @@ The same commands, three ways:
 | `shared-resources project\|delete <ws> <resource>` | written to the gateway again; deleted once nothing uses it, and from the gateway |
 | `dictionaries list\|get\|set\|refresh\|delete <ws> [<name>]` | the dictionaries of a workspace; `set -f values.json [--description d]` writes a static one |
 | `subscriptions ending <ws> <id> <date\|none>` | the end date of a subscription: past, it expires; `none` renews it |
+| `subscriptions name <ws> <id> <name\|none>` | the name its consumer gives a subscription — *Production key*, *CI* —, shown beside its plan |
 | `subscriptions renew <ws> <id>` | another term for a subscription with one, the same keys: from its end, or from now once ended |
 | `subscriptions renewal <ws> <id> accept\|decline [--message m]` | the review of a renewal a consumer asked for |
 | `subscriptions usage <ws> <id>` | the usage billed: the batches of calls sent to the meter of the payment provider |

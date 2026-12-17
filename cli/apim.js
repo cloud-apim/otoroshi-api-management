@@ -173,6 +173,7 @@ ${SETUP_HELP}
   subscriptions accept|reject|suspend|resume|close <ws> <id> [--message m]
   subscriptions resync <ws> <id>       project the subscription on the gateway again
   subscriptions ending <ws> <id> <date|none>   the end date of a subscription (past: it expires; none: renewed)
+  subscriptions name <ws> <id> <name|none>     the name its consumer gives it — Production key, CI —, beside its plan
   subscriptions renew <ws> <id>        another term for a subscription with one, the same keys (from its end, or from now once ended)
   subscriptions renewal <ws> <id> accept|decline [--message m]   the review of a renewal a consumer asked for
   subscriptions usage <ws> <id>        the usage billed: the batches of calls sent to the meter of the payment provider
@@ -1018,6 +1019,7 @@ async function main() {
           ['application', 'application_name'],
           ['api', (s) => `${s.api_name} ${s.api_version}`],
           ['plan', (s) => s.request?.plan_name || s.plan_id],
+          ['name', (s) => s.name || ''],
           ['status', 'status'],
           ['ends', (s) => (s.dates?.ending_at ? `${s.dates.ending_at.slice(0, 10)}${s.dates.ending_from === 'term' ? ' (term)' : ''}` : '')],
           ['gateway', (s) => s.projection?.status || ''],
@@ -1115,6 +1117,11 @@ async function main() {
         if (OUTPUT !== 'table') return print(u);
         console.log(`${u.sent} calls sent · ${u.pending} waiting · ${u.failed} refused`);
         return print(u.reports, [['at', 'created_at'], ['calls', 'value'], ['meter', 'meter_event_name'], ['status', 'status'], ['error', (r) => r.error || ''], ['id', 'id']]);
+      }
+      if (sub === 'name') {
+        const name = need(a3, '<name|none>');
+        const r = await call('PUT', `${ws(a1)}/subscriptions/${need(a2, '<id>')}/name`, { name: name === 'none' ? null : name });
+        return console.log(r.name ? `subscription ${r.id}: named ${r.name}` : `subscription ${r.id}: no name`);
       }
       if (sub === 'ending') {
         const at = need(a3, '<date|none>');

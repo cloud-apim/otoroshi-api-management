@@ -26,6 +26,7 @@ export function SubscribeModal({ api: a, plan, onClose }) {
   const [newName, setNewName] = useState('');
   const [clientId, setClientId] = useState('');
   const [usage, setUsage] = useState('');
+  const [subName, setSubName] = useState('');
   const [terms, setTerms] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -62,7 +63,7 @@ export function SubscribeModal({ api: a, plan, onClose }) {
       let app = selected;
       if (isNew) app = await api.post('/applications', { name: newName.trim(), client_id: needsClientId ? clientId.trim() : undefined });
       else if (needsClientId) app = await api.put(`/applications/${app.id}`, { client_id: clientId.trim() });
-      const sub = await api.post('/subscriptions', { api_id: a.id, plan_id: plan.id, application_id: app.id, usage, terms_accepted: terms, metadata: answers });
+      const sub = await api.post('/subscriptions', { api_id: a.id, plan_id: plan.id, application_id: app.id, usage, terms_accepted: terms, metadata: answers, name: subName.trim() || null });
       let creds = [];
       if (sub.status === 'active' && !TOKEN_KINDS.includes(sub.auth_kind) && sub.auth_kind !== 'keyless') creds = (await credentialsFor(app.id, sub.id)).creds;
       setResult({ sub, app, creds });
@@ -183,6 +184,9 @@ export function SubscribeModal({ api: a, plan, onClose }) {
               </Field>
             </>
           )}
+          <Field label={t('subs.name.label')} hint={t('subs.name.hint')}>
+            <Input value={subName} onChange={setSubName} maxLength={80} aria-label={t('subs.name.label')} />
+          </Field>
           {plan.usage_statement && (
             <Field label={`${t('sub.usage')}${usageRequired ? ` (${t('sub.usage.required')})` : ''}`} hint={plan.usage_statement.prompt}>
               <TextArea value={usage} onChange={setUsage} rows={4} aria-label={t('sub.usage')} required={usageRequired} />

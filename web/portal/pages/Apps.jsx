@@ -686,6 +686,45 @@ function MoveApp({ app, onMoved }) {
   );
 }
 
+// the name its consumer gives a subscription — Production key, CI —, shown beside its plan
+function NameSubscription({ sub, onClose, onDone }) {
+  const { t } = useI18n();
+  const toast = useToast();
+  const [name, setName] = useState(sub.name || '');
+  const save = async (e) => {
+    e?.preventDefault();
+    try {
+      await api.put(`/subscriptions/${sub.id}/name`, { name: name.trim() || null });
+      toast(t('subs.named'));
+      onDone();
+    } catch (err) {
+      toast(errorMessage(err), 'error');
+    }
+  };
+  return (
+    <Modal
+      title={t('subs.name')}
+      onClose={onClose}
+      footer={
+        <>
+          <button className="btn" onClick={onClose}>
+            {t('common.cancel')}
+          </button>
+          <button className="btn primary" type="submit" form={`name-${sub.id}`}>
+            {t('common.save')}
+          </button>
+        </>
+      }
+    >
+      <form id={`name-${sub.id}`} onSubmit={save}>
+        <Field label={t('subs.name.label')} hint={t('subs.name.hint')}>
+          <Input value={name} onChange={setName} maxLength={80} autoFocus aria-label={t('subs.name.label')} />
+        </Field>
+      </form>
+    </Modal>
+  );
+}
+
 function SubscriptionCard({ sub, app, onChange }) {
   const { t, lang } = useI18n();
   const toast = useToast();
@@ -703,6 +742,28 @@ function SubscriptionCard({ sub, app, onChange }) {
     try {
       await api.post(`/subscriptions/${sub.id}/credentials/${c.id}/rotate`);
       toast(t(c.bearer ? 'subs.rotated.key' : 'subs.rotated'));
+      onChange();
+    } catch (e) {
+      toast(errorMessage(e), 'error');
+    }
+  };
+  const [naming, setNaming] = useState(false);
+  // suspended by its consumer: its keys disabled at once; a payment goes on meanwhile
+  const suspend = async () => {
+    const paid = !!sub.payment?.provider_subscription;
+    if (!(await confirm({ title: t('subs.suspend'), message: t(paid ? 'subs.suspend.confirmPaid' : 'subs.suspend.confirm'), confirmLabel: t('subs.suspend') }))) return;
+    try {
+      await api.post(`/subscriptions/${sub.id}/suspend`);
+      toast(t('subs.suspended'));
+      onChange();
+    } catch (e) {
+      toast(errorMessage(e), 'error');
+    }
+  };
+  const resume = async () => {
+    try {
+      await api.post(`/subscriptions/${sub.id}/resume`);
+      toast(t('subs.resumed'));
       onChange();
     } catch (e) {
       toast(errorMessage(e), 'error');
@@ -739,15 +800,22 @@ function SubscriptionCard({ sub, app, onChange }) {
     <div className="card">
       <div className="card-head">
         <div className="grow">
+          {sub.name && <div className="bold mb-8">{sub.name}</div>}
           <div className="row wrap gap-6">
-            <Link to={`/apis/${sub.api_id}`} className="bold link">
+            <Link to={`/apis/${sub.api_id}`} className={sub.name ? 'link' : 'bold link'}>
               {sub.api_name} v{sub.api_version}
             </Link>
             <span className="muted">·</span>
             <span>{sub.request?.plan_name || sub.plan_id}</span>
             <span className="tag">{authLabel(sub.auth_kind)}</span>
+            <button className="btn ghost xs icon" aria-label={t('subs.name')} title={t('subs.name')} onClick={() => setNaming(true)}>
+              <Icon name="edit" size={14} />
+            </button>
           </div>
-          <div className="faint tiny mt-8">{t('common.since', { date: fmtDate(sub.created_at) })}</div>
+          <div className="faint tiny mt-8">
+            {t('common.since', { date: fmtDate(sub.created_at) })}
+            {sub.status === 'suspended' && sub.review?.suspended_by_consumer && ` · ${t('subs.suspendedBy', { by: sub.review.suspended_by || '' })}`}
+          </div>
         </div>
         <SubStatus status={sub.status} />
       </div>
@@ -903,6 +971,16 @@ function SubscriptionCard({ sub, app, onChange }) {
               </button>
             )}
             <span className="spacer" />
+            {sub.status === 'active' && (
+              <button className="btn ghost sm" onClick={suspend}>
+                <Icon name="pause" size={14} /> {t('subs.suspend')}
+              </button>
+            )}
+            {sub.status === 'suspended' && sub.review?.suspended_by_consumer && (
+              <button className="btn sm" onClick={resume}>
+                <Icon name="play" size={14} /> {t('subs.resume')}
+              </button>
+            )}
             {closable && (
               <button className="btn ghost danger sm" onClick={close}>
                 {t('subs.close')}
@@ -910,6 +988,7 @@ function SubscriptionCard({ sub, app, onChange }) {
             )}
           </div>
         )}
+        {naming && <NameSubscription sub={sub} onClose={() => setNaming(false)} onDone={() => { setNaming(false); onChange(); }} />}
         {changing && (
           <ChangePlanModal
             sub={sub}

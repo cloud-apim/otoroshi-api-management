@@ -154,8 +154,26 @@ export async function clientIdTaken(apiId, planId, clientId, applicationId) {
   return rows.length > 0;
 }
 
+// the name of a subscription: 80 characters at most, none when empty
+export function subscriptionName(value) {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== 'string') throw badRequest('the name of a subscription is a text');
+  const name = value.trim();
+  if (name.length > 80) throw badRequest('the name of a subscription has 80 characters at most');
+  return name || null;
+}
+
+// its consumer names a subscription — Production key, CI —, shown beside its plan; none, its plan
+export async function nameSubscription(ctx, sub, value) {
+  const name = subscriptionName(value);
+  const [row] = await db`update subscriptions set name = ${name}, updated_at = now() where id = ${sub.id} returning *`;
+  await audit(ctx, { action: 'subscription.name', workspaceId: sub.workspace_id, entityKind: 'subscription', entityId: sub.id, summary: name ? `subscription ${sub.id} named ${name}` : `subscription ${sub.id} no longer named` });
+  return row;
+}
+
 export async function requestSubscription(ctx, workspaceId, input) {
   const { api_id, plan_id, application_id } = input;
+  const name = subscriptionName(input.name);
   // granted by a producer or an administrator, for an application of their own or of someone else (of
   // the console or of the portal): the validation of the plan skipped or not, its payment waived or the
   // consumer's to make — their choice. The terms are not asked: the grant stands for them
@@ -218,10 +236,10 @@ export async function requestSubscription(ctx, workspaceId, input) {
   };
   const dates = { created_at: now(), ...(status === 'active' ? { processed_at: now(), ...startDates({ request }) } : {}) };
   const rows = await db`insert into subscriptions (id, workspace_id, api_id, plan_id, application_id, auth_kind, status, request, dates,
-      payment, projection, requested_by, metadata, shares_credential)
+      payment, projection, requested_by, metadata, shares_credential, name)
     values (${id}, ${workspaceId}, ${api.id}, ${plan.id}, ${app.id}, ${plan.auth.kind}, ${status}, ${request}, ${dates},
       ${offered ? { status: 'offered', by: ctx.user?.email || null, at: now() } : paid ? { status: 'awaiting_payment', provider: plan.pricing.provider } : {}}, ${{ status: status === 'active' ? 'pending' : 'none' }},
-      ${ctx.user?.id || null}, ${metadata}, ${shares}) returning *`;
+      ${ctx.user?.id || null}, ${metadata}, ${shares}, ${name}) returning *`;
   await audit(ctx, {
     action: grant ? 'subscription.grant' : 'subscription.request',
     workspaceId,
@@ -306,19 +324,35 @@ export async function rejectSubscription(ctx, sub, { message = '' } = {}) {
   });
 }
 
-export async function suspendSubscription(ctx, sub, { message = '' } = {}) {
+// Suspended: its keys disabled on the gateway, the subscription kept. By a producer — or by its consumer, a
+// member of the team of its application, for a key they fear leaked or a client to stop: they resume it
+// themselves, never what a producer or a missing payment suspended. A producer who suspends a subscription its
+// consumer suspended takes the suspension over. A payment goes on meanwhile: closing it stops it
+export async function suspendSubscription(ctx, sub, { message = '', byConsumer = false } = {}) {
+  if (sub.status === 'suspended' && sub.review?.suspended_by_consumer && !byConsumer) {
+    const [row] = await db`update subscriptions set review = ${{ ...sub.review, suspended_by: ctx.user?.email, suspension_message: message, suspended_by_consumer: false }}, updated_at = now() where id = ${sub.id} returning *`;
+    await audit(ctx, { action: 'subscription.suspend', workspaceId: sub.workspace_id, entityKind: 'subscription', entityId: sub.id, summary: `subscription ${sub.id}, suspended by its consumer, suspended by a producer: its consumer no longer resumes it` });
+    return row;
+  }
   if (sub.status !== 'active') throw badRequest(`a ${sub.status} subscription cannot be suspended`);
   return setStatus(ctx, sub, 'suspended', {
-    review: { ...sub.review, suspended_by: ctx.user?.email, suspension_message: message },
+    review: { ...sub.review, suspended_by: ctx.user?.email, suspension_message: message, suspended_by_consumer: !!byConsumer },
     datesPatch: { suspended_at: now() },
     action: 'subscription.suspend',
-    summary: `subscription ${sub.id} suspended`,
+    summary: byConsumer ? `subscription ${sub.id} suspended by its consumer` : `subscription ${sub.id} suspended`,
   });
 }
 
-export async function resumeSubscription(ctx, sub) {
+export async function resumeSubscription(ctx, sub, { byConsumer = false } = {}) {
   if (sub.status !== 'suspended') throw badRequest(`a ${sub.status} subscription cannot be resumed`);
-  return setStatus(ctx, sub, 'active', { datesPatch: { resumed_at: now() }, action: 'subscription.resume', summary: `subscription ${sub.id} resumed` });
+  if (byConsumer && (!sub.review?.suspended_by_consumer || sub.payment?.suspended_for_payment))
+    throw forbidden(sub.payment?.suspended_for_payment ? 'this subscription is suspended for want of payment: it resumes once paid' : 'this subscription was suspended by the team of the API: it resumes it');
+  return setStatus(ctx, sub, 'active', {
+    review: { ...sub.review, suspended_by_consumer: false },
+    datesPatch: { resumed_at: now() },
+    action: 'subscription.resume',
+    summary: byConsumer ? `subscription ${sub.id} resumed by its consumer` : `subscription ${sub.id} resumed`,
+  });
 }
 
 // the end of a subscription, at a date a producer sets: past it, the subscription expires (its keys

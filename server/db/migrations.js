@@ -976,6 +976,13 @@ create unique index team_invitations_pending on team_invitations (team_id, lower
 create index team_invitations_email on team_invitations (workspace_id, lower(email)) where status = 'pending';
 `,
   },
+  {
+    version: '0040_subscription_names',
+    sql: `
+-- the name its consumer gives a subscription — Production key, CI —, shown beside its plan. None: its plan
+alter table subscriptions add column name text;
+`,
+  },
 ];
 
 export const analyticsMigrations = [

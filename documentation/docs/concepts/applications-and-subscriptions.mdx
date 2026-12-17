@@ -107,6 +107,18 @@ and a day before an end set by hand —, then when it expires. A paid subscripti
 subscription at the payment provider: it takes no end date — but one paid once for its term has
 none there, and its end date is the producer's.
 
+**Suspended**, a subscription stays on the gateway, its keys disabled, until it is resumed. A producer
+suspends it, with a message to its consumer. Its **consumer** suspends it too — any member of the team
+of its application, on the portal (**Suspend** on the subscription) —, for a key they fear leaked or a
+client to stop, without closing it, and resumes it themselves; never what a producer suspended, nor what
+a missing payment suspended. A producer who suspends a subscription its consumer suspended takes the
+suspension over: the consumer no longer resumes it. **A payment goes on meanwhile**: the provider's
+subscription is not paused — closing the subscription stops it, and the portal says so.
+
+A consumer **names** a subscription — *Production key*, *CI* —, when they subscribe or later: the name
+shows beside its plan, on the portal and in the console (80 characters; `PUT …/subscriptions/<id>/name`,
+`otoroshi-apim subscriptions name <ws> <id> <name|none>`; audited, `subscription.name`).
+
 A subscription with a term is **renewed** for another term, the same keys: early, from its end, no
 day lost; once expired, from the renewal. From the portal, within the window its plan opens and as
 many times as it allows — reviewed by a producer when the plan is, paid first when it is paid —; by a
