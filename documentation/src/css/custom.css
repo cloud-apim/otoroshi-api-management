@@ -41,16 +41,25 @@
   --apim-hero-bg: linear-gradient(150deg, #07090d 0%, #0d1626 55%, #123a6e 100%);
 }
 
-/* tables in the reference pages carry a lot of short values — keep them tight and scrollable */
-.markdown table {
+/* every table in a box that scrolls on its own (src/theme/MDXComponents.js): the table takes the width of
+   the page, its cells wrap, and one wider than the page scrolls in its box rather than widening the page */
+.table-scroll {
+  overflow-x: auto;
+  margin-bottom: var(--ifm-spacing-vertical);
+}
+.table-scroll > table {
   display: table;
   width: 100%;
+  margin-bottom: 0;
 }
-.markdown table td:first-child {
-  white-space: nowrap;
-}
-.markdown table code {
-  white-space: nowrap;
+
+/* the line under a known limitation: its severity, its status, its upstream issue */
+.gap-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: -0.25rem;
 }
 
 .theme-admonition {

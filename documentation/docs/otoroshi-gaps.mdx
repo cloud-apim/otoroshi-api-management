@@ -1,7 +1,7 @@
 ---
 sidebar_position: 9
 title: Known limitations of the data plane
-description: The Otoroshi gaps met while building the product, what the product does meanwhile, and the upstream fixes they call for.
+description: The open Otoroshi gaps met while building the product, what the product does meanwhile, and the upstream fixes they call for.
 ---
 
 # Known limitations of the data plane
@@ -10,18 +10,60 @@ A gap in the data plane is fixed in the data plane — in Otoroshi or one of its
 worked around in the product: a workaround there would freeze the product's model for nothing.
 Meanwhile, the product says what really applies rather than promising what the gateway cannot hold.
 
-This page lists what still limits the product: the gaps **open**, reported upstream, with what the
-product does meanwhile — and the ones **fixed but not released yet**, which still limit a gateway running
-the released versions. The gaps already fixed in Otoroshi are not here: the product requires
-Otoroshi 18.3.0, which holds their fixes — the rate limit and the quotas of a subscription of its own, the
-metadata a key no longer keeps, a rate limit that changes, the location of the keys of a subscription.
+This page lists the gaps still **open**, each reported upstream, with what the product does meanwhile.
+The ones already fixed are not here: the product requires Otoroshi 18.3.0, which holds their fixes —
+the rate limit and the quotas of a subscription of its own, the metadata a key no longer keeps, a rate
+limit that changes, the location of the keys of a subscription.
 
-| Gap | Severity | Status | What the product does |
-|---|---|---|---|
-| LLM extension: a key cannot have quotas of tool calls of its own, `McpToolsQuota` counts every key of a plan alike ([llm#261](https://github.com/cloud-apim/otoroshi-llm-extension/issues/261)) | medium | 🟨 fixed, not released yet | written on the keys of a subscription with quotas of its own (`mcp_tools_quota`) all the same; until the extension reads them, they count against the plan's |
-| LLM extension: a key cannot be kept away from some tools of an MCP server by their name ([llm#262](https://github.com/cloud-apim/otoroshi-llm-extension/issues/262)) | medium | 🟨 fixed, not released yet | the tools chosen by a plan or a subscription written on its keys (`mcp_tools_include`, `mcp_tools_exclude`) all the same; until the extension reads them, the keys reach every tool their scopes open |
-| Event Brokers extension: a key cannot have quotas of events of its own, `EventBrokersQuota` counts every key of a plan alike ([event-brokers#14](https://github.com/cloud-apim/otoroshi-event-brokers-extension/issues/14)) | medium | 🟨 fixed, not released yet | written on the keys of a subscription with quotas of its own (`event_brokers_quota`) all the same; until the extension reads them, they count against the plan's |
-| Threat Protection Suite: the global table of Threat Studio does not see the plan plugins: a second firewall runs on a plan already protected, the scores add up and the policy of the table decides ([waf#60](https://github.com/cloud-apim/otoroshi-waf-extension/issues/60)) | high | ⬜ open | keep the global table off the apis protected per plan |
-| Threat Protection Suite: a security event names the api, not the plan ([waf#61](https://github.com/cloud-apim/otoroshi-waf-extension/issues/61)) | low | ⬜ open | the plan from the key that called; the api only otherwise |
-| Threat Protection Suite: with the core rule set, every call scores a firewall match — its initialization rules count as matches ([waf#62](https://github.com/cloud-apim/otoroshi-waf-extension/issues/62)) | medium | ⬜ open | a policy that refuses at 90 |
-| Threat Protection Suite: a firewall that blocks on its own sends no security event, only its trail ([waf#63](https://github.com/cloud-apim/otoroshi-waf-extension/issues/63)) | medium | ⬜ open | the firewall reports, the threat response decides |
+## Threat Protection Suite
+
+What the [threat protection of a plan](./concepts/plans.mdx#threat-protection) runs into.
+
+### The global table of Threat Studio does not see the plan plugins
+
+<p className="gap-meta">
+  <span className="badge badge--danger">high</span>
+  <a href="https://github.com/cloud-apim/otoroshi-waf-extension/issues/60">waf#60</a>
+</p>
+
+On an API whose plan carries a firewall, the global table of Threat Studio runs a second one on the
+calls of that plan: the scores of both add up, and the policy of the table decides.
+
+**Meanwhile:** keep the global table off the APIs protected per plan.
+
+### With the core rule set, every call scores a firewall match
+
+<p className="gap-meta">
+  <span className="badge badge--warning">medium</span>
+  <a href="https://github.com/cloud-apim/otoroshi-waf-extension/issues/62">waf#62</a>
+</p>
+
+The initialization rules of the core rule set count as matches: every call scores one (45), whatever it
+carries.
+
+**Meanwhile:** a policy that refuses at 90 — one that refuses below it refuses legitimate calls.
+
+### A firewall that blocks on its own sends no security event
+
+<p className="gap-meta">
+  <span className="badge badge--warning">medium</span>
+  <a href="https://github.com/cloud-apim/otoroshi-waf-extension/issues/63">waf#63</a>
+</p>
+
+A firewall in blocking mode refuses the call and sends only its trail: its blocks do not reach
+**Observability → Security**.
+
+**Meanwhile:** the firewall reports, and the threat response decides from the score of the call — its
+refusals are security events.
+
+### A security event names the API, not the plan
+
+<p className="gap-meta">
+  <span className="badge badge--secondary">low</span>
+  <a href="https://github.com/cloud-apim/otoroshi-waf-extension/issues/61">waf#61</a>
+</p>
+
+The events of the suite name the API a call reached, not the plan nor the subscription it went through.
+
+**Meanwhile:** the product finds the plan from the key that called; a caller not identified is the
+API's only.
