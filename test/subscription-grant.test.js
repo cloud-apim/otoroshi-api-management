@@ -101,7 +101,7 @@ describe('a subscription granted from the console', () => {
     expect(sub.status).toBe('active');
     expect(sub.request.granted).toMatchObject({ skip_validation: true, payment: null, note: 'as agreed in the contract' });
     const told = await db`select face, kind, title, body from notifications where team_id = ${app.team_id}`;
-    expect(told).toEqual([{ face: 'portal', kind: 'subscription.grant', title: `For the consumer ${RUN} — Partners of Granted ${RUN}: granted`, body: 'as agreed in the contract' }]);
+    expect(told).toEqual([{ face: 'portal', kind: 'subscription.grant', title: `For the consumer ${RUN} — Partners of Granted ${RUN} 1.0.0: granted`, body: 'as agreed in the contract' }]);
     // the consumer sees it on the portal, with its key
     const portal = await session('portal', CONSUMER);
     const apps = (await portal('GET', '/applications')).body;
