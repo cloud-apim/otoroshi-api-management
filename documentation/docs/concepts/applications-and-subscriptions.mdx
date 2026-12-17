@@ -90,8 +90,8 @@ A subscription binds an application to a plan. Its states:
 ```
                  ┌── auto ──────────────────────────────▶ active ◀──▶ suspended
 request ─────────┤                                          │             │
-                 ├── manual ─▶ pending ─▶ accepted ─────────┘             │
-                 │                     └▶ rejected                        │
+                 ├── manual, ─▶ pending ─▶ accepted ────────┘             │
+                 │   steps      (each step) └▶ rejected, expired          │
                  └── paid ───▶ pending_payment ─▶ payment confirmed ──▶ active
                                        active, suspended ─ end date ─▶ expired ─ renewed, or moved ─▶ active
                                                      (set by a producer, or the term of its plan)
@@ -290,7 +290,10 @@ and read in **Global settings › Email**.
 
 The console lists subscriptions per API, per application and across the workspace, with the
 request (usage statement, terms acceptance, request form answers). A reviewer accepts or rejects
-with a message; the decision is recorded on the subscription and in the audit trail.
+with a message; the decision is recorded on the subscription and in the audit trail. A plan
+[validated in steps](./plans.mdx#validation-in-steps) shows each of them on the request — the team, an
+external validator by email, a third-party system over HTTP —, the one it waits at, a step that failed and
+why; the reviewer runs it again, or decides in its place.
 
 The requests waiting for review lead to themselves: their count beside **APIs** in the sidebar, a
 notice above the list of APIs that opens them all (`/subscriptions?status=pending`), on the row of

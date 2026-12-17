@@ -31,7 +31,8 @@ Two faces of one thing, plus the two services that carry them:
   or design them from their OpenAPI specification, or adopt the routes another team, a gitops source
   or a studio wrote for them; HTTP APIs, and the APIs the extensions of the gateway serve: AI
   inference APIs, MCP servers, event broker APIs —;
-  publish immutable snapshots and deploy them; review subscriptions; announce what changes; watch
+  publish immutable snapshots and deploy them; review subscriptions — or validate them in ordered steps:
+  the team, external validators by email, third-party systems over HTTP —; announce what changes; watch
   usage, by API, plan, application or endpoint; a plan may be free or sold through Stripe, and give
   its subscriptions a term — a trial of 15 days, a year paid once, renewed from the portal;
 - **a developer portal** per workspace (`/<workspace>/`) — consumers browse the catalogue, read the
@@ -223,9 +224,6 @@ cluster. Next:
 - **More to tell** — a key about to expire, a quota nearly spent.
 - **API quality** — the specifications linted, an API scored and reviewed before it is published.
 - **GraphQL and gRPC APIs.**
-- **Subscription validation workflows** — the ordered steps of a plan: its form, the review of the
-  API team, an external validator by email, the decision of a third-party system over HTTP, the
-  payment ([#16](https://github.com/cloud-apim/otoroshi-api-management/issues/16)).
 
 ## Otoroshi gaps
 

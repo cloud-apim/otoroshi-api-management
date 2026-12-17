@@ -69,6 +69,8 @@ The same commands, three ways:
 | `teams role <ws> <team> <user\|email> owner\|member` | a role changed; a team of the portal keeps an owner |
 | `teams remove <ws> <team> <user\|email> [--rotate]` | a member removed; a team of the portal left by everyone is closed, `--rotate` makes anew the secrets the member saw |
 | `teams secrets <ws> <team> members\|owners` | who sees the secrets of the applications of a team of the portal |
+| `subscriptions steps <ws> <id>`, `subscriptions retry-step <ws> <id>` | where a request validated in steps stands; the step it waits at run again (`accept`, `reject` decide it in its place) |
+| `decision-endpoints list\|add\|edit\|secret\|rotate\|remove <ws> [<id>] [--name n] [--url u]` | the third-party systems a plan validated in steps asks over HTTP |
 | `access requests <ws> [--status pending\|accepted\|rejected\|all] [--api id] [--q text]` | the requests of the teams of the portal: the access to an API or a plan listed on request, a plan out of self-service for an application |
 | `access accept <ws> <request> [--message text] [--payment offered\|consumer] [--validate]`, `access reject <ws> <request> [--message text]` | the team obtains the access, or its application a subscription to the plan, granted; or it is told why not |
 | `access list <ws> <api>`, `access grant <ws> <api> <team> [--plan id]`, `access revoke <ws> <api> <team> [--plan id]` | the teams that have the access to an API listed on request and to its plans, given directly, taken back |

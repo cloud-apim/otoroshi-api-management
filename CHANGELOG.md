@@ -119,6 +119,18 @@ The notes of each release: the section of a version is the body of its GitHub re
   and the account goes with its last membership. A member of a console keeps their account. What goes is
   listed first, the password asked again; audited (`user.leave`, `user.delete`). An administrator deleting a
   person now hands their teams over the same way, instead of leaving them without an owner.
+- **The validation of a plan in ordered steps** (#16). A plan was validated in one step, at once or by its
+  team. It may now be validated **in steps**, between its form and its payment, in the order chosen: **the
+  review of the team** (which may give limits, metadata on the keys, a name as it accepts), **an external
+  validator by email** (one or several addresses, one of them or all of them; a signed link, once, until it
+  expires, to a page of the portal — no account), **a third-party system over HTTP** (a **decision
+  endpoint** of the workspace, called signed as the webhooks, again until the deadline of the step; it
+  answers at once or later through a signed url, and may give metadata, limits, a name). A request keeps the
+  steps of the snapshot it was made on and expires after the days of its plan; it shows where it stands, to
+  its consumer and its producers; a producer runs a failed step again or decides in its place. Every step
+  audited, so sent to the webhooks; `…/decision-endpoints`, `…/subscriptions/<id>/step/retry`,
+  `otoroshi-apim decision-endpoints …`, `otoroshi-apim subscriptions steps|retry-step`; the decision
+  endpoints in the export of a workspace.
 
 ### Upgrades
 

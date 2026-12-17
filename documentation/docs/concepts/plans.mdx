@@ -439,11 +439,76 @@ These belong to the portal:
 |---|---|
 | visibility | `public`, `authenticated`, `semi_public` (listed, open on request: [the access a team asks for](../developer-portal.mdx#asking-for-access)) or `restricted` (ACL tags) |
 | subscribable | off = out of self-service: only a producer can put a consumer on it (a contract) |
-| approval | `auto` (the key is issued at once) or `manual` (a producer reviews) |
+| approval | `auto` (the key is issued at once), `manual` (a producer reviews) or `steps` — [the validation in steps](#validation-in-steps) |
+| request days | how long a request waits for its decision before it expires (30 by default) |
 | terms of use | a URL the requester must accept |
 | usage statement | a question to the requester, optional or required |
 | request form | the subscription [metadata](./metadata.mdx) fields marked for the portal — the workspace's, the API's and [the plan's](./metadata.mdx#the-fields-of-the-subscriptions-of-an-api-of-a-plan), which may also write a value in hard and put it on the keys of its subscriptions |
 | term | how long its subscriptions run — see [Term](#term) |
+
+## Validation in steps
+
+A plan may be validated in **ordered steps**, between its form — the request form, the usage statement,
+the terms, asked when subscribing — and its payment, last. **Catalogue & approval › Approval › In
+steps**, each step named as its consumer reads it (*Legal*, *CRM*), moved up and down:
+
+- **the review of the team of the API** — today's `manual`: its producers are told, and accept or reject in
+  the console, giving it if they want limits of its own, metadata on its keys, a name
+  (`POST …/subscriptions/<id>/accept` with `own_metadata`, `overrides`, `name`);
+- **an external validator by email**: one or several addresses, *one of them decides* or *all of them must
+  accept* (a rejection decides it). Each gets a signed link — once, for the days of the step (7 by default)
+  — to a page of the portal, in its design and its language, that shows the request: the API, the plan, the
+  application and its team, who asks, their usage statement and their answers. No account needed;
+- **a third-party system over HTTP** — an ITSM, a CRM, a KYC check —: the request posted to a [decision
+  endpoint](#decision-endpoints) of the workspace, signed as the webhooks, again while it does not answer
+  (5 s, 5 min, 30 min, 2 h, 5 h, 10 h…), until the deadline of the step (72 hours by default).
+
+The process is frozen in the snapshot with the rest of the plan, and **a request keeps the steps of the
+snapshot it was made on**: a plan published again does not change the requests in flight. A step that says
+no closes the request with its message; the last yes accepts it — paid, it then waits for its payment. A
+request not decided after the **request days** of its plan expires (rejected, *expired*).
+
+Where a request stands is shown to its producers (each step, what it said, by whom, when) and to its
+consumer (the step it waits at, by its name — never who it asks). A step that **fails** — no validator
+answered before the links expired, the system did not answer before its deadline, its endpoint was
+deleted, what it gave was refused — says why, and the producers are told: they **run it again**
+(`POST …/subscriptions/<id>/step/retry`: the links sent anew, the system called again), or **decide in its
+place** — accepting or rejecting is recorded as theirs, *in its place*. The consumer drops the request by
+closing it. Every step is audited — `subscription.step.start`, `.accept`, `.reject`, `.wait`, `.vote`,
+`.fail`, `.retry` —, so sent to the webhooks; the consumer is told of each step passed
+(`subscription.step`), the producers of each step failed (`subscription.step.failed`).
+
+`auto` and `manual` stay the two short ways to write the most common processes; a request made before the
+steps waits for the review of the team, as before.
+
+### Decision endpoints
+
+**Workspace settings › Webhooks › Decision endpoints**: a name and an url, checked as the url of a webhook,
+and a secret (`whsec_…`) shown once, then on demand — the read audited —, made anew. A step names one; the
+system receives, signed as [Standard Webhooks](../webhooks.mdx) (`webhook-id` the same on every attempt:
+`<subscription>.<step>`):
+
+```json
+{
+  "type": "subscription.validation",
+  "id": "sub_01a2….step_01a2…",
+  "step": { "id": "step_01a2…", "name": "CRM", "index": 2, "of": 3 },
+  "subscription": { "id": "sub_01a2…", "name": null, "requested_at": "2026-12-17T10:00:00Z" },
+  "api": { "id": "api_…", "name": "Payments", "version": "1.0.0" },
+  "plan": { "id": "plan_…", "name": "Contract" },
+  "application": { "id": "app_…", "name": "Shop", "metadata": {} },
+  "team": { "id": "team_…", "name": "Acme" },
+  "requester": { "id": "usr_…", "email": "ann@acme.com", "name": "Ann" },
+  "answers": { "usage": "A shop that sells books.", "metadata": { "contract": "C-42" }, "terms_accepted": true },
+  "callback_url": "https://portal.example.com/front/api/validations/callback/…",
+  "deadline": "2026-12-20T10:00:00Z"
+}
+```
+
+It answers `2xx` with `{"decision": "accept" | "reject", "message": "…"}` — accepting, it may give
+`"metadata"` (on the keys of the subscription), `"limits"` (its own rate limit and quotas, as
+`PUT …/overrides` takes them), `"name"` —, or `{"decision": "pending"}`: it decides later, and posts the same
+body to `callback_url` before the deadline — once. Anything else is an error, and the call is tried again.
 
 ## Term
 

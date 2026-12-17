@@ -280,6 +280,10 @@ answer the usage statement and the request form, accept the terms. The result de
 
 - **automatic**: the credentials are shown at once;
 - **manual**: waiting for a producer's review;
+- **in steps**: waiting for each [step](./concepts/plans.mdx#validation-in-steps) in turn — the application
+  says which one, by its name, and the request expires if it is not decided. An external validator decides
+  on a page of the portal, `/validate/<token>`, reached by the link of their email, without an account —
+  under maintenance too;
 - **paid**: waiting for the payment — **Pay** opens a Stripe Checkout, and the key comes once it is
   paid ([payments](./payments.mdx)); a plan with a term is paid once for it.
 
