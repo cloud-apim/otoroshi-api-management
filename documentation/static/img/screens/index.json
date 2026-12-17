@@ -676,7 +676,7 @@
   },
   {
     "file": "console-portal-chat-llm.png",
-    "title": "Developer portal — the LLM of its chat (an OpenAI-compatible endpoint, its key sealed and never given to the portal), and whether the consumers see what their AI calls cost",
+    "title": "The testers of an MCP server — the LLM of its chat on the portal: an OpenAI-compatible endpoint, its key sealed and never given to the portal",
     "chapter": "console-portal"
   },
   {

@@ -83,6 +83,7 @@ The same commands, three ways:
 | `apis deploy <ws> <api> [--snapshot n] [--dry-run]` | deploy the latest (or a given) snapshot; `--dry-run` prints the catalogue and gateway diffs |
 | `apis undeploy <ws> <api>` | stop serving the API: its `Api` is disabled on the gateway, its subscriptions and keys kept |
 | `apis placement <ws> <api> [--categories a,b] [--featured true\|false]` | where the API stands in the catalogue of the portal, for all its versions |
+| `apis testers <ws> <api> [--chat-url u [--chat-model m] [--chat-key k] \| --no-chat]` | how the portal tries the API: the LLM of the chat of an MCP server (its key read from `APIM_CHAT_KEY` when `--chat-key` is not given) |
 | `apis reviews <ws> <api>` | the reviews of its consumers, the hidden ones too |
 | `announcements list\|show\|publish\|delete <ws> <api> [<id>]` | the [announcements](../concepts/apis-and-versions.mdx#announcements) of an api; `publish --title t [-f text.md] [--quiet]`, its subscribers told unless `--quiet` |
 | `apis snapshots <ws> <api>` | the snapshot history |

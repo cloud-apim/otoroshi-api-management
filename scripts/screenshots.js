@@ -871,11 +871,10 @@ chapter('console-portal', async (page) => {
     await go(page, `${W}/portal/teams/${shared.id}`);
     await shot(page, 'console-portal-team', 'Developer portal — a team of the portal: its members and their roles, who sees its secrets, an invitation waiting; an administrator does what its owners do', { full: false });
   }
-  // the LLM of the chat of the portal, for the MCP servers: the default workspace's
+  // the LLM of the chat of an MCP server, set on the API: Platform tools'
   if (typed.mcp) {
-    await go(page, `${W}/portal/settings`);
-    await scrollTo(page, 'LLM of the chat');
-    await shot(page, 'console-portal-chat-llm', 'Developer portal — the LLM of its chat (an OpenAI-compatible endpoint, its key sealed and never given to the portal), and whether the consumers see what their AI calls cost', { full: false });
+    await go(page, `${W}/apis/${typed.mcp.id}/testers`);
+    await shot(page, 'console-portal-chat-llm', 'The testers of an MCP server — the LLM of its chat on the portal: an OpenAI-compatible endpoint, its key sealed and never given to the portal', { full: false });
   }
   await go(page, `${D}/versions/1`);
   await editors(page);
@@ -1168,7 +1167,7 @@ chapter('portal-extensions', async (page) => {
     await say('What is the forecast in Lyon', 'answered');
     await page.waitForSelector('.pt-app-host iframe', { timeout: 15000 }).catch(() => console.warn('    ! no app shown'));
     await sleep(1500);
-    await shot(page, 'portal-mcp-chat', 'Portal — the chat of an MCP server: the LLM of the portal asks for a tool, the browser calls it on the server with the subscription, the app of the tool shows its result (MCP Apps), the LLM answers', { full: false });
+    await shot(page, 'portal-mcp-chat', 'Portal — the chat of an MCP server: its LLM asks for a tool, the browser calls it on the server with the subscription, the app of the tool shows its result (MCP Apps), the LLM answers', { full: false });
   }
   if (shop?.id) {
     await go(page, `${P}/apis/shop-events`);

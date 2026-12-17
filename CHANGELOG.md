@@ -100,6 +100,10 @@ The notes of each release: the section of a version is the body of its GitHub re
   application: accepted, its subscription is granted. Told both ways, in the console and on the portal;
   the admin API (`…/access-requests`, `…/apis/<api>/access`), the CLI (`otoroshi-apim access …`); audited,
   sent to the webhooks, in the export of a workspace. Nothing reaches the gateway.
+- **The LLM of the chat set on each MCP server** (#25), no longer on the portal: on the API, **Portal ›
+  Testers › LLM of the chat** — its base url, its model, its key, sealed —, applied at once, kept by a new
+  version, carried by the export of a workspace; `GET PUT …/apis/<api>/testers`, `otoroshi-apim apis
+  testers`. Two servers of a portal may talk to two different models.
 
 ### Upgrades
 
@@ -109,6 +113,9 @@ The notes of each release: the section of a version is the body of its GitHub re
   accounts made before are taken as they are.
 - **Without a transport, the notifications a workspace sends by email are kept** in Global settings ›
   Email, no longer skipped.
+- **The LLM of the chat of a portal is dropped** (#25): the MCP servers have no chat until their team gives
+  each one its LLM, on the API (**Portal › Testers**, `PUT …/apis/<api>/testers`, `otoroshi-apim apis
+  testers`). `portal.playground` is no longer read nor kept on a workspace.
 - **On the portal, adding a person to a team invites them**: `POST …/front/api/teams/<team>/members`
   makes an invitation, accepted with `POST …/front/api/teams/invitations/<id>/accept`. The teams made
   before keep their members, every member seeing the secrets as before; their makers are their owners.

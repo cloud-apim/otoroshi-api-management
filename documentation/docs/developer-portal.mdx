@@ -168,14 +168,13 @@ subscriptions.
 
 - **AI inference**: the visitor talks to the models of the API — a model picked among the ones it
   lists, its default one otherwise, a system prompt —, through the gateway, its plan and its quotas.
-- **MCP server**: the **LLM of the portal** answers, and asks for the tools of the server when it
-  needs them; the browser calls them on the server with the subscription, gives the LLM what they
-  answered, and shows each call — its arguments, its result. The LLM of the portal is an
-  OpenAI-compatible endpoint its administrators give it — **Developer portal › Settings › LLM of the
-  chat**: its base url, its model, its key; an AI API of the workspace will do —; its key stays in the
-  product, which adds it to each completion (`POST …/apis/<api>/playground/chat`, for a consumer
-  signed in with an active subscription to the API, nothing kept). Without one, the MCP servers have
-  no chat.
+- **MCP server**: the **LLM of the server** answers, and asks for its tools when it needs them; the
+  browser calls them on the server with the subscription, gives the LLM what they answered, and shows
+  each call — its arguments, its result. The LLM is an OpenAI-compatible endpoint the team of the API
+  gives it — on the API, **Portal › Testers › LLM of the chat**: its base url, its model, its key; an AI
+  API of the workspace will do —; its key stays in the product, which adds it to each completion
+  (`POST …/apis/<api>/playground/chat`, for a consumer signed in with an active subscription to the
+  API, nothing kept). Without one, the server has no chat.
 
 ## Maintenance
 

@@ -59,7 +59,7 @@ the APIs you create are reachable as `http://<domain>:8080`.
   (`docker/fake-openai.js`, `http://fake-openai:8080/v1` in the compose network,
   http://localhost:8091/v1 from the host) — no model behind it, no call outside: it repeats what it is
   told, calls the tool a message names when it is offered tools, then says what the tool answered.
-  The demo makes it the provider of the AI API *Assistant* and the LLM of the chat of the portal.
+  The demo makes it the provider of the AI API *Assistant* and the LLM of the chat of its MCP server *Platform tools*.
 
 :::tip Why the product runs inside Docker
 The data exporter of Otoroshi must reach the ingester: inside the compose network it reaches
