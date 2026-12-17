@@ -122,8 +122,17 @@ export async function exportWorkspace(workspace, { passphrase = null } = {}) {
       acl: a.acl,
       // listed on request: the teams that obtained the access, to the API and to its plans
       ...(a.authorized_teams?.api?.length || Object.keys(a.authorized_teams?.plans || {}).length ? { authorized_teams: a.authorized_teams } : {}),
-      // its testers on the portal: the LLM of its chat, its key sealed with the passphrase of the export
-      ...(a.testers?.chat ? { testers: { ...a.testers, chat: { ...a.testers.chat, apiKey: reveal(a.testers.chat.apiKey) } } } : {}),
+      // its testers on the portal: the LLM of its chat, its test key — their secrets sealed with the passphrase
+      // of the export
+      ...(a.testers?.chat || a.testers?.test_key
+        ? {
+            testers: {
+              ...a.testers,
+              ...(a.testers.chat ? { chat: { ...a.testers.chat, apiKey: reveal(a.testers.chat.apiKey) } } : {}),
+              ...(a.testers.test_key ? { test_key: { ...a.testers.test_key, client_secret: reveal(a.testers.test_key.client_secret) } } : {}),
+            },
+          }
+        : {}),
       lifecycle: a.lifecycle,
       previous_version_id: a.previous_version_id,
       managed_by: a.managed_by,
@@ -422,8 +431,13 @@ export async function importWorkspace(ctx, ws, input) {
       const was = (await tx`select draft from apis where id = ${a.id}`)[0];
       const draft = draftSecrets(normalizeDraft(a.draft), reveal, was?.draft);
       const wasTesters = (await tx`select testers from apis where id = ${a.id}`)[0]?.testers || {};
-      const chatKey = a.testers?.chat ? reveal(a.testers.chat.apiKey, wasTesters.chat?.apiKey ? open(wasTesters.chat.apiKey) : '') : '';
-      const testers = a.testers?.chat ? { ...a.testers, chat: { ...a.testers.chat, apiKey: chatKey ? seal(chatKey) : '' } } : a.testers || {};
+      const sealedAgain = (v, was) => {
+        const plain = reveal(v, was ? open(was) : '');
+        return plain ? seal(plain) : '';
+      };
+      const testers = { ...(a.testers || {}) };
+      if (testers.chat) testers.chat = { ...testers.chat, apiKey: sealedAgain(testers.chat.apiKey, wasTesters.chat?.apiKey) };
+      if (testers.test_key) testers.test_key = { ...testers.test_key, client_secret: sealedAgain(testers.test_key.client_secret, wasTesters.test_key?.client_secret) };
       await tx`insert into apis (id, workspace_id, team_id, slug, name, version, description, tags, visibility, acl, lifecycle, previous_version_id, draft, metadata, categories, featured, managed_by, draft_updated_by, authorized_teams, testers)
         values (${a.id}, ${ws.id}, ${a.team_id || null}, ${a.slug}, ${a.name}, ${a.version}, ${a.description || ''}, ${a.tags || []}, ${a.visibility || 'public'},
           ${a.acl || []}, ${a.lifecycle || 'created'}, ${a.previous_version_id || null}, ${draft}, ${a.metadata || {}}, ${a.categories || []}, ${!!a.featured},

@@ -108,9 +108,11 @@ ${SETUP_HELP}
   apis deploy <ws> <api> [--snapshot n] [--dry-run]
   apis undeploy <ws> <api>
   apis placement <ws> <api> [--categories a,b] [--featured true|false]   where it stands in the catalogue
-  apis testers <ws> <api> [--chat-url u [--chat-model m] [--chat-key k] | --no-chat]
-                                       how the portal tries it: the LLM of the chat of an MCP server (its key
-                                       sealed, APIM_CHAT_KEY read when --chat-key is not given)
+  apis testers <ws> <api> [--test-client-id id [--test-client-secret s] [--test-audience everyone|signed_in] | --no-test-key]
+                         [--chat-url u [--chat-model m] [--chat-key k] | --no-chat]
+                                       how the portal tries it: its test key, sent by the testers for whoever tries
+                                       without a subscription; the LLM of the chat of an MCP server (secrets sealed,
+                                       APIM_TEST_CLIENT_SECRET and APIM_CHAT_KEY read when not given)
   apis reviews <ws> <api>              the reviews of its consumers, the hidden ones too
   announcements list <ws> <api>        the announcements of an api, across its versions
   announcements publish <ws> <api> --title t [-f text.md] [--quiet]
@@ -721,9 +723,14 @@ async function main() {
           const body = {};
           if (flags['no-chat'] || flags.chat === false) body.chat = null;
           else if (flags['chat-url']) body.chat = { url: flags['chat-url'], model: flags['chat-model'] || '', apiKey: flags['chat-key'] || process.env.APIM_CHAT_KEY || '' };
+          if (flags['no-test-key']) body.test_key = null;
+          else if (flags['test-client-id'])
+            body.test_key = { client_id: flags['test-client-id'], client_secret: flags['test-client-secret'] || process.env.APIM_TEST_CLIENT_SECRET || '', audience: flags['test-audience'] || 'everyone' };
           const t = Object.keys(body).length ? await call('PUT', T, body) : await call('GET', T);
           if (OUTPUT !== 'table') return print(t);
-          return console.log(t.chat ? `chat: ${t.chat.url}${t.chat.model ? ` (${t.chat.model})` : ''}${t.chat.apiKey ? `, key ${t.chat.apiKey}` : ''}` : t.type === 'mcp' ? 'chat: none' : 'nothing to set');
+          console.log(t.test_key ? `test key: ${t.test_key.client_id}, for ${t.test_key.audience === 'everyone' ? 'everyone' : 'the people signed in'}` : 'test key: none');
+          if (t.type === 'mcp') console.log(t.chat ? `chat: ${t.chat.url}${t.chat.model ? ` (${t.chat.model})` : ''}${t.chat.apiKey ? `, key ${t.chat.apiKey}` : ''}` : 'chat: none');
+          return;
         }
         case 'reviews': {
           const r = await call('GET', `${ws(w)}/apis/${need(api, '<api>')}/reviews`);

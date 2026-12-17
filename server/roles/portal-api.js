@@ -378,11 +378,12 @@ r.get('/apis/:api', async ({ ctx, params }) => {
   const view = await apiView(entry, { full: true, sig: await signals(ctx) });
   const versions = (await catalogue(ctx)).filter((e) => e.row.slug === entry.row.slug).map((e) => ({ id: e.row.id, version: e.row.content.api.version, lifecycle: e.row.lifecycle }));
   const announced = (await db`select count(*)::int as n from api_announcements where workspace_id = ${ctx.workspace.id} and api_slug = ${entry.row.slug}`)[0].n;
-  // the chat of an MCP server: whether it has an LLM, and its model — never its url nor its key
+  // the chat of an MCP server: whether it has an LLM, and its model — never its url nor its key; whether the
+  // reader may try with the test key of the API — never the key
   const [row] = await db`select testers from apis where id = ${entry.row.id}`;
   const chat = row?.testers?.chat?.url ? { model: row.testers.chat.model || null } : null;
   // listed on request: subscribing needs the access a team asks for
-  return { ...view, versions, announcements_count: announced, on_request: entry.row.content.api.visibility === 'semi_public', chat };
+  return { ...view, versions, announcements_count: announced, on_request: entry.row.content.api.visibility === 'semi_public', chat, test_key: testers.offersTestKey(row || {}, ctx) };
 });
 
 // the announcements of an api, across its versions, to whoever can see the api: the most recent first
@@ -640,14 +641,20 @@ const mySub = async (ctx, id) => {
 // with the subscription chosen. For a consumer signed in, with an active subscription to the api.
 const PLAYGROUND_FIELDS = ['messages', 'tools', 'tool_choice', 'temperature', 'max_tokens'];
 r.post('/apis/:api/playground/chat', async ({ ctx, params, body }) => {
-  requireUser(ctx);
   const entry = await findEntry(ctx, params.api);
   const [row] = await db`select testers, draft from apis where id = ${entry.row.id}`;
+  // with the test key of the API, for whom it is offered; with a subscription of the reader otherwise
+  const withTestKey = body?.subscription_id === testers.TEST_KEY;
+  if (withTestKey) {
+    if (!testers.offersTestKey(row, ctx)) throw ctx.user ? forbidden('this api offers you no test key') : unauthorized('please sign in');
+  } else requireUser(ctx);
   const conf = testers.chatConf(row);
   if (!conf) throw notFound('this MCP server has no LLM for its chat');
-  const sub = await mySub(ctx, body?.subscription_id);
-  if (sub.api_id !== entry.row.id) throw badRequest('this subscription is not to this api');
-  if (sub.status !== 'active') throw badRequest('this subscription is not active');
+  if (!withTestKey) {
+    const sub = await mySub(ctx, body?.subscription_id);
+    if (sub.api_id !== entry.row.id) throw badRequest('this subscription is not to this api');
+    if (sub.status !== 'active') throw badRequest('this subscription is not active');
+  }
   if (!Array.isArray(body.messages) || !body.messages.length || body.messages.length > 200) throw badRequest('messages: the conversation, 1 to 200 messages');
   const payload = Object.fromEntries(PLAYGROUND_FIELDS.filter((k) => body[k] !== undefined).map((k) => [k, body[k]]));
   if (conf.model) payload.model = conf.model;
@@ -721,7 +728,13 @@ r.post('/apis/:api/test', async ({ ctx, params, body }) => {
   const headers = {};
   for (const [k, v] of Object.entries(body.headers || {})) if (!['host', 'cookie'].includes(k.toLowerCase())) headers[k] = String(v);
   headers.host = await resolveLocal(draft.entrypoint.domain);
-  if (body.subscription_id) {
+  // the test key of the API, for whom it is offered: sent by the portal, never shown
+  if (body.subscription_id === testers.TEST_KEY) {
+    const [row] = await db`select testers from apis where id = ${entry.row.id}`;
+    const key = testers.testKeyFor(row, ctx);
+    if (!key) throw ctx.user ? forbidden('this api offers you no test key') : unauthorized('please sign in');
+    headers.authorization = 'Basic ' + Buffer.from(`${key.client_id}:${key.client_secret}`).toString('base64');
+  } else if (body.subscription_id) {
     const sub = await mySub(ctx, body.subscription_id);
     if (sub.api_id !== entry.row.id) throw badRequest('this subscription is not to this api');
     const cred = (await subscriptions.credentialsOf(sub.id)).find((c) => c.status === 'active');
@@ -1031,8 +1044,16 @@ export async function testProxy(req, ctx) {
     return new Response('invalid target', { status: 400 });
   }
   const list = await catalogue(ctx);
-  const hosts = new Set(await Promise.all(list.map((e) => resolveLocal(normalizeDraft(e.row.content.draft).entrypoint.domain))));
+  const hosts = new Map();
+  for (const e of list) hosts.set(await resolveLocal(normalizeDraft(e.row.content.draft).entrypoint.domain), e);
   if (!hosts.has(t.hostname)) return new Response(`host ${t.hostname} is not an api of this portal`, { status: 403 });
+  // `?with=test-key`: the test key of the API, for whom it is offered — sent by the portal, never shown
+  let testKey = null;
+  if (url.searchParams.get('with') === testers.TEST_KEY) {
+    const [row] = await db`select testers from apis where id = ${hosts.get(t.hostname).row.id}`;
+    testKey = testers.testKeyFor(row || {}, ctx);
+    if (!testKey) return new Response(JSON.stringify({ error: 'this api offers you no test key' }), { status: ctx.user ? 403 : 401, headers: { 'content-type': 'application/json' } });
+  }
   const gw = await gatewaySettings();
   const headers = new Headers();
   for (const [k, v] of req.headers) {
@@ -1041,6 +1062,10 @@ export async function testProxy(req, ctx) {
     headers.set(k, v);
   }
   headers.set('Host', t.host);
+  if (testKey) {
+    for (const k of ['authorization', 'otoroshi-client-id', 'otoroshi-client-secret']) headers.delete(k);
+    headers.set('authorization', 'Basic ' + Buffer.from(`${testKey.client_id}:${testKey.client_secret}`).toString('base64'));
+  }
   // the gateway is reached at its own address, with the api host header
   const upstream = `${gw.url}${t.pathname}${t.search}`;
   const body = ['GET', 'HEAD'].includes(req.method) ? undefined : await req.arrayBuffer();
