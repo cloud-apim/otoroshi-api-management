@@ -52,6 +52,7 @@ export const KIND_LABELS = () => ({
   'membership.accept': tr('a request to join accepted'),
   'membership.reject': tr('a request to join declined'),
   'team.invite': tr('an invitation to a team of the portal'),
+  'team.owner': tr('a team of the portal taken over, its last owner gone'),
   'application.move': tr('an application moved to another team'),
   'access.request': tr('a team that asks for the access to an API or a plan listed on request, or for a plan'),
   'access.accept': tr('a request for access accepted'),

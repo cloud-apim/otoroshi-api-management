@@ -17,6 +17,7 @@ import { Apps, AppDetail } from './pages/Apps.jsx';
 import { Messages } from './pages/Messages.jsx';
 import { Usage } from './pages/Usage.jsx';
 import { Teams } from './pages/Teams.jsx';
+import { Account } from './pages/Account.jsx';
 import { Page } from './pages/Page.jsx';
 
 export function App() {
@@ -233,6 +234,9 @@ function UserMenu() {
           {t('join.banner.action')}
         </MenuItem>
       )}
+      <MenuItem icon="user" onClick={() => navigate('/account')}>
+        {t('nav.account')}
+      </MenuItem>
       <MenuItem
         icon="logout"
         onClick={async () => {
@@ -396,6 +400,7 @@ function Shell() {
             ['/apps/:app', (p) => <AppDetail id={p.app} />],
             ['/usage', () => <Usage />],
             ['/teams', () => <Teams />],
+            ['/account', () => <Account />],
             ['/pages/:slug', (p) => <Page slug={p.slug} />],
           ]}
           fallback={

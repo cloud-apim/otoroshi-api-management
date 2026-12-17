@@ -3152,5 +3152,6 @@
   "client secret of the test key": "secret de la clé de test",
   "For anyone who sees the API, visitors without an account too": "Pour quiconque voit l’API, visiteurs sans compte compris",
   "For the people signed in to the portal": "Pour les personnes connectées au portail",
-  "who tries with the test key": "qui essaie avec la clé de test"
+  "who tries with the test key": "qui essaie avec la clé de test",
+  "a team of the portal taken over, its last owner gone": "une équipe du portail reprise, son dernier propriétaire parti"
 }
