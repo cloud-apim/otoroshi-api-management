@@ -6,6 +6,8 @@
 import { db, newId } from '../db/index.js';
 import { badRequest, conflict, forbidden, notFound } from '../http/router.js';
 import { hasAccess } from './access.js';
+import { stepsOf } from './steps.js';
+import * as workflow from './workflow.js';
 import { audit } from './audit.js';
 import { CREDENTIAL_KINDS, DEFAULT_REMINDERS, normalizeDraft, plansAreEquivalent, termEnd, termMs, termOf } from './model.js';
 import { enqueue, registerTaskHandler, PermanentError } from './tasks.js';
@@ -227,7 +229,11 @@ export async function requestSubscription(ctx, workspaceId, input) {
   // a paid plan is sold through the Stripe account the workspace linked
   if (paid && !offered && (config.payments.provider === 'off' || !(await db`select payments from workspaces where id = ${workspaceId}`)[0]?.payments?.account?.id))
     throw badRequest(`${plan.name} is a paid plan, and this portal does not sell its plans yet: its administrators link a Stripe account first`);
-  let status = plan.validation === 'manual' && !grant?.skipValidation ? 'pending' : paid && !offered ? 'pending_payment' : 'active';
+  // the steps of its validation, as the snapshot says them: the request keeps them (workflow.js); granted with its
+  // validation skipped, none
+  const steps = grant?.skipValidation ? [] : stepsOf(plan);
+  const process = workflow.newProcess(steps, plan.requestDays || 30);
+  let status = steps.length ? 'pending' : paid && !offered ? 'pending_payment' : 'active';
   // the application calls every api with its credential: this subscription shares it, unless another
   // one of the application already does on this api — it then gets a key of its own
   const shares = !!app.shared_credential && SHARED_CREDENTIAL_KINDS.includes(plan.auth.kind) && !(await sharesOn(app.id, api.id));
@@ -245,22 +251,23 @@ export async function requestSubscription(ctx, workspaceId, input) {
   };
   const dates = { created_at: now(), ...(status === 'active' ? { processed_at: now(), ...startDates({ request }) } : {}) };
   const rows = await db`insert into subscriptions (id, workspace_id, api_id, plan_id, application_id, auth_kind, status, request, dates,
-      payment, projection, requested_by, metadata, shares_credential, name)
+      payment, projection, requested_by, metadata, shares_credential, name, process)
     values (${id}, ${workspaceId}, ${api.id}, ${plan.id}, ${app.id}, ${plan.auth.kind}, ${status}, ${request}, ${dates},
       ${offered ? { status: 'offered', by: ctx.user?.email || null, at: now() } : paid ? { status: 'awaiting_payment', provider: plan.pricing.provider } : {}}, ${{ status: status === 'active' ? 'pending' : 'none' }},
-      ${ctx.user?.id || null}, ${metadata}, ${shares}, ${name}) returning *`;
+      ${ctx.user?.id || null}, ${metadata}, ${shares}, ${name}, ${process}) returning *`;
   await audit(ctx, {
     action: grant ? 'subscription.grant' : 'subscription.request',
     workspaceId,
     entityKind: 'subscription',
     entityId: id,
     summary: grant
-      ? `${ctx.user?.email || 'a producer'} granted ${app.name} ${api.name} ${api.version} / ${plan.name} (${status}${plan.validation === 'manual' ? (grant.skipValidation ? ', validation skipped' : ', to review') : ''}${paid ? (offered ? ', offered' : ', paid by the consumer') : ''})`
+      ? `${ctx.user?.email || 'a producer'} granted ${app.name} ${api.name} ${api.version} / ${plan.name} (${status}${stepsOf(plan).length ? (grant.skipValidation ? ', validation skipped' : ', to review') : ''}${paid ? (offered ? ', offered' : ', paid by the consumer') : ''})`
       : `${app.name} requested ${api.name} ${api.version} / ${plan.name} (${status})`,
   });
   if (status === 'active') await enqueue('sync_subscription', { subscription_id: id }, { dedupeKey: `sub:${id}` });
   const created = (await db`select * from subscriptions where id = ${id}`)[0];
-  if (status === 'pending') await notifyProducers(created, { kind: 'subscription.request', values: { usage: input.usage || '' } });
+  // its first step starts: the team of the API told, a validator asked, a system called
+  if (status === 'pending') await workflow.begin(created);
   // the team of the application is told, on its side
   if (grant) await notifyConsumer(created, { kind: 'subscription.grant', values: { status, note: grant.note } });
   return created;
@@ -286,7 +293,7 @@ async function subscriptionValues(sub) {
 
 // the team owning the application sees what happens to its subscriptions (systematic), in the language of
 // each of its members (notification-texts.js)
-async function notifyConsumer(sub, { kind, values = {}, data = {} }) {
+export async function notifyConsumer(sub, { kind, values = {}, data = {} }) {
   const app = (await db`select a.team_id, a.name, t.side from applications a join teams t on t.id = a.team_id where a.id = ${sub.application_id}`)[0];
   if (!app) return;
   // the application of a team of the console is told in the console
@@ -304,34 +311,47 @@ async function notifyConsumer(sub, { kind, values = {}, data = {} }) {
 
 // the producers of the api see what they have to decide: its team, or the administrators of the
 // workspace for an api of no team
-async function notifyProducers(sub, { kind, values = {}, data = {} }) {
+export async function notifyProducers(sub, { kind, values = {}, data = {} }) {
   const api = (await db`select team_id, name, version from apis where id = ${sub.api_id}`)[0];
   if (!api) return;
   await notifyApiTeam(api.team_id, { workspaceId: sub.workspace_id, face: 'console', kind, values: { ...(await subscriptionValues(sub)), ...values }, link: `/subscriptions?open=${sub.id}`, data: { subscription_id: sub.id, ...data } });
 }
 
-export async function acceptSubscription(ctx, sub, { message = '' } = {}) {
+// A producer decides the step the request waits at: the review of the team — or, in its place, a validator or a
+// system (workflow.js). Accepting, they may give it limits of its own, metadata on its keys, a name
+export async function acceptSubscription(ctx, sub, { message = '', own_metadata, overrides, name } = {}) {
   if (sub.status !== 'pending') throw badRequest(`a ${sub.status} subscription cannot be accepted`);
   // an end date set while pending runs from the acceptance: past already, the subscription expires
   if (sub.dates?.ending_at && new Date(sub.dates.ending_at).getTime() <= Date.now()) throw badRequest('its end date has passed: move it before accepting');
+  const given = { ...(own_metadata ? { metadata: own_metadata } : {}), ...(overrides ? { limits: overrides } : {}), ...(name ? { name } : {}) };
+  return workflow.decideStep(ctx, sub, { accept: true, message, given });
+}
+
+export async function rejectSubscription(ctx, sub, { message = '' } = {}) {
+  if (sub.status !== 'pending') throw badRequest(`a ${sub.status} subscription cannot be rejected`);
+  return workflow.decideStep(ctx, sub, { accept: false, message });
+}
+
+// its last step said yes: accepted — paid, it waits for its payment
+export async function finishAccept(ctx, sub, { message = '', by = ctx.user?.email || null } = {}) {
   const api = (await db`select * from apis where id = ${sub.api_id}`)[0];
   const { plan } = await findPlan(api, sub.plan_id);
   const paid = plan.pricing?.kind === 'paid';
   return setStatus(ctx, sub, paid ? 'pending_payment' : 'active', {
-    review: { decision: 'accepted', by: ctx.user?.email, at: now(), message },
+    review: { decision: 'accepted', by, at: now(), message },
     datesPatch: { processed_at: now(), ...(paid ? {} : startDates(sub)) },
     action: 'subscription.accept',
     summary: `subscription ${sub.id} accepted${message ? `: ${message}` : ''}`,
   });
 }
 
-export async function rejectSubscription(ctx, sub, { message = '' } = {}) {
-  if (sub.status !== 'pending') throw badRequest(`a ${sub.status} subscription cannot be rejected`);
+// a step said no — or the request expired: closed with its message
+export async function finishReject(ctx, sub, { message = '', by = ctx.user?.email || null, step = null, expired = false } = {}) {
   return setStatus(ctx, sub, 'rejected', {
-    review: { decision: 'rejected', by: ctx.user?.email, at: now(), message },
+    review: { decision: expired ? 'expired' : 'rejected', by, at: now(), message, ...(step ? { step } : {}) },
     datesPatch: { processed_at: now() },
     action: 'subscription.reject',
-    summary: `subscription ${sub.id} rejected${message ? `: ${message}` : ''}`,
+    summary: `subscription ${sub.id} ${expired ? 'expired before it was decided' : 'rejected'}${step ? ` at ${step}` : ''}${message ? `: ${message}` : ''}`,
   });
 }
 

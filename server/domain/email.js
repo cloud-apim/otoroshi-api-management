@@ -52,6 +52,7 @@ export const EMAIL_KINDS = {
     'subscription.transfer.payment',
     'subscription.transfer.consent',
     'subscription.transfer.decline',
+    'subscription.step',
     'api.announcement',
     'api.deprecated',
     'api.archived',
@@ -64,7 +65,7 @@ export const EMAIL_KINDS = {
     'access.accept',
     'access.reject',
   ],
-  console: ['application.move', 'access.request', 'subscription.request', 'subscription.grant', 'subscription.renew.request', 'subscription.transfer.request', 'subscription.transfer.decline', 'pin.behind', 'webhook.failing', 'webhook.disabled', 'message.received', 'membership.request'],
+  console: ['application.move', 'access.request', 'subscription.request', 'subscription.step.failed', 'subscription.grant', 'subscription.renew.request', 'subscription.transfer.request', 'subscription.transfer.decline', 'pin.behind', 'webhook.failing', 'webhook.disabled', 'message.received', 'membership.request'],
 };
 
 const env = process.env;

@@ -441,7 +441,9 @@ async function handlePortal(req, url, server) {
     }
     checkCsrf(req);
     // under maintenance: what the portal is — its message — and nothing else, but for its administrators
-    if (maintenance && !(path === '/portal' && req.method === 'GET') && !(await administers(user))) return closed();
+    // the decisions on a request — an external validator, a third-party system calling back — are taken under
+    // maintenance too: their links and their deadlines run meanwhile
+    if (maintenance && !(path === '/portal' && req.method === 'GET') && !path.startsWith('/validations/') && !(await administers(user))) return closed();
     return dispatch(portalRouter, req, path, ctx);
   }
   return spaIndex('portal', { workspace: ws.slug, base, exposure: currentForm().kind }, { csp: portalCsp(ws) });
@@ -565,6 +567,9 @@ async function start() {
     worker('payment_reconciliation', config.payments.reconcileMs, () => billing.reconcile());
     const { deliverAll } = await import('./domain/auditExport.js');
     worker('audit_export', 5000, deliverAll);
+    // the validation of the requests in steps: the third-party systems called again, the deadlines, the requests expired
+    const workflow = await import('./domain/workflow.js');
+    worker('validation', 15000, workflow.validationSweep, { firstMs: 10000 });
     // the outgoing webhooks: the new events of the trail fanned out, what is due sent
     const { runWebhooks } = await import('./domain/webhooks.js');
     worker('webhooks', 2000, runWebhooks);

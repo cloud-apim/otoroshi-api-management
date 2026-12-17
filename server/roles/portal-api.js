@@ -39,6 +39,7 @@ import * as teams from '../domain/teams.js';
 import * as access from '../domain/access.js';
 import * as testers from '../domain/testers.js';
 import * as leaving from '../domain/leaving.js';
+import * as workflow from '../domain/workflow.js';
 import { followComputed } from '../domain/subscription-fields.js';
 import { changedPaths } from '../domain/field-rules.js';
 import { portalAuth } from '../auth/settings.js';
@@ -262,6 +263,12 @@ r.get('/me', async ({ ctx }) => {
   const teams = await identity.listTeams(ctx.workspace.id, ctx.user.id);
   return { user: identity.publicUser(ctx.user), role: ctx.role, teams };
 });
+
+// An external validator of a request, by the signed link of their email — no account: what they decide on, then
+// their decision. A third-party system that answered later calls back with its own
+r.get('/validations/:token', async ({ ctx, params }) => workflow.validatorView(ctx.workspace.id, params.token));
+r.post('/validations/:token', async ({ ctx, params, body }) => workflow.validatorDecides(ctx.workspace.id, params.token, { accept: body?.decision === 'accept', message: body?.message }));
+r.post('/validations/callback/:token', async ({ params, body }) => workflow.callback(params.token, body || {}));
 
 // leaving this portal, the account with its last membership: what goes first, then done — the password asked
 // again (a recent sign-in for an account of an identity provider)

@@ -9,6 +9,8 @@ import * as identity from '../domain/identity.js';
 import * as teams from '../domain/teams.js';
 import * as access from '../domain/access.js';
 import * as testers from '../domain/testers.js';
+import * as decisionEndpoints from '../domain/decision-endpoints.js';
+import * as workflow from '../domain/workflow.js';
 import * as portalDesign from '../domain/portal-design.js';
 import * as apis from '../domain/apis.js';
 import * as deployments from '../domain/deployments.js';
@@ -810,6 +812,39 @@ r.post('/workspaces/:ws/conversations/:conversation/close', async ({ ctx, params
 r.post('/workspaces/:ws/conversations/:conversation/reopen', async ({ ctx, params }) => {
   const c = await ws(ctx, params, ['admin', 'producer']);
   return messages.setStatus(c, await conversationOf(c, params), 'open');
+});
+
+// the decision endpoints of a workspace: the third-party systems the validation of a plan asks over HTTP, their
+// requests signed as the webhooks — read by its producers (to name one in a step), managed by its administrators
+const decisionOf = async (c, params) => decisionEndpoints.getEndpoint(c.workspace.id, params.endpoint);
+r.get('/workspaces/:ws/decision-endpoints', async ({ ctx, params }) => {
+  const c = await ws(ctx, params, ['admin', 'producer']);
+  return decisionEndpoints.listEndpoints(c.workspace.id);
+});
+r.post('/workspaces/:ws/decision-endpoints', async ({ ctx, params, body }) => {
+  const c = await ws(ctx, params, ['admin']);
+  return decisionEndpoints.createEndpoint(c, c.workspace.id, body || {});
+});
+r.get('/workspaces/:ws/decision-endpoints/:endpoint', async ({ ctx, params }) => {
+  const c = await ws(ctx, params, ['admin', 'producer']);
+  return decisionEndpoints.showEndpoint(await decisionOf(c, params));
+});
+r.put('/workspaces/:ws/decision-endpoints/:endpoint', async ({ ctx, params, body }) => {
+  const c = await ws(ctx, params, ['admin']);
+  return decisionEndpoints.updateEndpoint(c, await decisionOf(c, params), body || {});
+});
+r.delete('/workspaces/:ws/decision-endpoints/:endpoint', async ({ ctx, params }) => {
+  const c = await ws(ctx, params, ['admin']);
+  await decisionEndpoints.deleteEndpoint(c, await decisionOf(c, params));
+  return { deleted: true };
+});
+r.post('/workspaces/:ws/decision-endpoints/:endpoint/secret', async ({ ctx, params }) => {
+  const c = await ws(ctx, params, ['admin']);
+  return decisionEndpoints.revealSecret(c, await decisionOf(c, params));
+});
+r.post('/workspaces/:ws/decision-endpoints/:endpoint/rotate', async ({ ctx, params }) => {
+  const c = await ws(ctx, params, ['admin']);
+  return decisionEndpoints.rotateSecret(c, await decisionOf(c, params));
 });
 
 // the outgoing webhooks of a workspace: its events sent to endpoints, signed, retried, replayed — an
@@ -1880,6 +1915,8 @@ const subAction = (fn) => async ({ ctx, params, body, query }) => {
 
 r.post('/workspaces/:ws/subscriptions/:sub/accept', subAction((c, s, b) => subscriptions.acceptSubscription(c, s, b)));
 r.post('/workspaces/:ws/subscriptions/:sub/reject', subAction((c, s, b) => subscriptions.rejectSubscription(c, s, b)));
+// the step a request waits at run again: a third-party system called again, the links of the validators sent anew
+r.post('/workspaces/:ws/subscriptions/:sub/step/retry', subAction((c, s) => workflow.retryStep(c, s)));
 r.post('/workspaces/:ws/subscriptions/:sub/suspend', subAction((c, s, b) => subscriptions.suspendSubscription(c, s, { message: b?.message || '' })));
 // the name of a subscription, its consumer's — Production key, CI —: the team of its application, or an
 // administrator; { "name": null } for none

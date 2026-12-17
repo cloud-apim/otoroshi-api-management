@@ -1059,6 +1059,43 @@ update workspaces set portal = portal - 'playground' where portal ? 'playground'
 alter table team_members add column joined_at timestamptz not null default now();
 `,
   },
+  {
+    version: '0047_validation_steps',
+    sql: `
+-- the validation of a request in steps (steps.js, workflow.js): the steps of the snapshot it was made on, where it
+-- stands, what each step said
+alter table subscriptions add column process jsonb;
+create index subscriptions_process on subscriptions (status) where process is not null;
+-- the third-party systems the validation of a plan asks over HTTP: an url of the workspace, a secret that signs
+-- the requests as the webhooks do (sealed)
+create table decision_endpoints (
+  id text primary key,
+  workspace_id text not null references workspaces(id) on delete cascade,
+  name text not null,
+  url text not null,
+  secret text not null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index decision_endpoints_ws on decision_endpoints (workspace_id, name);
+-- the signed links of a step: one per external validator by email, one for the answer of a third-party system
+-- that answers later; by the hash of its token, used once, until it expires
+create table validation_links (
+  id text primary key,
+  subscription_id text not null references subscriptions(id) on delete cascade,
+  step_id text not null,
+  kind text not null check (kind in ('email', 'callback')),
+  email text,
+  token_hash text not null unique,
+  expires_at timestamptz not null,
+  used_at timestamptz,
+  decision text,
+  message text not null default '',
+  created_at timestamptz not null default now()
+);
+create index validation_links_sub on validation_links (subscription_id, step_id);
+`,
+  },
 ];
 
 export const analyticsMigrations = [

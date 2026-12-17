@@ -24,6 +24,7 @@ const en = {
   }),
   'subscription.accept': (v) => ({ title: `${at(v)}${v.plan}: ${v.status === 'pending_payment' ? 'accepted, to pay' : 'accepted'}`, body: v.message || '' }),
   'subscription.reject': (v) => ({ title: `${at(v)}${v.plan}: rejected`, body: v.message || '' }),
+  'subscription.step': (v) => ({ title: `${at(v)}${v.plan}: ${v.step} accepted`, body: `It now waits for ${v.next}.${v.message ? ` ${v.message}` : ''}` }),
   'subscription.suspend': (v) => ({ title: `${at(v)}${v.plan}: suspended`, body: v.message || '' }),
   'subscription.resume': (v) => ({ title: `${at(v)}${v.plan}: resumed`, body: v.message || '' }),
   'subscription.close': (v) => ({ title: `${at(v)}${v.plan}: closed`, body: v.message || '' }),
@@ -46,6 +47,7 @@ const en = {
   'subscription.transfer.decline': (v) => ({ title: v.by === 'consumer' ? `${v.api ? `${v.api} — ` : ''}${v.application}: move to ${v.to_plan} declined by the consumer` : `${at(v)}move to ${v.to_plan} declined`, body: v.message || '' }),
   // ---- the subscriptions, told to the team of their API
   'subscription.request': (v) => ({ title: `${v.api} — ${v.application} asks for ${v.plan}`, body: v.usage || '' }),
+  'subscription.step.failed': (v) => ({ title: `${v.api} — ${v.application}, ${v.plan}: ${v.step} failed`, body: `${v.error}. Run the step again, or decide in its place.` }),
   'subscription.renew.request': (v) => ({ title: `${v.api} — ${v.application} asks to renew ${v.plan}`, body: v.date ? `Until ${day(v.date, 'en')} if it is renewed now.` : '' }),
   'subscription.transfer.request': (v) => ({ title: `${v.api} — ${v.application} asks to move from ${v.from_plan} to ${v.to_plan}`, body: '' }),
   // ---- the APIs
@@ -93,6 +95,7 @@ const fr = {
   }),
   'subscription.accept': (v) => ({ title: `${at(v)}${v.plan} : ${v.status === 'pending_payment' ? 'acceptée, à payer' : 'acceptée'}`, body: v.message || '' }),
   'subscription.reject': (v) => ({ title: `${at(v)}${v.plan} : refusée`, body: v.message || '' }),
+  'subscription.step': (v) => ({ title: `${at(v)}${v.plan} : ${v.step} a accepté`, body: `Elle attend maintenant ${v.next}.${v.message ? ` ${v.message}` : ''}` }),
   'subscription.suspend': (v) => ({ title: `${at(v)}${v.plan} : suspendue`, body: v.message || '' }),
   'subscription.resume': (v) => ({ title: `${at(v)}${v.plan} : reprise`, body: v.message || '' }),
   'subscription.close': (v) => ({ title: `${at(v)}${v.plan} : close`, body: v.message || '' }),
@@ -114,6 +117,7 @@ const fr = {
   'subscription.transfer.consent': (v) => ({ title: `${at(v)}le passage au plan ${v.to_plan} attend votre accord`, body: list(v.reasons) ? `Le nouveau plan apporte ${list(v.reasons)}.` : '' }),
   'subscription.transfer.decline': (v) => ({ title: v.by === 'consumer' ? `${v.api ? `${v.api} — ` : ''}${v.application} : passage au plan ${v.to_plan} refusé par le consommateur` : `${at(v)}passage au plan ${v.to_plan} refusé`, body: v.message || '' }),
   'subscription.request': (v) => ({ title: `${v.api} — ${v.application} demande ${v.plan}`, body: v.usage || '' }),
+  'subscription.step.failed': (v) => ({ title: `${v.api} — ${v.application}, ${v.plan} : ${v.step} a échoué`, body: `${v.error}. Relancez l’étape, ou décidez à sa place.` }),
   'subscription.renew.request': (v) => ({ title: `${v.api} — ${v.application} demande à renouveler ${v.plan}`, body: v.date ? `Jusqu’au ${day(v.date, 'fr')} si elle est renouvelée maintenant.` : '' }),
   'subscription.transfer.request': (v) => ({ title: `${v.api} — ${v.application} demande à passer de ${v.from_plan} à ${v.to_plan}`, body: '' }),
   'api.announcement': (v) => ({ title: `${v.api} — ${v.title}`, body: v.excerpt || '' }),

@@ -140,6 +140,11 @@ const TEXTS = {
       lines: (p, v) => [`${v.by} invites you to join the team ${v.team} on ${p}, to share its applications and their keys.`, 'Create your account on the portal with this email address to accept it: the invitation waits for you in Teams.', `The invitation is valid for ${v.days} days. If you do not know this team, ignore this email: no account is created.`],
       action: 'Create my account',
     },
+    validation: {
+      subject: (p, v) => `A request to decide on ${p}: ${v.application}, ${v.plan} of ${v.api}`,
+      lines: (p, v) => [`${v.requester} asks, for the application ${v.application} of the team ${v.team}, the plan ${v.plan} of ${v.api} on ${p}.`, 'You are asked to accept or reject it: the request, its answers and who asks are on the page of the link — no account needed.', `The link is valid for ${v.days} days, and only once. If you do not expect this request, ignore this email.`],
+      action: 'Decide',
+    },
     footer: (p) => `You receive this email because this address was given on ${p}.`,
   },
   fr: {
@@ -169,6 +174,11 @@ const TEXTS = {
       lines: (p, v) => [`${v.by} vous invite à rejoindre l’équipe ${v.team} sur ${p}, pour partager ses applications et leurs clés.`, 'Créez votre compte sur le portail avec cette adresse email pour l’accepter : l’invitation vous attend dans Équipes.', `L’invitation est valable ${v.days} jours. Si vous ne connaissez pas cette équipe, ignorez cet email : aucun compte n’est créé.`],
       action: 'Créer mon compte',
     },
+    validation: {
+      subject: (p, v) => `Une demande à décider sur ${p} : ${v.application}, ${v.plan} de ${v.api}`,
+      lines: (p, v) => [`${v.requester} demande, pour l’application ${v.application} de l’équipe ${v.team}, le plan ${v.plan} de ${v.api} sur ${p}.`, 'Il vous est demandé de l’accepter ou de la refuser : la demande, ses réponses et qui la fait sont sur la page du lien — sans compte.', `Le lien est valable ${v.days} jours, et une seule fois. Si vous n’attendez pas cette demande, ignorez cet email.`],
+      action: 'Décider',
+    },
     footer: (p) => `Vous recevez cet email parce que cette adresse a été donnée sur ${p}.`,
   },
 };
@@ -196,13 +206,14 @@ ${links.map((l, i) => (i === 0 ? `<p style="margin:20px 0"><a href="${escapeHtml
 
 // The product's text of an email of an account, as a template of the emails of a portal (portal-emails.js):
 // its values as Markdoc variables — the portal, the team, who invites, the days —, its links as buttons
-const ACCOUNT_KEYS = { 'account.verify': 'verify', 'account.exists': 'exists', 'account.reset': 'reset', 'account.invite': 'invite' };
+const ACCOUNT_KEYS = { 'account.verify': 'verify', 'account.exists': 'exists', 'account.reset': 'reset', 'account.invite': 'invite', 'validation.ask': 'validation' };
 export function accountTemplate(lang, kind, { signup = false } = {}) {
   const t = textsOf(lang);
   const k = t[kind === 'account.invite' && signup ? 'inviteSignup' : ACCOUNT_KEYS[kind]];
   if (!k) return null;
   const P = '{% $portal %}';
-  const V = { by: '{% $by %}', team: '{% $team %}', days: '{% $days %}' };
+  // every value of the kind as its Markdoc variable
+  const V = new Proxy({}, { get: (_, k) => (typeof k === 'string' ? `{% $${k} %}` : undefined) });
   const buttons = [`{% button href=$link %}${k.action}{% /button %}`, ...(k.second ? [`{% button href=$second_link %}${k.second}{% /button %}`] : [])];
   return { subject: k.subject(P, V), lines: k.lines(P, V), action: k.action, body: [...k.lines(P, V), ...buttons].join('\n\n'), footer: t.footer(P) };
 }

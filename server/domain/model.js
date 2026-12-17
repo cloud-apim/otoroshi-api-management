@@ -4,6 +4,7 @@
 // are infrastructure; auth, rate limit, quota, resource filtering and visibility are the offer.
 
 import { newId } from '../db/index.js';
+import { VALIDATIONS, normalizeSteps, requestDays, stepProblems } from './steps.js';
 import { readCertificate } from './pki.js';
 import { fieldProblems, normalizeFieldDefs } from './field-rules.js';
 import YAML from 'yaml';
@@ -293,7 +294,11 @@ export function defaultPlan(overrides = {}) {
     visibility: 'public',
     acl: [],
     subscribable: true,
-    validation: 'auto', // auto | manual
+    // auto | manual | steps: the review of the team, an external validator by email, a third-party system over
+    // HTTP, in order (steps.js); a request not decided after requestDays expires
+    validation: 'auto',
+    steps: [],
+    requestDays: 30,
     terms: { enabled: false, url: '', pageSlug: '' },
     usageStatement: { enabled: false, required: false, prompt: 'What do you plan to build with this API?' },
     // free, or a price held by a payment provider. Frozen in the snapshot, never projected.
@@ -488,6 +493,9 @@ export function normalizeDraft(input = {}) {
     plan.selection = asArray(p.selection).map((c) => ({ path: String(c?.path || ''), value: c?.value ?? '' }));
     delete plan.selectionRule;
     plan.subscriptionFields = normalizeFieldDefs(p.subscriptionFields);
+    plan.validation = VALIDATIONS.includes(p.validation) ? p.validation : 'auto';
+    plan.steps = normalizeSteps(p.steps);
+    plan.requestDays = requestDays(p.requestDays);
     plan.order = p.order ?? i;
     return plan;
   });
@@ -514,6 +522,7 @@ export function validateDraft(draft) {
   for (const m of fieldProblems(d.subscriptionFields, 'the subscriptions of the api')) errors.push({ path: 'subscriptionFields', message: m });
   d.plans.forEach((p, i) => {
     for (const m of fieldProblems(p.subscriptionFields, `the subscriptions of plan "${p.name}"`)) errors.push({ path: `plans[${i}].subscriptionFields`, message: m });
+    for (const m of stepProblems(p)) errors.push({ path: `plans[${i}].steps`, message: m });
   });
   // an api that adopts routes of the gateway may have no resource, nor backend, of its own
   const adopts = d.adoptedRoutes.ids.length > 0;
