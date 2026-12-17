@@ -1,0 +1,375 @@
+<!doctype html>
+<!-- The teaser, 30 seconds of motion design: every layer is placed by render(t), a function of the time
+     only, so that scripts/video/teaser.js films it a frame at a time. Its screens and clips are those
+     teaser.js captured from the product (ASSETS); the cuts fall on the beats of the music (120 bpm). -->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1920px; height: 1080px; overflow: hidden; background: #050a1f; }
+  body { font-family: 'Adwaita Sans', 'Inter Variable', Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased; color: #fff; }
+  .layer { position: absolute; inset: 0; }
+  .scene { position: absolute; inset: 0; display: none; }
+  #bg { background: linear-gradient(135deg, #001a46, #24125e 55%, #301775); }
+  .blob { position: absolute; width: 1100px; height: 1100px; border-radius: 50%; filter: blur(40px); opacity: .55; }
+  #grid { background-image: linear-gradient(rgba(255,255,255,.045) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.045) 1px, transparent 1px); background-size: 64px 64px; mask-image: radial-gradient(ellipse at center, #000 35%, transparent 80%); }
+  .yellow { color: #ffc010; }
+  .kicker { font-size: 26px; font-weight: 800; letter-spacing: .24em; text-transform: uppercase; color: #ffc010; }
+  .title { font-weight: 900; letter-spacing: -.035em; line-height: .98; }
+  .title em { font-style: normal; color: #ffc010; }
+  .sub { font-size: 32px; font-weight: 500; color: rgba(255,255,255,.82); line-height: 1.35; }
+  .chip { display: inline-flex; align-items: center; gap: 12px; padding: 12px 24px; border-radius: 999px; background: rgba(255,255,255,.1); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.24); font-size: 26px; font-weight: 700; white-space: nowrap; }
+  .chip b { width: 12px; height: 12px; border-radius: 50%; background: #ffc010; display: inline-block; }
+  .mask { overflow: hidden; display: block; padding-bottom: .08em; }
+  .mask > span { display: inline-block; will-change: transform; }
+  /* a screen of the product, in the frame of a window */
+  .win { position: absolute; border-radius: 16px; overflow: hidden; background: #fff; box-shadow: 0 50px 120px rgba(0, 4, 30, .55), 0 0 0 1px rgba(255,255,255,.12); transform-origin: 50% 50%; will-change: transform; }
+  .win .bar { height: 40px; background: #eef1f6; display: flex; align-items: center; gap: 9px; padding: 0 18px; border-bottom: 1px solid #dde2ea; }
+  .win .bar i { width: 13px; height: 13px; border-radius: 50%; }
+  .win .bar i:nth-child(1) { background: #ff5f57; } .win .bar i:nth-child(2) { background: #febc2e; } .win .bar i:nth-child(3) { background: #28c840; }
+  .win .bar span { margin-left: 14px; font-size: 16px; font-weight: 600; color: #5b6478; }
+  .win img { display: block; width: 100%; }
+  .word { position: absolute; left: 0; right: 0; top: 50%; text-align: center; font-weight: 900; font-size: 210px; letter-spacing: -.045em; line-height: 1; transform: translateY(-50%); }
+  #wipe { position: absolute; top: -200px; bottom: -200px; width: 900px; background: #ffc010; transform: skewX(-18deg) translateX(-2600px); }
+  #wipe2 { position: absolute; top: -200px; bottom: -200px; width: 900px; background: #2a1670; transform: skewX(-18deg) translateX(-2600px); }
+  .rays { position: absolute; width: 1600px; height: 1600px; border-radius: 50%; background: repeating-conic-gradient(rgba(255,192,16,.13) 0 6deg, transparent 6deg 18deg); mask-image: radial-gradient(circle, #000 0, transparent 65%); }
+  .pill { position: absolute; display: inline-flex; align-items: center; gap: 16px; padding: 18px 30px; border-radius: 999px; background: #fff; color: #0b1020; font-size: 34px; font-weight: 800; box-shadow: 0 24px 60px rgba(0,0,0,.35); white-space: nowrap; }
+  .pill .ok { width: 44px; height: 44px; border-radius: 50%; background: #1f9d55; display: grid; place-items: center; color: #fff; font-size: 28px; }
+  .bar-track { position: absolute; height: 14px; border-radius: 7px; background: rgba(255,255,255,.15); overflow: hidden; }
+  .bar-fill { height: 100%; width: 0; border-radius: 7px; background: linear-gradient(90deg, #ffc010, #ffdd70); }
+  .steps { position: absolute; display: flex; gap: 0; font-size: 26px; font-weight: 700; color: rgba(255,255,255,.55); }
+  .steps span { width: 300px; text-align: center; }
+  .steps span.on { color: #fff; }
+  .num { position: absolute; font-size: 22px; font-weight: 800; letter-spacing: .2em; color: rgba(255,255,255,.5); }
+</style>
+</head>
+<body>
+<div class="layer" id="bg">
+  <div class="blob" id="blob1" style="background: radial-gradient(circle, #3a5bff, transparent 65%)"></div>
+  <div class="blob" id="blob2" style="background: radial-gradient(circle, #8a3dff, transparent 65%)"></div>
+  <div class="blob" id="blob3" style="background: radial-gradient(circle, #00a2ff, transparent 65%)"></div>
+</div>
+<div class="layer" id="grid"></div>
+
+<!-- 0 — the four words -->
+<div class="scene" id="s0">
+  <div class="word" id="w0">Design.</div>
+  <div class="word yellow" id="w1">Publish.</div>
+  <div class="word" id="w2">Subscribe.</div>
+  <div class="word yellow" id="w3">Observe.</div>
+  <div class="num" id="w-num" style="left: 80px; bottom: 70px;"></div>
+</div>
+
+<!-- 1 — the logo -->
+<div class="scene" id="s1">
+  <div class="rays" id="rays" style="left: 160px; top: -260px;"></div>
+  <img id="mascot1" style="position:absolute; left: 330px; top: 250px; width: 600px;">
+  <div style="position:absolute; left: 980px; top: 330px; width: 860px;">
+    <div class="title mask" style="font-size: 132px;"><span id="l1">Otoroshi</span></div>
+    <div class="title mask" style="font-size: 104px; color: #ffc010;"><span id="l2">API Management</span></div>
+    <div class="sub" id="l3" style="margin-top: 34px; font-size: 34px;">Console, developer portal and gateway — one product, open source.</div>
+  </div>
+</div>
+
+<!-- 2 — the console -->
+<div class="scene" id="s2">
+  <div style="position:absolute; left: 110px; top: 300px; width: 720px;">
+    <div class="kicker" id="c-k">The console</div>
+    <div class="title mask" style="font-size: 104px; margin-top: 22px;"><span id="c-t1">Design</span></div>
+    <div class="title mask" style="font-size: 104px;"><span id="c-t2">your <em>APIs</em></span></div>
+    <div style="display:flex; flex-direction: column; gap: 16px; margin-top: 40px; align-items: flex-start;">
+      <div class="chip" id="c-c1"><b></b>Drafts &amp; snapshots</div>
+      <div class="chip" id="c-c2"><b></b>OpenAPI contracts</div>
+      <div class="chip" id="c-c3"><b></b>Plans, quotas, approval</div>
+    </div>
+  </div>
+  <div class="win" id="c-w1" style="left: 860px; top: 150px; width: 1180px;"><div class="bar"><i></i><i></i><i></i><span>Console</span></div><img data-asset="console-api"></div>
+  <div class="win" id="c-w2" style="left: 1080px; top: 420px; width: 900px;"><div class="bar"><i></i><i></i><i></i><span>Console — a plan</span></div><img data-asset="console-plan"></div>
+</div>
+
+<!-- 3 — publish, deploy -->
+<div class="scene" id="s3">
+  <div style="position:absolute; left: 0; right: 0; top: 250px; text-align: center;">
+    <div class="title mask" style="font-size: 150px;"><span id="p-t">Publish. <em>Deploy.</em></span></div>
+  </div>
+  <div class="steps" id="p-steps" style="left: 510px; top: 520px;"><span>Draft</span><span>Snapshot</span><span>Gateway</span></div>
+  <div class="bar-track" style="left: 560px; top: 585px; width: 800px;"><div class="bar-fill" id="p-fill"></div></div>
+  <div class="pill" id="p-pill" style="left: 0; top: 690px;"><span class="ok">✓</span>Live on Otoroshi</div>
+</div>
+
+<!-- 4 — the portal -->
+<div class="scene" id="s4">
+  <div class="win" id="d-w2" style="left: 380px; top: 210px; width: 1160px;"><div class="bar"><i></i><i></i><i></i><span>Developer portal — the catalogue</span></div><img data-asset="portal-catalogue"></div>
+  <div class="win" id="d-w3" style="left: 380px; top: 210px; width: 1160px;"><div class="bar"><i></i><i></i><i></i><span>Developer portal — an application</span></div><img data-asset="portal-app"></div>
+  <div class="win" id="d-w1" style="left: 380px; top: 210px; width: 1160px;"><div class="bar"><i></i><i></i><i></i><span>Developer portal — in your brand</span></div><img data-asset="portal-themed"></div>
+  <div style="position:absolute; left: 0; right: 0; top: 70px; text-align: center;">
+    <div class="title mask" style="font-size: 92px;"><span id="d-t1">A portal developers <em>love</em></span></div>
+  </div>
+  <div style="position:absolute; left: 0; right: 0; top: 70px; text-align: center;">
+    <div class="title mask" style="font-size: 92px;"><span id="d-t2">Subscribe in <em>seconds</em></span></div>
+  </div>
+  <div class="pill" id="d-pill" style="left: 0; top: 860px;"><span class="ok">✓</span>Your API key is ready</div>
+</div>
+
+<!-- 5, 6, 7 — the AI APIs, the MCP servers, the events: a clip each -->
+<div class="scene" id="s5">
+  <div style="position:absolute; left: 110px; top: 330px; width: 640px;">
+    <div class="kicker" id="a-k">AI APIs</div>
+    <div class="title mask" style="font-size: 96px; margin-top: 22px;"><span id="a-t1">Chat with</span></div>
+    <div class="title mask" style="font-size: 96px;"><span id="a-t2">your <em>models</em></span></div>
+    <div class="sub" id="a-s" style="margin-top: 30px;">Tried on the portal, through the gateway — tokens, budgets and costs per subscription.</div>
+  </div>
+  <div class="win" id="a-w" style="left: 790px; top: 120px; width: 1040px;"><div class="bar"><i></i><i></i><i></i><span>Developer portal — chat</span></div><img data-clip="ai"></div>
+</div>
+<div class="scene" id="s6">
+  <div style="position:absolute; left: 110px; top: 330px; width: 640px;">
+    <div class="kicker" id="m-k">MCP servers</div>
+    <div class="title mask" style="font-size: 96px; margin-top: 22px;"><span id="m-t1">Tools your</span></div>
+    <div class="title mask" style="font-size: 96px;"><span id="m-t2"><em>agents</em> can use</span></div>
+    <div class="sub" id="m-s" style="margin-top: 30px;">Try them in a chat: the LLM calls the tools, MCP Apps show the results.</div>
+  </div>
+  <div class="win" id="m-w" style="left: 790px; top: 120px; width: 1040px;"><div class="bar"><i></i><i></i><i></i><span>Developer portal — MCP chat</span></div><img data-clip="mcp"></div>
+</div>
+<div class="scene" id="s7">
+  <div style="position:absolute; left: 110px; top: 360px; width: 640px;">
+    <div class="kicker" id="e-k">Event channels</div>
+    <div class="title mask" style="font-size: 110px; margin-top: 22px;"><span id="e-t">Events, <em>live</em></span></div>
+    <div class="sub" id="e-s" style="margin-top: 30px;">Publish, listen, stream — over plain HTTP.</div>
+  </div>
+  <div class="win" id="e-w" style="left: 790px; top: 120px; width: 1040px;"><div class="bar"><i></i><i></i><i></i><span>Developer portal — event channel</span></div><img data-clip="events"></div>
+</div>
+
+<!-- 8 — the analytics -->
+<div class="scene" id="s8">
+  <div class="win" id="o-w1" style="left: 90px; top: 250px; width: 900px;"><div class="bar"><i></i><i></i><i></i><span>Analytics of an API</span></div><img data-asset="console-analytics"></div>
+  <div class="win" id="o-w2" style="left: 930px; top: 210px; width: 900px;"><div class="bar"><i></i><i></i><i></i><span>Observability — AI</span></div><img data-asset="console-ai"></div>
+  <div class="win" id="o-w3" style="left: 520px; top: 470px; width: 900px;"><div class="bar"><i></i><i></i><i></i><span>Developer portal — usage</span></div><img data-asset="portal-usage"></div>
+  <div style="position:absolute; left: 0; right: 0; top: 60px; text-align: center;">
+    <div class="title mask" style="font-size: 120px;"><span id="o-t">See <em>everything</em></span></div>
+  </div>
+</div>
+
+<!-- 9 — the end -->
+<div class="scene" id="s9">
+  <div class="rays" id="rays2" style="left: 160px; top: -300px;"></div>
+  <img id="mascot2" style="position:absolute; left: 300px; top: 240px; width: 560px;">
+  <div style="position:absolute; left: 930px; top: 300px; width: 940px;">
+    <div class="title mask" style="font-size: 118px;"><span id="f1">Otoroshi</span></div>
+    <div class="title mask" style="font-size: 96px; color: #ffc010;"><span id="f2">API Management</span></div>
+    <div style="display:flex; gap: 14px; margin-top: 36px;" id="f3">
+      <div class="chip"><b></b>Open source</div>
+      <div class="chip"><b></b>Self-service</div>
+      <div class="chip"><b></b>Built on Otoroshi</div>
+    </div>
+    <div class="sub" id="f4" style="margin-top: 34px; font-size: 30px;">github.com/cloud-apim/otoroshi-api-management</div>
+  </div>
+</div>
+
+<div class="layer" style="pointer-events:none; overflow: hidden;"><div id="wipe2"></div><div id="wipe"></div></div>
+
+<script>
+// ---------------------------------------------------------------- the time
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const E = {
+  out: (p) => 1 - Math.pow(1 - p, 3),
+  outExpo: (p) => (p === 1 ? 1 : 1 - Math.pow(2, -10 * p)),
+  inOut: (p) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2),
+  back: (p) => { const c = 1.9; return 1 + (c + 1) * Math.pow(p - 1, 3) + c * Math.pow(p - 1, 2); },
+  in: (p) => p * p * p,
+};
+// the progress of t between a and b, eased
+const k = (t, a, b, e = E.out) => e(clamp((t - a) / (b - a)));
+const lerp = (a, b, p) => a + (b - a) * p;
+const $ = (id) => document.getElementById(id);
+function put(el, { x = 0, y = 0, s = 1, r = 0, rx = 0, ry = 0, o = 1, blur = 0 } = {}) {
+  if (typeof el === 'string') el = $(el);
+  el.style.transform = `perspective(2200px) translate(${x}px, ${y}px) rotateX(${rx}deg) rotateY(${ry}deg) rotate(${r}deg) scale(${s})`;
+  el.style.opacity = o;
+  el.style.filter = blur ? `blur(${blur}px)` : '';
+}
+// a line of a title, rising out of its mask
+const rise = (id, t, at, d = 0.45) => put(id, { y: lerp(130, 0, k(t, at, at + d, E.outExpo)) });
+const fall = (id, t, at, d = 0.3) => t >= at && put(id, { y: lerp(0, -130, k(t, at, at + d, E.in)) });
+
+// the scenes: from, to
+const SCENES = [
+  ['s0', 0, 2], ['s1', 2, 4], ['s2', 4, 8], ['s3', 8, 10], ['s4', 10, 14], ['s5', 14, 18.5], ['s6', 18.5, 23], ['s7', 23, 25.5], ['s8', 25.5, 28], ['s9', 28, 30.1],
+];
+// the wipes, on the cuts that change the subject
+const WIPES = [2, 4, 10, 14, 25.5, 28];
+
+let ASSETS = { base: '.', clips: {} };
+window.setAssets = (a) => {
+  ASSETS = a;
+  for (const img of document.querySelectorAll('img[data-asset]')) img.src = `${a.base}/${img.dataset.asset}.jpg`;
+  $('mascot1').src = $('mascot2').src = a.mascot;
+};
+
+// a clip at a time of its scene: its frame
+const shown = new Map();
+function clip(img, local, speed = 1) {
+  const c = ASSETS.clips[img.dataset.clip];
+  if (!c) return;
+  const i = clamp(Math.floor(local * c.fps * speed), 0, c.count - 1);
+  const src = `${ASSETS.base}/clips/${img.dataset.clip}/${String(i + 1).padStart(5, '0')}.jpg`;
+  if (shown.get(img) !== src) {
+    shown.set(img, src);
+    img.src = src;
+  }
+}
+
+// a window of the product: comes in from a side, tilted, then drifts
+function windowIn(id, t, at, { from = 'right', dist = 900, ry = -14, rx = 4, drift = 0.02, out = null } = {}) {
+  const p = k(t, at, at + 0.7, E.outExpo);
+  const sx = from === 'right' ? dist : from === 'left' ? -dist : 0;
+  const sy = from === 'bottom' ? dist : from === 'top' ? -dist : 0;
+  const life = t - at;
+  let o = clamp((t - at) / 0.2);
+  let s = lerp(0.9, 1, p) + life * drift;
+  let x = lerp(sx, 0, p);
+  let y = lerp(sy, 0, p);
+  if (out !== null && t > out) {
+    const q = k(t, out, out + 0.35, E.in);
+    x -= q * 300;
+    o *= 1 - q;
+  }
+  put(id, { x, y, s, ry: lerp(ry * 2, ry, p) + life * 1.2, rx, o });
+}
+
+function render(t) {
+  // the background moves slowly
+  put('blob1', { x: 200 + 260 * Math.sin(t * 0.21), y: -300 + 160 * Math.cos(t * 0.17) });
+  put('blob2', { x: 1100 + 200 * Math.cos(t * 0.19), y: 200 + 200 * Math.sin(t * 0.23) });
+  put('blob3', { x: -200 + 220 * Math.sin(t * 0.13 + 2), y: 500 + 120 * Math.cos(t * 0.2) });
+  put('grid', { y: (t * 18) % 64, o: 0.9 });
+
+  for (const [id, a, b] of SCENES) $(id).style.display = t >= a && t < b ? 'block' : 'none';
+
+  // the wipes: a yellow blade, a violet one after it, across the cut
+  const w = WIPES.find((c) => t >= c - 0.28 && t < c + 0.32);
+  if (w !== undefined) {
+    const p = (t - (w - 0.28)) / 0.6;
+    put('wipe', { x: lerp(-1400, 2800, E.inOut(clamp(p))), s: 1 });
+    put('wipe2', { x: lerp(-1700, 2500, E.inOut(clamp(p - 0.08))), s: 1 });
+    $('wipe').style.transform += ' skewX(-18deg)';
+    $('wipe2').style.transform += ' skewX(-18deg)';
+  } else {
+    $('wipe').style.transform = $('wipe2').style.transform = 'translateX(-3000px)';
+  }
+
+  // 0 — a word on each beat
+  if (t < 2) {
+    for (let i = 0; i < 4; i++) {
+      const a = i * 0.5;
+      const on = t >= a && t < a + 0.5;
+      const p = k(t, a, a + 0.16, E.outExpo);
+      put(`w${i}`, { s: lerp(1.35, 1, p) + (t - a) * 0.08, o: on ? 1 : 0, blur: lerp(14, 0, p) });
+    }
+    $('w-num').textContent = `0${Math.min(4, Math.floor(t / 0.5) + 1)} / 04`;
+  }
+
+  // 1 — the logo
+  if (t >= 2 && t < 4) {
+    const l = t - 2;
+    put('rays', { r: l * 22, s: lerp(0.6, 1, k(l, 0, 0.8)), o: k(l, 0, 0.4) });
+    put('mascot1', { s: lerp(0.25, 1, k(l, 0.02, 0.6, E.back)), r: lerp(-14, 0, k(l, 0, 0.6, E.back)), y: Math.sin(l * 3) * 8 });
+    rise('l1', l, 0.15);
+    rise('l2', l, 0.3);
+    put('l3', { y: lerp(30, 0, k(l, 0.55, 1.0)), o: k(l, 0.55, 1.0) });
+  }
+
+  // 2 — the console
+  if (t >= 4 && t < 8) {
+    const l = t - 4;
+    put('c-k', { x: lerp(-40, 0, k(l, 0.1, 0.5)), o: k(l, 0.1, 0.5) });
+    rise('c-t1', l, 0.2);
+    rise('c-t2', l, 0.35);
+    ['c-c1', 'c-c2', 'c-c3'].forEach((id, i) => put(id, { x: lerp(-60, 0, k(l, 0.9 + i * 0.35, 1.3 + i * 0.35, E.back)), o: k(l, 0.9 + i * 0.35, 1.2 + i * 0.35) }));
+    windowIn('c-w1', l, 0.05, { from: 'right', ry: -16, drift: 0.015 });
+    windowIn('c-w2', l, 1.6, { from: 'bottom', dist: 700, ry: -10, rx: 6, drift: 0.02 });
+  }
+
+  // 3 — publish, deploy: draft, snapshot, gateway, live
+  if (t >= 8 && t < 10) {
+    const l = t - 8;
+    rise('p-t', l, 0.0, 0.4);
+    put('p-steps', { o: k(l, 0.2, 0.5) });
+    const fill = k(l, 0.35, 1.15, E.inOut);
+    $('p-fill').style.width = `${fill * 100}%`;
+    [...$('p-steps').children].forEach((s, i) => s.classList.toggle('on', fill >= i / 2 - 0.01));
+    const pill = $('p-pill');
+    pill.style.left = `${960 - pill.offsetWidth / 2}px`;
+    put(pill, { s: lerp(0.3, 1, k(l, 1.15, 1.6, E.back)), o: k(l, 1.15, 1.35) });
+  }
+
+  // 4 — the portal: its home, its catalogue and an application fanned out, then subscribed
+  if (t >= 10 && t < 14) {
+    const l = t - 10;
+    const fan = k(l, 1.2, 1.9, E.inOut);
+    put('d-w1', { y: lerp(700, 120, k(l, 0, 0.7, E.outExpo)) + fan * 10, x: fan * -330, r: fan * -6, s: lerp(1.05, 0.9, fan) - (l > 1.9 ? 0 : 0), o: 1 });
+    put('d-w2', { y: 120 + fan * 30, x: fan * 0, s: lerp(0.86, 0.9, fan), o: k(l, 1.1, 1.4) });
+    put('d-w3', { y: 120 + fan * 50, x: fan * 330, r: fan * 6, s: lerp(0.86, 0.9, fan), o: k(l, 1.1, 1.4) });
+    rise('d-t1', l, 0.1);
+    fall('d-t1', l, 2.25);
+    if (l < 2.45) put('d-t2', { y: 130 });
+    else rise('d-t2', l, 2.45);
+    const zoom = k(l, 2.4, 3.2, E.inOut);
+    if (l > 2.4) {
+      put('d-w3', { y: lerp(170, 80, zoom), x: lerp(330, 0, zoom), r: lerp(6, 0, zoom), s: lerp(0.9, 1.0, zoom) + (l - 2.4) * 0.02, o: 1 });
+      put('d-w1', { y: 130, x: lerp(-330, -500, zoom), r: -6, s: 0.9, o: 1 - zoom });
+      put('d-w2', { y: 150, x: 0, s: 0.9, o: 1 - zoom });
+    }
+    const pill = $('d-pill');
+    pill.style.left = `${960 - pill.offsetWidth / 2}px`;
+    put(pill, { s: lerp(0.3, 1, k(l, 2.9, 3.3, E.back)), o: k(l, 2.9, 3.05) });
+  }
+
+  // 5, 6, 7 — the clips
+  const clipScene = (p, at, len, speed) => {
+    const l = t - at;
+    put(`${p}-k`, { x: lerp(-40, 0, k(l, 0.1, 0.5)), o: k(l, 0.1, 0.5) });
+    rise(`${p}-t1`, l, 0.2);
+    rise(`${p}-t2`, l, 0.35);
+    put(`${p}-s`, { y: lerp(30, 0, k(l, 0.7, 1.1)), o: k(l, 0.7, 1.1) });
+    windowIn(`${p}-w`, l, 0.0, { from: 'right', ry: -9, rx: 2, drift: 0.01 });
+    clip($(`${p}-w`).querySelector('img'), Math.max(0, l - 0.3), speed);
+  };
+  if (t >= 14 && t < 18.5) clipScene('a', 14, 4.5, ASSETS.clips.ai?.speed || 1);
+  if (t >= 18.5 && t < 23) clipScene('m', 18.5, 4.5, ASSETS.clips.mcp?.speed || 1);
+  if (t >= 23 && t < 25.5) {
+    const l = t - 23;
+    put('e-k', { x: lerp(-40, 0, k(l, 0.1, 0.5)), o: k(l, 0.1, 0.5) });
+    rise('e-t', l, 0.2);
+    put('e-s', { y: lerp(30, 0, k(l, 0.6, 1.0)), o: k(l, 0.6, 1.0) });
+    windowIn('e-w', l, 0.0, { from: 'right', ry: -9, rx: 2, drift: 0.01 });
+    clip($('e-w').querySelector('img'), Math.max(0, l - 0.2), ASSETS.clips.events?.speed || 1);
+  }
+
+  // 8 — the analytics, from three sides
+  if (t >= 25.5 && t < 28) {
+    const l = t - 25.5;
+    rise('o-t', l, 0.1);
+    windowIn('o-w1', l, 0.15, { from: 'left', ry: 12, rx: 4, drift: 0.02 });
+    windowIn('o-w2', l, 0.35, { from: 'right', ry: -12, rx: 4, drift: 0.02 });
+    windowIn('o-w3', l, 0.6, { from: 'bottom', dist: 600, ry: 0, rx: 10, drift: 0.02 });
+  }
+
+  // 9 — the end
+  if (t >= 28) {
+    const l = t - 28;
+    put('rays2', { r: l * 18, s: lerp(0.6, 1, k(l, 0, 0.8)), o: k(l, 0, 0.4) });
+    put('mascot2', { s: lerp(0.25, 1, k(l, 0.02, 0.55, E.back)), r: lerp(12, 0, k(l, 0, 0.55, E.back)), y: Math.sin(l * 3) * 6 });
+    rise('f1', l, 0.1);
+    rise('f2', l, 0.22);
+    put('f3', { y: lerp(30, 0, k(l, 0.4, 0.8)), o: k(l, 0.4, 0.8) });
+    put('f4', { o: k(l, 0.6, 1.0) });
+  }
+
+  // every image shown, decoded
+  return Promise.all([...document.querySelectorAll('img')].filter((i) => i.offsetParent !== null && i.src).map((i) => i.decode().catch(() => {})));
+}
+window.render = render;
+</script>
+</body>
+</html>
