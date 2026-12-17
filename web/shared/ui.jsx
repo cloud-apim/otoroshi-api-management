@@ -500,14 +500,14 @@ export function Code({ children, lang, maxHeight = 440 }) {
   const language = snippetLanguage(lang, text);
   const lines = text.split('\n').length;
   return (
-    <div className="code-snippet">
-      <div className="code-snippet-head">
-        <span className="code-snippet-lang">{language === 'plaintext' ? '' : language}</span>
+    <div className="apim-code">
+      <div className="apim-code-head">
+        <span className="apim-code-lang">{language === 'plaintext' ? '' : language}</span>
         <CopyButton text={text} className="btn xs ghost" />
       </div>
       <Suspense
         fallback={
-          <pre className="code-snippet-text">
+          <pre className="apim-code-text">
             <code data-lang={lang}>{text}</code>
           </pre>
         }
