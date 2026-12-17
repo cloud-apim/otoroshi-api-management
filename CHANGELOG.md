@@ -104,6 +104,14 @@ The notes of each release: the section of a version is the body of its GitHub re
   Testers › LLM of the chat** — its base url, its model, its key, sealed —, applied at once, kept by a new
   version, carried by the export of a workspace; `GET PUT …/apis/<api>/testers`, `otoroshi-apim apis
   testers`. Two servers of a portal may talk to two different models.
+- **A test key of an API, to try it before subscribing** (#21). The testers of the portal needed a
+  subscription — sign up, make an application, subscribe, wait for a review —, before a first call. The
+  team of an API now gives it a test key, in **Portal › Testers**: a key of the gateway — the credential of
+  a subscription of its own, to a small plan —, sealed, never shown; every tester offers it — the reference,
+  the composer, the tries of an MCP server and an event broker, the chat —, the portal adding it to the
+  requests. For anyone who sees the API, visitors without an account too, or for the people signed in only.
+  Its limits are the key's, shared: beyond them the gateway refuses, and the portal invites to subscribe.
+  `GET PUT …/apis/<api>/testers` (`test_key`), `otoroshi-apim apis testers`; audited.
 
 ### Upgrades
 

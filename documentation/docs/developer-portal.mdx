@@ -122,6 +122,27 @@ request goes through the gateway with the credentials of one of the consumer's o
 subscriptions to the API (an API key or client credentials), or none, and the composer shows the
 response: status, headers, body, duration.
 
+### The test key of an API
+
+To try an API **before subscribing**, its team gives it a **test key**, on the API: **Portal › Testers ›
+Test key**. It is a key of the gateway for this API — the client id and secret of a subscription of the
+team, to a plan made for it, with small limits: a plan out of self-service, its rate limit and its daily
+quota — that the testers of the portal send for whoever tries without a subscription. Every tester offers
+it, first, beside the reader's own subscriptions: *The test key of the API* — the reference (its proxy adds
+it: `…/front/api/test?with=test-key&scalar_url=…`), the composer, the tries of an MCP server or an event
+broker, the chat.
+
+- **Never shown**: sealed in the product, sent by the portal to the gateway, never to the browser; the
+  console shows it masked.
+- **For anyone who sees the API** — visitors without an account too —, or **for the people signed in**
+  to the portal, as its team chooses.
+- **Its limits are the key's**, shared by everyone who tries: beyond them, the gateway refuses the call
+  (`429`), and the portal invites to subscribe — a key of one's own. The product counts nothing per
+  visitor; what the test key called is read on its subscription, like any other.
+- Applied at once, without a snapshot; a new version of the API starts without one (its key is the
+  previous version's). `GET PUT …/apis/<api>/testers` (`test_key`), `otoroshi-apim apis testers`; audited
+  (`api.testers`), the secret never in the trail.
+
 ### Public endpoints
 
 What an API opens to the public — [public resources and endpoints](./concepts/apis-and-versions.mdx#public-resources-and-endpoints)

@@ -874,7 +874,7 @@ chapter('console-portal', async (page) => {
   // the LLM of the chat of an MCP server, set on the API: Platform tools'
   if (typed.mcp) {
     await go(page, `${W}/apis/${typed.mcp.id}/testers`);
-    await shot(page, 'console-portal-chat-llm', 'The testers of an MCP server — the LLM of its chat on the portal: an OpenAI-compatible endpoint, its key sealed and never given to the portal', { full: false });
+    await shot(page, 'console-portal-chat-llm', 'The testers of an MCP server — its test key, for whoever tries it without a subscription, and the LLM of its chat on the portal: their secrets sealed and never given to the portal', { full: false });
   }
   await go(page, `${D}/versions/1`);
   await editors(page);

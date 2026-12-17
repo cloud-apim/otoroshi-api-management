@@ -35,7 +35,8 @@ Two faces of one thing, plus the two services that carry them:
   usage, by API, plan, application or endpoint; a plan may be free or sold through Stripe, and give
   its subscriptions a term — a trial of 15 days, a year paid once, renewed from the portal;
 - **a developer portal** per workspace (`/<workspace>/`) — consumers browse the catalogue, read the
-  documentation and the announcements, try the API (Scalar), subscribe from their applications — or ask
+  documentation and the announcements, try the API (Scalar) — before subscribing too, with the test key its
+  team gives it —, subscribe from their applications — or ask
   for the access to an API listed on request, on behalf of a team —, get
   their credentials — a key per subscription, or one for every API of an application —, share their
   applications in teams they own — colleagues invited, who accept, and who sees the secrets —, chat with an
@@ -225,8 +226,6 @@ cluster. Next:
 - **Subscription validation workflows** — the ordered steps of a plan: its form, the review of the
   API team, an external validator by email, the decision of a third-party system over HTTP, the
   payment ([#16](https://github.com/cloud-apim/otoroshi-api-management/issues/16)).
-- **Trying an API before subscribing**, with a try-it key of its team
-  ([#21](https://github.com/cloud-apim/otoroshi-api-management/issues/21)).
 - **The local accounts**: the email of a sign-up verified, a forgotten password reset, the failed
   sign-ins slowed down ([#13](https://github.com/cloud-apim/otoroshi-api-management/issues/13) to
   [#15](https://github.com/cloud-apim/otoroshi-api-management/issues/15)); a consumer deleting their own
