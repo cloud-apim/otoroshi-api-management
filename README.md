@@ -220,6 +220,25 @@ cluster. Next:
 - **More to tell** — a key about to expire, a quota nearly spent.
 - **API quality** — the specifications linted, an API scored and reviewed before it is published.
 - **GraphQL and gRPC APIs.**
+- **Subscription validation workflows** — the ordered steps of a plan: its form, the review of the
+  API team, an external validator by email, the decision of a third-party system over HTTP, the
+  payment ([#16](https://github.com/cloud-apim/otoroshi-api-management/issues/16)).
+- **The teams of the portal** — roles, invitations accepted by the invitee, members removed, teams
+  left ([#17](https://github.com/cloud-apim/otoroshi-api-management/issues/17)); an application moved
+  to another team with its keys ([#20](https://github.com/cloud-apim/otoroshi-api-management/issues/20)).
+- **Asking for access** to an API or a plan listed on request
+  ([#18](https://github.com/cloud-apim/otoroshi-api-management/issues/18)).
+- **Notifications and emails in the language of their reader**, set per workspace
+  ([#19](https://github.com/cloud-apim/otoroshi-api-management/issues/19)).
+- **Trying an API before subscribing**, with a try-it key of its team
+  ([#21](https://github.com/cloud-apim/otoroshi-api-management/issues/21)).
+- **Metadata computed on the keys**, from the application, its team and the person
+  ([#22](https://github.com/cloud-apim/otoroshi-api-management/issues/22)).
+- **The local accounts**: the email of a sign-up verified, a forgotten password reset, the failed
+  sign-ins slowed down ([#13](https://github.com/cloud-apim/otoroshi-api-management/issues/13) to
+  [#15](https://github.com/cloud-apim/otoroshi-api-management/issues/15)); a consumer deleting their own
+  account ([#24](https://github.com/cloud-apim/otoroshi-api-management/issues/24)); and smaller things
+  ([#23](https://github.com/cloud-apim/otoroshi-api-management/issues/23)).
 
 ## Otoroshi gaps
 
