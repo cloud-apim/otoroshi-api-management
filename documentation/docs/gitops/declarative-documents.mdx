@@ -29,8 +29,8 @@ spec:
   description: Pets, as a product.
   team: Platform team     # a team name or id of the workspace
   tags: [demo]
-  visibility: public      # public | authenticated | restricted
-  acl: []                 # tags, for restricted visibility
+  visibility: public      # public | authenticated | semi_public (listed, open on request) | restricted
+  acl: []                 # tags, for restricted visibility — or the access without asking, semi_public
   draft:
     entrypoint: { domain: petstore.oto.tools, contextPath: /v1 }
     backends:

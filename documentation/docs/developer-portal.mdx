@@ -40,8 +40,10 @@ written as templates, a page is a template, its tags and variables included.
 
 The catalogue shows the APIs whose snapshot **runs on the gateway** — never a draft — in the
 `published` or `deprecated` lifecycle, filtered by their visibility: public APIs to anyone,
-`authenticated` ones to signed-in members, `restricted` ones by ACL tags. Because it is served from
-the product's own snapshots, it stays readable during a gateway incident.
+`authenticated` ones to signed-in members, `restricted` ones by ACL tags; `semi_public` ones — listed,
+open on request — to anyone too, subscribing to them needing the access a team [asks
+for](#asking-for-access). Because it is served from the product's own snapshots, it stays readable
+during a gateway incident.
 
 Search covers names, descriptions and tags.
 
@@ -264,8 +266,35 @@ answer the usage statement and the request form, accept the terms. The result de
 A plan with a term says so in the dialog: the subscription runs that long from its start, then its
 keys stop working.
 
-Plans that are not open to self-service are shown, marked as such, and cannot be requested from the
-portal.
+Plans that are not open to self-service are shown, marked as such, and **asked for**: the team of the API
+grants them to an application, or not ([asking for access](#asking-for-access)).
+
+### Asking for access
+
+An API — or a plan — **listed on request** (`semi_public`, as Otoroshi calls it) is in the catalogue for
+anyone, its plans and its documentation with it; subscribing to it needs the access. A member asks for it
+from the page of the API, **on behalf of one of their teams**, with a message: who they are, what they
+build. The team of the API is told — in the console, by email if the workspace sends them — and answers
+in **Subscriptions › Requests for access**: accepted, the team **has the access** and its applications
+subscribe as usual, the plan's own approval included; rejected, the person is told, with the reason, and
+may ask again. One request of a team waits at a time.
+
+The access is **of the team that obtained it**: its members do not use it from their personal team or
+from another one — each team asks for itself. It is kept on the API (the access to the API, and the access
+to each plan listed on request), applies at once and needs no new version; the teams that have it are
+listed in the settings of the API, where a producer gives it to a team directly or takes it back — its
+applications then no longer subscribe, their subscriptions stay. A new version of the API keeps who has
+the access. The ACL tags of the API and of the plan give it too, without asking. Nothing of this reaches
+the gateway: Otoroshi only enforces the subscriptions accepted.
+
+A plan **out of self-service** offers **Ask for this plan** instead: the request names an application of
+the team, and, accepted, the product grants it the subscription — [granted](./concepts/applications-and-subscriptions.mdx#granted-from-the-console),
+its validation skipped or not, offered or paid as the producer chooses.
+
+Requests are listed, searched and paged in the console, the admin API (`GET …/access-requests`) and the
+CLI (`otoroshi-apim access requests`); asking, accepting, rejecting, giving and taking back are audited
+(`access.request`, `access.accept`, `access.reject`, `access.grant`, `access.revoke`) and sent to the
+[webhooks](./webhooks.mdx).
 
 ## My apps
 

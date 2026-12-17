@@ -89,6 +89,17 @@ The notes of each release: the section of a version is the body of its GitHub re
   language by language, a subject and a text in Markdoc with the values of the kind as variables; a
   preview with sample values; back to the text of the product. Published with the design, carried by
   `portal.yaml`. The emails to the producers stay the product's.
+- **Asking for access to an API or a plan listed on request** (#18). An API was public, for the members,
+  or restricted by tags: a partner had to be known — tagged — before seeing it. A visibility of more,
+  **listed, open on request** (`semi_public`, as Otoroshi names it), for an API and for a plan: in the
+  catalogue for anyone, subscribing needs the access. A member asks for it on behalf of one of their teams,
+  with a message; the team of the API accepts — the team has the access, its applications subscribe — or
+  rejects with the reason, in **Subscriptions › Requests for access**. The access is of the team that
+  obtained it, kept on the API, at once, without a new version; given directly and taken back from the
+  settings of the API; kept by a new version. A plan out of self-service is **asked for** too, for an
+  application: accepted, its subscription is granted. Told both ways, in the console and on the portal;
+  the admin API (`…/access-requests`, `…/apis/<api>/access`), the CLI (`otoroshi-apim access …`); audited,
+  sent to the webhooks, in the export of a workspace. Nothing reaches the gateway.
 
 ### Upgrades
 
