@@ -57,6 +57,7 @@ export const EMAIL_KINDS = {
     'message.reply',
     'membership.accept',
     'membership.reject',
+    'team.invite',
   ],
   console: ['subscription.request', 'subscription.grant', 'subscription.renew.request', 'subscription.transfer.request', 'subscription.transfer.decline', 'pin.behind', 'webhook.failing', 'webhook.disabled', 'message.received', 'membership.request'],
 };

@@ -163,6 +163,8 @@ export async function exportWorkspace(workspace, { passphrase = null } = {}) {
       description: t.description,
       personal: !!t.personal,
       side: t.side,
+      // who sees the secrets of its applications, for a team of the portal
+      ...(t.side === 'portal' ? { secrets: t.secrets || 'members' } : {}),
       metadata: t.metadata || {},
       created_at: iso(t.created_at),
       members: teamMembers.filter((m) => m.team_id === t.id).map((m) => ({ email: m.email, role: m.role })),
@@ -353,8 +355,9 @@ export async function importWorkspace(ctx, ws, input) {
     for (const t of doc.teams || []) {
       // an export made before the sides: a personal team is the portal's, any other the console's
       const side = t.side === 'portal' || t.side === 'console' ? t.side : t.personal ? 'portal' : 'console';
-      await tx`insert into teams (id, workspace_id, name, description, personal, side, metadata) values (${t.id}, ${ws.id}, ${t.name}, ${t.description || ''}, ${!!t.personal}, ${side}, ${t.metadata || {}})
-        on conflict (id) do update set name = excluded.name, description = excluded.description, metadata = excluded.metadata`;
+      const secrets = side === 'portal' && t.secrets === 'owners' ? 'owners' : 'members';
+      await tx`insert into teams (id, workspace_id, name, description, personal, side, metadata, secrets) values (${t.id}, ${ws.id}, ${t.name}, ${t.description || ''}, ${!!t.personal}, ${side}, ${t.metadata || {}}, ${secrets})
+        on conflict (id) do update set name = excluded.name, description = excluded.description, metadata = excluded.metadata, secrets = excluded.secrets`;
       for (const m of t.members || []) {
         const id = await personOf(m.email);
         if (!id) continue;

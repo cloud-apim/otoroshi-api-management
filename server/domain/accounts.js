@@ -130,6 +130,16 @@ const TEXTS = {
       lines: (p) => [`Someone, probably you, asked to reset the password of your account on ${p}.`, 'Open the link below to choose a new one: you will be signed out everywhere else.', `The link works once, for ${RESET_MINUTES} minutes. If you did not ask for it, ignore this email: your password does not change.`],
       action: 'Choose a new password',
     },
+    invite: {
+      subject: (p, v) => `${v.by} invites you to the team ${v.team} on ${p}`,
+      lines: (p, v) => [`${v.by} invites you to join the team ${v.team} on ${p}, to share its applications and their keys.`, 'Sign in to the portal to accept or decline the invitation: it waits for you in Teams.', `The invitation is valid for ${v.days} days. If you do not know this team, ignore this email: nothing happens.`],
+      action: 'Open the invitation',
+    },
+    inviteSignup: {
+      subject: (p, v) => `${v.by} invites you to the team ${v.team} on ${p}`,
+      lines: (p, v) => [`${v.by} invites you to join the team ${v.team} on ${p}, to share its applications and their keys.`, 'Create your account on the portal with this email address to accept it: the invitation waits for you in Teams.', `The invitation is valid for ${v.days} days. If you do not know this team, ignore this email: no account is created.`],
+      action: 'Create my account',
+    },
     footer: (p) => `You receive this email because this address was given on ${p}.`,
   },
   fr: {
@@ -149,6 +159,16 @@ const TEXTS = {
       lines: (p) => [`Quelqu’un, sans doute vous, a demandé à réinitialiser le mot de passe de votre compte sur ${p}.`, 'Ouvrez le lien ci-dessous pour en choisir un nouveau : vous serez déconnecté partout ailleurs.', `Le lien ne sert qu’une fois, pendant ${RESET_MINUTES} minutes. Si vous n’avez rien demandé, ignorez cet email : votre mot de passe ne change pas.`],
       action: 'Choisir un nouveau mot de passe',
     },
+    invite: {
+      subject: (p, v) => `${v.by} vous invite dans l’équipe ${v.team} sur ${p}`,
+      lines: (p, v) => [`${v.by} vous invite à rejoindre l’équipe ${v.team} sur ${p}, pour partager ses applications et leurs clés.`, 'Connectez-vous au portail pour accepter ou refuser l’invitation : elle vous attend dans Équipes.', `L’invitation est valable ${v.days} jours. Si vous ne connaissez pas cette équipe, ignorez cet email : rien ne se passe.`],
+      action: 'Ouvrir l’invitation',
+    },
+    inviteSignup: {
+      subject: (p, v) => `${v.by} vous invite dans l’équipe ${v.team} sur ${p}`,
+      lines: (p, v) => [`${v.by} vous invite à rejoindre l’équipe ${v.team} sur ${p}, pour partager ses applications et leurs clés.`, 'Créez votre compte sur le portail avec cette adresse email pour l’accepter : l’invitation vous attend dans Équipes.', `L’invitation est valable ${v.days} jours. Si vous ne connaissez pas cette équipe, ignorez cet email : aucun compte n’est créé.`],
+      action: 'Créer mon compte',
+    },
     footer: (p) => `Vous recevez cet email parce que cette adresse a été donnée sur ${p}.`,
   },
 };
@@ -157,19 +177,21 @@ const textsOf = (lang) => TEXTS[String(lang || '').slice(0, 2).toLowerCase()] ||
 const escapeHtml = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 // an email of an account: its lines, its links — the first one a button —, its footer
-export function renderAccountEmail({ lang, kind, place, links }) {
+export function renderAccountEmail({ lang, kind, place, links, vars = {} }) {
   const t = textsOf(lang);
   const k = t[kind];
   const labels = [k.action, k.second].filter(Boolean);
-  const text = [...k.lines(place), ...links.map((l, i) => `${labels[i] || ''}: ${l}`), `—\n${t.footer(place)}`].join('\n\n');
+  const lines = k.lines(place, vars);
+  const subject = k.subject(place, vars);
+  const text = [...lines, ...links.map((l, i) => `${labels[i] || ''}: ${l}`), `—\n${t.footer(place)}`].join('\n\n');
   const html = `<div style="font-family:system-ui,-apple-system,sans-serif;font-size:15px;line-height:1.5;color:#1a1d21;max-width:560px">
-<p style="font-size:17px;font-weight:600;margin:0 0 12px">${escapeHtml(k.subject(place))}</p>
-${k.lines(place).map((l) => `<p style="margin:0 0 12px">${escapeHtml(l)}</p>`).join('\n')}
+<p style="font-size:17px;font-weight:600;margin:0 0 12px">${escapeHtml(subject)}</p>
+${lines.map((l) => `<p style="margin:0 0 12px">${escapeHtml(l)}</p>`).join('\n')}
 ${links.map((l, i) => (i === 0 ? `<p style="margin:20px 0"><a href="${escapeHtml(l)}" style="background:#0061bd;color:#fff;padding:10px 16px;border-radius:6px;text-decoration:none;display:inline-block">${escapeHtml(labels[i])}</a></p>` : `<p style="margin:0 0 12px"><a href="${escapeHtml(l)}" style="color:#0061bd">${escapeHtml(labels[i])}</a></p>`)).join('\n')}
 <p style="font-size:12px;color:#6b7280;margin:16px 0 0;word-break:break-all">${links.map(escapeHtml).join('<br>')}</p>
 <p style="font-size:12px;color:#6b7280;margin:16px 0 0">${escapeHtml(t.footer(place))}</p>
 </div>`;
-  return { subject: k.subject(place), text, html };
+  return { subject, text, html };
 }
 
 // where a link of a portal, or of the console, leads

@@ -40,6 +40,8 @@
 .pt-lang select:focus-visible { outline: 2px solid var(--accent); }
 .pt-avatar { width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--border-strong); background: var(--accent-subtle); color: var(--accent-text); font: inherit; font-weight: 650; font-size: 12px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; flex: none; }
 .pt-avatar.sm { width: 24px; height: 24px; font-size: 10px; cursor: default; }
+/* the place of the remove button on the own line of an owner, so that the roles of a team line up */
+.pt-team-slot { display: inline-block; width: 34px; flex: none; }
 .pt-menu-btn { display: none; }
 @media (max-width: 760px) {
   .pt-menu-btn { display: inline-flex; }

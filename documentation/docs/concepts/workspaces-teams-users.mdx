@@ -131,7 +131,9 @@ Someone leaves, or asks to be forgotten: an installation administrator deletes t
 - their sessions and API tokens — they are signed out everywhere at once —, their memberships of
   workspaces and teams, their notifications, their reviews.
 
-What stays: the teams they shared with others, and what those teams own; the **audit trail**, the
+A team of the portal they were the last member of is left by everyone: it is closed the same way, its
+applications deleted and their subscriptions closed. What stays: the teams they shared with others, and
+what those teams own; the **audit trail**, the
 record of what was done, under their email. Nobody deletes themselves, and a bootstrap administrator
 is made again at every start: remove it from `APIM_BOOTSTRAP_ADMINS` first. An application or a
 subscription a source declares (a remote catalog, Kubernetes) is the source's: remove it there first.
@@ -148,8 +150,9 @@ making, and the two never mix:
   workspace —, and the APIs and applications it owns.
 - A **team of the portal** is made on the portal. An individual developer never has to create a team
   to get a key: the portal gives each of its users an implicit **personal team**, invisible until it
-  matters; its users also make teams there, and invite one another, to share applications. **Developer
-  portal › Users › Teams** lists them, read: their users choose their members on the portal.
+  matters; its users also make teams there, and invite one another, to share applications (see
+  [below](#the-teams-of-the-portal)). **Developer portal › Users › Teams** lists them; an administrator
+  of the workspace does there what their owners do.
 
 An API is owned by a team of the console only; an application made on the portal by a team of the
 portal, one made in the console by a team of the console. A member of the console is not added to a
@@ -157,6 +160,46 @@ team of the portal, nor a user of the portal to a team of the console (`GET …/
 `?side=portal`).
 
 ![The teams of the portal: the personal team of each of its users, and the teams they share](/img/screens/console-portal-teams.png)
+
+### The teams of the portal
+
+A team of the portal has **owners** and **members**. Its owners manage it — they invite, remove, choose
+the roles and who sees the secrets —; its members use its applications: they make them, subscribe them,
+call with their keys. Whoever makes a team is its owner, and a team **keeps an owner**: the last one
+names another before leaving. Left by everyone, a team is **closed** — its applications deleted, their
+subscriptions closed first, the gateway revoking their keys.
+
+- **An invitation is accepted by the person it names.** An owner invites an address, as owner or
+  member; whoever it names accepts or declines it on the portal, in **Teams**. A user of the portal is
+  told by a notification — and by email when the workspace sends its `team.invite` notifications —;
+  someone who has an account but is not on this portal, or no account at all, gets an email with a link
+  to sign in, or to sign up with that address (its email verified, as every sign-up), which leads to the
+  invitation. An invitation lasts **7 days**; inviting again renews it, and the owners see the ones
+  waiting and take one back. The answer is the same for every address: it never says whether an email
+  has an account, and a member of the console, whom a team of the portal does not take, is not told.
+- **An invitation lets a person in.** On a portal that holds its new members for approval, a person
+  invited to one of its teams joins it without the review: the owner of the team vouches for them, as
+  an administrator who adds someone. The audit trail says so (`membership.join`, invited), and an
+  administrator removes them like anyone else.
+- **Who sees the secrets** is a setting of the team: **every member** — the default, as before — or
+  **its owners only**. A member who does not see them reads the client ids of the keys, never their
+  secrets, nor makes them anew; they still call with them through the portal — its tester, its chat,
+  the test of an event broker API go through the product —, never in the browser: the reference does
+  not offer such a subscription to try an API with.
+- **A member removed, a team left.** An owner removes a member; anyone leaves a team. Removing someone
+  who could see the secrets offers to **make them anew**: every key of the applications of the team gets
+  a new secret, so that what they kept stops working — and so does every call still made with the old
+  ones, which is why it is a choice, off by default.
+
+![A team of the portal in the console: its members and their roles, who sees its secrets, an invitation waiting](/img/screens/console-portal-team.png)
+
+An administrator of the workspace does the same from **Developer portal › Users › Teams** and the admin
+API (`GET …/teams/<team>` with its invitations, `POST …/teams/<team>/invitations`, `DELETE
+…/teams/<team>/invitations/<id>`, `PUT …/teams/<team>` with `secrets`, `DELETE …/teams/<team>/members/<user>?rotate=true`),
+or the CLI: `otoroshi-apim teams invite <ws> <team> <email>`, `teams secrets <ws> <team> owners`,
+`teams remove <ws> <team> <email> --rotate`. The audit trail records every step — `team.invite`,
+`team.join`, `team.invite.decline`, `team.invite.cancel`, `team.member.set`, `team.member.remove`,
+`team.leave`, `team.update` —, and the export of a workspace keeps who sees the secrets of each team.
 
 ## ACL tags
 

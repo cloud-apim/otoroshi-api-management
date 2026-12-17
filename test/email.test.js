@@ -127,7 +127,11 @@ beforeAll(async () => {
   };
   const alice = (await portal('POST', '/auth/login', { email: email('alice'), password: `pw-${RUN}-secret` })).cookie;
   ids.users = (await portal('POST', '/teams', { name: 'Users' }, alice)).body.id;
-  await portal('POST', `/teams/${ids.users}/members`, { email: email('carl') }, alice);
+  // carl is invited, and accepts
+  await portal('POST', `/teams/${ids.users}/invitations`, { email: email('carl') }, alice);
+  const carl = (await portal('POST', '/auth/login', { email: email('carl'), password: `pw-${RUN}-secret` })).cookie;
+  const [invitation] = (await portal('GET', '/teams/invitations', null, carl)).body;
+  await portal('POST', `/teams/invitations/${invitation.id}/accept`, null, carl);
   ids.makers = (await ok('POST', `/workspaces/${WS}/teams`, { name: 'Makers', owner_id: ids.bob })).id;
 });
 

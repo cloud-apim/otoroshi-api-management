@@ -36,7 +36,8 @@ Two faces of one thing, plus the two services that carry them:
   its subscriptions a term — a trial of 15 days, a year paid once, renewed from the portal;
 - **a developer portal** per workspace (`/<workspace>/`) — consumers browse the catalogue, read the
   documentation and the announcements, try the API (Scalar), subscribe from their applications, get
-  their credentials — a key per subscription, or one for every API of an application —, chat with an
+  their credentials — a key per subscription, or one for every API of an application —, share their
+  applications in teams they own — colleagues invited, who accept, and who sees the secrets —, chat with an
   AI API or an MCP server from their browser (the apps of its tools shown in the conversation: MCP Apps), follow their consumption, key by key, and write to the
   workspace, the team of the API answering; the
   people who join it answer its questions and, when the workspace wants it, wait for an
@@ -223,9 +224,8 @@ cluster. Next:
 - **Subscription validation workflows** — the ordered steps of a plan: its form, the review of the
   API team, an external validator by email, the decision of a third-party system over HTTP, the
   payment ([#16](https://github.com/cloud-apim/otoroshi-api-management/issues/16)).
-- **The teams of the portal** — roles, invitations accepted by the invitee, members removed, teams
-  left ([#17](https://github.com/cloud-apim/otoroshi-api-management/issues/17)); an application moved
-  to another team with its keys ([#20](https://github.com/cloud-apim/otoroshi-api-management/issues/20)).
+- **An application moved to another team**, with its keys
+  ([#20](https://github.com/cloud-apim/otoroshi-api-management/issues/20)).
 - **Asking for access** to an API or a plan listed on request
   ([#18](https://github.com/cloud-apim/otoroshi-api-management/issues/18)).
 - **Notifications and emails in the language of their reader**, set per workspace

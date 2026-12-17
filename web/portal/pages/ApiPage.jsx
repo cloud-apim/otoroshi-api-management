@@ -487,7 +487,9 @@ function OpenApiReference({ a }) {
         <Empty title={t('api.noSpec')} icon="doc" />
       </div>
     );
-  const list = subs.data || [];
+  // Scalar calls from the browser: a subscription whose secrets its team keeps is not offered
+  const list = (subs.data || []).filter((s) => !s.secrets_hidden);
+  const hidden = (subs.data || []).length - list.length;
   return (
     <div className="col gap-16">
       <div className="card pt-try-with">
@@ -530,6 +532,11 @@ function OpenApiReference({ a }) {
         {cred.error && (
           <div className="card-body" style={{ paddingTop: 0 }}>
             <Callout kind="negative">{cred.error.message}</Callout>
+          </div>
+        )}
+        {hidden > 0 && (
+          <div className="card-body faint small" style={{ paddingTop: 0 }}>
+            {t('ref.with.hidden')}
           </div>
         )}
       </div>

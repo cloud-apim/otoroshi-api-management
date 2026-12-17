@@ -60,6 +60,12 @@ The same commands, three ways:
 | `subscriptions own-metadata <ws> <sub> [--set name=value,…] [--unset name,…] [--clear] [-f metadata.json] [--dry-run]` | [the metadata of its own](../concepts/metadata.mdx#given-by-hand) a subscription is given by hand, which its keys carry; without an option, them and what its keys carry |
 | `subscriptions budget <ws> <sub> [--reset] [--top-up] [--cancel-top-ups]` | its AI budget in the current period — what it spent of what it may spend, until when, its top-ups, its calls by model —; its consumption reset, a top-up given, its top-ups taken back |
 | `workspaces location <ws> [--tenant t [--teams a,b] \| --default]` | [where its entities land on the gateway](../concepts/workspaces-teams-users.mdx#its-location-on-the-gateway): a tenant and its teams, installation administrators; what is deployed moves there |
+| `teams list <ws> [--console\|--portal] [--q text]` | the teams of a workspace: their side, their members and applications, who sees the secrets of a team of the portal |
+| `teams show <ws> <team>` | its members and their roles; a [team of the portal](../concepts/workspaces-teams-users.mdx#the-teams-of-the-portal), who sees its secrets and its invitations waiting |
+| `teams invite <ws> <team> <email> [--role owner\|member]`, `teams cancel <ws> <team> <invitation>` | an invitation to a team of the portal, accepted or declined by the person on the portal; an address without an account gets a link to sign up |
+| `teams role <ws> <team> <user\|email> owner\|member` | a role changed; a team of the portal keeps an owner |
+| `teams remove <ws> <team> <user\|email> [--rotate]` | a member removed; a team of the portal left by everyone is closed, `--rotate` makes anew the secrets the member saw |
+| `teams secrets <ws> <team> members\|owners` | who sees the secrets of the applications of a team of the portal |
 | `members list <ws> [--console\|--portal] [--q text]` | the people of a workspace, their roles and their metadata: the members of its console (admin, producer, viewer), the users of its portal |
 | `members requests <ws> [--status pending\|accepted\|rejected\|all] [--q text]` | the people who ask to [join the portal](../developer-portal.mdx#joining-the-portal) — the ones waiting by default |
 | `members show <ws> <request\|email>` | a request: the answers, the motivation, the earlier requests of the person |

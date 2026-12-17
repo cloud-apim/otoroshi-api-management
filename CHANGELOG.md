@@ -37,6 +37,19 @@ The notes of each release: the section of a version is the body of its GitHub re
   in the audit trail (`email.read`); `GET /api/settings/email/deliveries/<id>`, `otoroshi-apim email
   show <id>`. Without a transport, the emails are **kept** there instead of being sent: a proof of
   concept without SMTP signs people up, an administrator handing them their link.
+- **The teams of the portal: owners, invitations accepted, members removed, teams left** (#17). Any
+  member added a person to a team, without them agreeing; nobody removed a member nor left a team on
+  the portal; every member saw every secret. A team now has **owners**, who invite, remove, choose the
+  roles and **who sees the secrets** of its applications — every member, or its owners only —, and
+  **members**, who use its applications. An **invitation** is accepted or declined by the person it
+  names, in **Teams**: a user of the portal is notified, anyone else gets an email — a link to sign up
+  for an address without an account —; it lasts 7 days, and lets its person into a portal that holds
+  its new members for approval. An owner **removes** a member, and may make anew the secrets they saw;
+  anyone **leaves**; a team keeps an owner, and left by everyone it is closed — its applications
+  deleted, their subscriptions closed, their keys revoked. A member who does not see the secrets still
+  calls through the portal. The administrators of the workspace do the same in **Developer portal ›
+  Users › Teams**, the admin API and the CLI (`otoroshi-apim teams …`); audited, and in the export of a
+  workspace.
 
 ### Upgrades
 
@@ -46,8 +59,11 @@ The notes of each release: the section of a version is the body of its GitHub re
   accounts made before are taken as they are.
 - **Without a transport, the notifications a workspace sends by email are kept** in Global settings ›
   Email, no longer skipped.
+- **On the portal, adding a person to a team invites them**: `POST …/front/api/teams/<team>/members`
+  makes an invitation, accepted with `POST …/front/api/teams/invitations/<id>/accept`. The teams made
+  before keep their members, every member seeing the secrets as before; their makers are their owners.
 - A migration of the database: the content of the emails, the links of the accounts, the failed
-  sign-ins.
+  sign-ins; who sees the secrets of a team, the invitations to the teams of the portal.
 
 ## 0.5.0 — beta
 

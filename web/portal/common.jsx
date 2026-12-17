@@ -189,6 +189,16 @@ export function snippets({ kind, url, clientId, clientSecret, bearer, method = '
 // bearer —, its client id and secret folded below; the client id and secret of the others
 export function CredentialView({ c, actions }) {
   const { t } = useI18n();
+  // the owners of its team keep its secret: its client id alone
+  if (c.hidden)
+    return (
+      <dl className="kv">
+        <dt>{t('subs.clientId')}</dt>
+        <dd>
+          <Secret value={c.client_id} reveal />
+        </dd>
+      </dl>
+    );
   const idAndSecret = (withActions) => (
     <dl className="kv">
       <dt>{t('subs.clientId')}</dt>

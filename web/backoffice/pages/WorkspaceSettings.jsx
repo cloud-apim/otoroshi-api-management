@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link, useRouter } from '../../shared/router.jsx';
 import { Badge, Callout, DiffView, Empty, Field, FileButton, Icon, Input, Loader, Modal, NumberInput, Select, Setting, StatusBadge, Switch, TagsInput, TextArea, errorMessage, useConfirm, useLoad, useToast } from '../../shared/ui.jsx';
 import { CodeEditor } from '../../shared/code-editor.jsx';
-import { fmtRelative } from '../../shared/lib.js';
+import { fmtDate, fmtRelative } from '../../shared/lib.js';
 import { api as rootApi, useWs, useMetadataFields } from '../context.jsx';
 import { MetadataForm } from '../../shared/metadata.jsx';
 import { PageHead } from '../layout.jsx';
@@ -224,10 +224,109 @@ function Teams() {
   );
 }
 
+// removing a member of a team of the portal: the secrets they could see may be made anew, every call made
+// with the old ones stopping
+function RemoveFromPortalTeam({ team, member, onClose, onDone }) {
+  const { wapi } = useWs();
+  const toast = useToast();
+  const sawSecrets = team.secrets !== 'owners' || member.role === 'owner';
+  const [rotate, setRotate] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const last = team.members.length === 1;
+  const remove = async () => {
+    setBusy(true);
+    try {
+      const r = await wapi.del(`/teams/${team.id}/members/${member.id}${rotate ? '?rotate=true' : ''}`);
+      toast(r.closed ? tr('Removed: the team, left by everyone, is closed') : r.rotated ? tr('Removed: {0} secret(s) made anew', [r.rotated]) : tr('Removed'));
+      if (r.failed?.length) toast(tr('Not made anew, the gateway refused: {0}', [r.failed.map((f) => f.client_id).join(', ')]), 'error');
+      onDone(r);
+    } catch (e) {
+      toast(errorMessage(e), 'error');
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal
+      title={tr('Remove {0} from {1}', [member.name || member.email, team.name])}
+      onClose={onClose}
+      footer={
+        <>
+          <button className="btn" onClick={onClose}>
+            {tr('Cancel')}
+          </button>
+          <button className="btn danger" onClick={remove} disabled={busy}>
+            {tr('Remove')}
+          </button>
+        </>
+      }
+    >
+      <div className="col gap-12">
+        <p className="muted">{last ? tr('They are the last member: the team is closed with them — its applications deleted, their subscriptions closed, the gateway revoking their keys.') : tr('They no longer see the applications of the team, nor their keys.')}</p>
+        {!last && sawSecrets && (
+          <>
+            <Switch checked={rotate} onChange={setRotate} label={tr('Make the secrets they could see anew')} />
+            <div className="faint small">{tr('Every key of the applications of the team gets a new secret: what they kept stops working, and so does every call still made with the old secrets until the team takes the new ones.')}</div>
+          </>
+        )}
+      </div>
+    </Modal>
+  );
+}
+
+// the invitations of a team of the portal waiting, and an address invited: an administrator of the
+// workspace does what its owners do
+function PortalTeamInvitations({ team, onChange }) {
+  const { wapi } = useWs();
+  const toast = useToast();
+  const [email, setEmail] = useState('');
+  const [role, setRole] = useState('member');
+  const page = useLocalPaging(team.invitations || [], { prefix: 'invitations', size: 10, text: (i) => `${i.email} ${i.role}` });
+  const act = async (fn, said) => {
+    try {
+      await fn();
+      if (said) toast(said);
+      onChange();
+      return true;
+    } catch (e) {
+      toast(errorMessage(e), 'error');
+      return false;
+    }
+  };
+  return (
+    <div className="col gap-12">
+      <div className="row">
+        <Input value={email} onChange={setEmail} placeholder={tr('email to invite')} aria-label={tr('email to invite')} />
+        <Select value={role} onChange={setRole} options={[{ value: 'member', label: tr('member') }, { value: 'owner', label: tr('owner') }]} style={{ width: 130 }} aria-label={tr('role offered')} />
+        <button className="btn" disabled={!email.trim()} onClick={async () => (await act(() => wapi.post(`/teams/${team.id}/invitations`, { email: email.trim(), role }), tr('Invited: they accept or decline on the portal'))) && setEmail('')}>
+          {tr('Invite')}
+        </button>
+      </div>
+      {(team.invitations || []).length > 0 && (
+        <div>
+          <div className="label mb-8">{tr('Invitations waiting')}</div>
+          <ListToolbar paging={page} placeholder={tr('search invitations')} />
+          {page.items.map((i) => (
+            <div key={i.id} className="list-item" style={{ paddingLeft: 0, paddingRight: 0 }}>
+              <span className="grow">
+                {i.email} <span className="faint small"><Tr text={'{0}, until {1}'} args={[tr(i.role), fmtDate(i.expires_at)]} /></span>
+              </span>
+              <button className="btn ghost sm" onClick={() => act(() => wapi.del(`/teams/${team.id}/invitations/${i.id}`), tr('Invitation cancelled'))}>
+                {tr('Cancel')}
+              </button>
+            </div>
+          ))}
+          <Pager paging={page} total={page.total} />
+        </div>
+      )}
+    </div>
+  );
+}
+
 // a team on a page of its own. A team of the console: its members — added, removed, owners or members —
 // by its owners and the administrators of the workspace; the APIs and the applications it owns. A team
-// of the portal, under Developer portal › Users: its users and its applications, read — its users
-// choose its members on the portal
+// of the portal, under Developer portal › Users: its users and its applications; its owners manage it on
+// the portal, the administrators of the workspace here too — they invite, remove, choose the roles and who
+// sees its secrets
 export function TeamPage({ id, face = 'console' }) {
   const { wapi, slug, isAdmin, session } = useWs();
   const { navigate } = useRouter();
@@ -245,6 +344,7 @@ export function TeamPage({ id, face = 'console' }) {
   const appsPage = useLocalPaging(apps.data, { prefix: 'apps', size: 10, text: (a) => `${a.name} ${a.description || ''}` });
   const [email, setEmail] = useState('');
   const [role, setRole] = useState('member');
+  const [removing, setRemoving] = useState(null);
   const roles = [
     { value: 'member', label: tr('member') },
     { value: 'owner', label: tr('owner') },
@@ -264,7 +364,8 @@ export function TeamPage({ id, face = 'console' }) {
       <Loader state={state}>
         {(t) => {
           const portal = t.side === 'portal';
-          const manages = !portal && (isAdmin || t.members.some((m) => m.id === session.user.id && m.role === 'owner'));
+          const shared = portal && !t.personal;
+          const manages = (!portal && (isAdmin || t.members.some((m) => m.id === session.user.id && m.role === 'owner'))) || (shared && t.can_manage);
           return (
             <>
               <PageHead
@@ -294,9 +395,25 @@ export function TeamPage({ id, face = 'console' }) {
                     <h3>{tr('Members')}</h3>
                   </div>
                   <div className="card-body col gap-12">
-                    {portal && <Callout kind="info">{t.personal ? tr('The personal team of a user of the portal: it holds their own applications.') : tr('A team of the portal: its users choose its members there, to share their applications.')}</Callout>}
+                    {portal && <Callout kind="info">{t.personal ? tr('The personal team of a user of the portal: it holds their own applications.') : tr('A team of the portal, to share applications: its owners invite, remove, choose the roles and who sees its secrets on the portal, the administrators of the workspace here too. A team keeps an owner; left by everyone, it is closed.')}</Callout>}
                     {!portal && !manages && <Callout kind="info">{tr('The owners of the team and the administrators of the workspace choose its members.')}</Callout>}
-                    {manages && (
+                    {shared && (
+                      <Setting label={tr('Who sees the secrets')} help={tr('the keys and secrets of its applications; a member who does not still calls with them through the portal, never reading them')}>
+                        <Select
+                          value={t.secrets || 'members'}
+                          onChange={(v) => change(() => wapi.put(`/teams/${id}`, { secrets: v }))}
+                          options={[
+                            { value: 'members', label: tr('Every member') },
+                            { value: 'owners', label: tr('Its owners only') },
+                          ]}
+                          disabled={!manages}
+                          style={{ width: 200 }}
+                          aria-label={tr('who sees the secrets')}
+                        />
+                      </Setting>
+                    )}
+                    {shared && manages && <PortalTeamInvitations team={t} onChange={state.reload} />}
+                    {manages && !portal && (
                       <div className="row">
                         <Input value={email} onChange={setEmail} placeholder={tr('email of a member of the console')} aria-label={tr('email of a member of the console')} />
                         <Select value={role} onChange={setRole} options={roles} style={{ width: 130 }} aria-label={tr('role in the team')} />
@@ -319,7 +436,7 @@ export function TeamPage({ id, face = 'console' }) {
                               <Badge>{tr(m.role)}</Badge>
                             )}
                             {manages && (
-                              <button className="btn ghost sm icon" aria-label={tr('remove')} onClick={() => change(() => wapi.del(`/teams/${id}/members/${m.id}`))}>
+                              <button className="btn ghost sm icon" aria-label={tr('remove')} onClick={() => (shared ? setRemoving(m) : change(() => wapi.del(`/teams/${id}/members/${m.id}`)))}>
                                 <Icon name="trash" />
                               </button>
                             )}
@@ -391,6 +508,21 @@ export function TeamPage({ id, face = 'console' }) {
                   </div>
                 </div>
               </div>
+              {removing && (
+                <RemoveFromPortalTeam
+                  team={t}
+                  member={removing}
+                  onClose={() => setRemoving(null)}
+                  onDone={(r) => {
+                    setRemoving(null);
+                    if (r.closed) navigate(`/ws/${slug}/portal/users?view=teams`);
+                    else {
+                      state.reload();
+                      apps.reload();
+                    }
+                  }}
+                />
+              )}
             </>
           );
         }}

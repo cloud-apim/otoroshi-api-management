@@ -241,6 +241,7 @@ function AppDetailView({ id }) {
               <div className="col gap-16">
                 {checkout === 'success' && <Callout kind="positive">{t('apps.checkout.success')}</Callout>}
                 {checkout === 'canceled' && <Callout kind="info">{t('apps.checkout.canceled')}</Callout>}
+                {app.secrets_hidden && <Callout kind="info">{t('apps.secrets.hidden')}</Callout>}
                 <div className="row">
                   <h2 className="grow">{t('apps.subscriptions')}</h2>
                   <Link to="/apis" className="btn sm">
@@ -809,18 +810,22 @@ function SubscriptionCard({ sub, app, onChange }) {
             <CredentialView
               c={c}
               actions={
-                <button className="btn ghost xs" onClick={() => rotate(c)}>
-                  <Icon name="refresh" size={14} />
-                  {t('subs.rotate')}
-                </button>
+                c.hidden ? null : (
+                  <button className="btn ghost xs" onClick={() => rotate(c)}>
+                    <Icon name="refresh" size={14} />
+                    {t('subs.rotate')}
+                  </button>
+                )
               }
             />
-            <details className="pt-details">
-              <summary>{t('subs.example')}</summary>
-              <div className="mt-8">
-                <ExampleCall sub={sub} cred={c} />
-              </div>
-            </details>
+            {!c.hidden && (
+              <details className="pt-details">
+                <summary>{t('subs.example')}</summary>
+                <div className="mt-8">
+                  <ExampleCall sub={sub} cred={c} />
+                </div>
+              </details>
+            )}
           </div>
         ))}
         <SmallPager paging={credsPage} />

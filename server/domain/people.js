@@ -4,9 +4,9 @@
 // What goes with the person: their personal teams and the applications in them — the subscriptions of
 // those applications closed first (the gateway revokes their keys, a payment stops), so nothing keeps
 // calling in the name of someone who is gone —, their sessions and api tokens, their memberships of
-// workspaces and teams, their notifications, their reviews, the links sent for their account. What
-// stays: the teams they shared with others (their other members keep them), and the audit trail, the
-// record of what was done.
+// workspaces and teams, their notifications, their reviews, the links sent for their account; the teams of
+// the portal they were the last member of, closed like their own. What stays: the teams they shared with
+// others (their other members keep them), and the audit trail, the record of what was done.
 
 import { db } from '../db/index.js';
 import { config } from '../config.js';
@@ -14,6 +14,7 @@ import { audit } from './audit.js';
 import { badRequest } from '../http/router.js';
 import { OPEN_STATUSES, closeSubscription } from './subscriptions.js';
 import { deleteApplication } from './applications.js';
+import { closeTeam, teamsLeftEmpty } from './teams.js';
 
 export const isBootstrapAdmin = (user) => config.bootstrap.admins.some((e) => e.toLowerCase() === String(user.email || '').toLowerCase());
 
@@ -28,10 +29,15 @@ export async function deleteUser(ctx, user) {
   // what a source declares (a remote catalog, Kubernetes) is the source's: it would make it again
   const managed = [...apps, ...subs].find((x) => x.managed_by);
   if (managed) throw badRequest(`an application or a subscription of ${user.email} is managed by ${managed.managed_by}: remove it from its source first`);
+  // the teams of the portal they are the last member of are left by everyone: closed too
+  const emptied = await teamsLeftEmpty(user.id);
+  const emptiedManaged = emptied.length ? (await db`select managed_by from applications where team_id in ${db(emptied.map((t) => t.id))} and managed_by is not null limit 1`)[0] : null;
+  if (emptiedManaged) throw badRequest(`an application of a team ${user.email} is the last member of is managed by ${emptiedManaged.managed_by}: remove it from its source first`);
 
   for (const sub of subs) await closeSubscription(ctx, sub);
   for (const app of apps) await deleteApplication(ctx, app);
   if (teams.length) await db`delete from teams where id in ${db(teams.map((t) => t.id))}`;
+  for (const t of emptied) await closeTeam(ctx, t);
   // sessions, api tokens, memberships, notifications, reviews and the links of the account go with the
   // record; the sign-ups still waiting under its email, and the failures counted on it, too
   await db`delete from users where id = ${user.id}`;

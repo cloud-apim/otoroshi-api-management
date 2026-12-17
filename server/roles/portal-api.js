@@ -36,6 +36,7 @@ import * as messages from '../domain/messages.js';
 import { usageOf } from '../payments/usage.js';
 import { portalUrl } from '../portal-exposure.js';
 import * as joining from '../domain/joining.js';
+import * as teams from '../domain/teams.js';
 import { portalAuth } from '../auth/settings.js';
 
 const r = new Router();
@@ -418,12 +419,14 @@ r.get('/apis/:api/mcp-descriptor', async ({ ctx, params }) => {
 });
 
 // ---------------------------------------------------------------- teams (an individual gets an implicit one)
+// Its owners manage a team of the portal — invite, remove, choose the roles and who sees the secrets —,
+// its members use its applications
 
 r.get('/teams', async ({ ctx }) => {
   requireUser(ctx);
   await identity.personalTeam(ctx, ctx.workspace.id, ctx.user);
-  const teams = await identity.listTeams(ctx.workspace.id, ctx.user.id, { side: 'portal' });
-  return Promise.all(teams.map(async (t) => ({ ...t, members: await identity.teamMembers(t.id) })));
+  const mine = await identity.listTeams(ctx.workspace.id, ctx.user.id, { side: 'portal' });
+  return Promise.all(mine.map((t) => teams.teamView(ctx, t)));
 });
 
 r.post('/teams', async ({ ctx, body }) => {
@@ -431,17 +434,55 @@ r.post('/teams', async ({ ctx, body }) => {
   return identity.createTeam(ctx, ctx.workspace.id, { name: body.name, description: body.description, ownerId: ctx.user.id, side: 'portal' });
 });
 
-r.post('/teams/:team/members', async ({ ctx, params, body }) => {
+// a team of the portal the person signed in is a member of
+async function myTeam(ctx, id) {
   requireUser(ctx);
-  const team = await identity.findTeam(ctx.workspace.id, params.team);
+  const team = await identity.findTeam(ctx.workspace.id, id);
   if (!team || team.side !== 'portal' || !(await identity.isTeamMember(team.id, ctx.user.id))) throw notFound('team not found');
-  if (team.personal) throw badRequest('a personal team cannot have other members: create a team');
-  // an invitation must not reveal whether an email exists elsewhere — nor who is a member of the console
-  const user = await identity.findUserByEmail(body.email || '');
-  if (!user || !identity.PORTAL_ROLES.includes(await identity.membership(ctx.workspace.id, user.id))) return { invited: true };
-  await identity.setTeamMember(ctx, team, user.id, 'member');
-  return { invited: true };
+  return team;
+}
+
+// its name, its description, who sees the secrets of its applications: its owners
+r.put('/teams/:team', async ({ ctx, params, body }) => {
+  const team = await myTeam(ctx, params.team);
+  await identity.requireManageTeam(ctx, team);
+  if (team.personal && body.secrets) throw badRequest('a personal team has its user alone');
+  return teams.teamView(ctx, await identity.updateTeam(ctx, team, { name: body.name, description: body.description, secrets: body.secrets }));
 });
+
+// the invitations waiting for the person signed in
+r.get('/teams/invitations', async ({ ctx }) => {
+  requireUser(ctx);
+  return teams.myInvitations(ctx.workspace, ctx.user);
+});
+r.post('/teams/invitations/:id/accept', async ({ ctx, params }) => teams.acceptInvitation(ctx, ctx.workspace, params.id, { join: joining.join }));
+r.post('/teams/invitations/:id/decline', async ({ ctx, params }) => teams.declineInvitation(ctx, ctx.workspace, params.id));
+
+// an owner invites an address: the person accepts or declines. The answer never says whether the address
+// has an account, nor who is a member of the console
+const inviteRoute = async ({ ctx, params, body }) => {
+  const team = await myTeam(ctx, params.team);
+  await teams.invite(ctx, ctx.workspace, team, { email: body.email, role: body.role || 'member', lang: body.lang });
+  return { invited: true };
+};
+r.post('/teams/:team/invitations', inviteRoute);
+// the address of the portal before invitations: an invitation too
+r.post('/teams/:team/members', inviteRoute);
+r.delete('/teams/:team/invitations/:id', async ({ ctx, params }) => teams.cancelInvitation(ctx, await myTeam(ctx, params.team), params.id));
+
+// a member made owner, an owner made member
+r.put('/teams/:team/members/:user', async ({ ctx, params, body }) => teams.setRole(ctx, await myTeam(ctx, params.team), params.user, body.role));
+
+// a member removed by an owner, or the person signed in leaving (their own id); ?rotate=true makes the
+// secrets the removed member could see anew
+r.delete('/teams/:team/members/:user', async ({ ctx, params, query }) =>
+  teams.removeMember(ctx, await myTeam(ctx, params.team), params.user, { rotate: ['true', '1'].includes(query.get('rotate')) })
+);
+
+// whether the person signed in sees the secrets of an application: its team says — every member, or its
+// owners only. One who does not still calls with its keys through the portal, never reading them
+const seesSecrets = async (ctx, app) => teams.canSeeSecrets(ctx, await identity.findTeam(ctx.workspace.id, app.team_id));
+const withoutSecret = ({ client_secret, bearer, ...c }) => ({ ...c, hidden: true });
 
 // ---------------------------------------------------------------- applications
 
@@ -466,18 +507,19 @@ r.get('/applications/:app', async ({ ctx, params }) => {
     const draft = await runningDraft(s.api_id);
     return accessView((draft?.plans || []).find((p) => p.id === s.plan_id), s.overrides, draft?.type).summary;
   };
+  const sees = await seesSecrets(ctx, app);
   const withCreds = await Promise.all(
     subs.map(async ({ overrides, own_metadata, ...s }) => ({
       ...s,
-      credentials: await subscriptions.credentialsOf(s.id),
+      credentials: (await subscriptions.credentialsOf(s.id)).map((c) => (sees ? c : withoutSecret(c))),
       renewal: await subscriptions.renewalState(s),
       access: await accessOf({ ...s, overrides }),
       // the limits it has of its own instead of its plan's
       own_limits: ownLimitsSummary(overrides),
     }))
   );
-  await audit(ctx, { action: 'credential.read', entityKind: 'application', entityId: app.id, summary: `credentials of ${app.name} read from the portal`, via: 'portal' });
-  return { ...app, subscriptions: withCreds, shared_key: await applications.sharedCredentialOf(app.id) };
+  if (sees) await audit(ctx, { action: 'credential.read', entityKind: 'application', entityId: app.id, summary: `credentials of ${app.name} read from the portal`, via: 'portal' });
+  return { ...app, subscriptions: withCreds, shared_key: await applications.sharedCredentialOf(app.id), secrets_hidden: !sees };
 });
 
 // reads a client certificate a consumer pastes for its application
@@ -569,9 +611,11 @@ r.get('/apis/:api/my-subscriptions', async ({ ctx, params }) => {
   const ids = new Set(apps.map((a) => a.id));
   const subs = await db`select s.id, s.plan_id, s.auth_kind, s.status, s.request->>'plan_name' as plan_name, s.application_id
     from subscriptions s where s.api_id = ${entry.row.id} and s.status = 'active'`;
+  const hidden = new Set();
+  for (const a of apps) if (!(await seesSecrets(ctx, a))) hidden.add(a.id);
   return subs
     .filter((s) => ids.has(s.application_id) && ['apikey', 'oauth2-local'].includes(s.auth_kind))
-    .map((s) => ({ id: s.id, plan_name: s.plan_name || s.plan_id, auth_kind: s.auth_kind, application_name: apps.find((a) => a.id === s.application_id)?.name }));
+    .map((s) => ({ id: s.id, plan_name: s.plan_name || s.plan_id, auth_kind: s.auth_kind, application_name: apps.find((a) => a.id === s.application_id)?.name, secrets_hidden: hidden.has(s.application_id) }));
 });
 
 // what the reference tester of the portal sends for one of the consumer's subscriptions to an api: in
@@ -583,6 +627,7 @@ r.get('/apis/:api/my-subscriptions/:sub/credential', async ({ ctx, params }) => 
   const sub = await mySub(ctx, params.sub);
   if (sub.api_id !== entry.row.id) throw badRequest('this subscription is not to this api');
   if (sub.status !== 'active') throw badRequest('this subscription is not active');
+  await teams.requireSeeSecrets(ctx, await identity.findTeam(ctx.workspace.id, (await applications.getApplication(ctx.workspace.id, sub.application_id)).team_id));
   const cred = (await subscriptions.credentialsOf(sub.id)).find((c) => c.status === 'active');
   const scheme = GATEWAY_SCHEMES[sub.auth_kind]?.name;
   if (!cred || !scheme) throw badRequest('this subscription has no credentials to call with');
@@ -710,9 +755,12 @@ r.post('/subscriptions/:sub/billing', async ({ ctx, params }) => {
   return billing.manage(ctx, ctx.workspace, sub, { back: `${portalUrl(ctx.workspace.slug).replace(/\/$/, '')}/apps/${sub.application_id}` });
 });
 
-r.post('/subscriptions/:sub/credentials/:cred/rotate', async ({ ctx, params }) =>
-  subscriptions.rotateCredential(ctx, await mySub(ctx, params.sub), params.cred)
-);
+// a secret made anew: by whoever sees the secrets of its team — the new one is answered
+r.post('/subscriptions/:sub/credentials/:cred/rotate', async ({ ctx, params }) => {
+  const sub = await mySub(ctx, params.sub);
+  await teams.requireSeeSecrets(ctx, await identity.findTeam(ctx.workspace.id, (await applications.getApplication(ctx.workspace.id, sub.application_id)).team_id));
+  return subscriptions.rotateCredential(ctx, sub, params.cred);
+});
 
 // what the subscription spent of the AI budget of its plan, as the gateway counts it
 r.get('/subscriptions/:sub/budget', async ({ ctx, params }) => {

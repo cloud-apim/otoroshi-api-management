@@ -74,6 +74,18 @@ ${SETUP_HELP}
   members accept <ws> <request|email> [--message m]
   members reject <ws> <request|email> [--message m] [--never]
                                        declined: they may ask again after the delay of the portal, or --never
+  teams list <ws> [--console|--portal] [--q text]
+  teams show <ws> <team>               its members and their roles; a team of the portal, who sees its secrets and its invitations
+  teams invite <ws> <team> <email> [--role owner|member]
+                                       a team of the portal: the person accepts or declines on the portal; an address
+                                       without an account gets a link to sign up
+  teams cancel <ws> <team> <invitation>
+  teams role <ws> <team> <user|email> owner|member
+  teams remove <ws> <team> <user|email> [--rotate]
+                                       a team of the portal keeps an owner, is closed when left by everyone; --rotate makes
+                                       the secrets the member could see anew (every call with the old ones stops)
+  teams secrets <ws> <team> members|owners
+                                       who sees the secrets of the applications of a team of the portal
   apis list <ws> [--type http|ai|mcp|events]
   apis get <ws> <api> [--kubernetes [--namespace ns]]
                                        the declarative document of an api-version (-o yaml), for apply and the
@@ -531,6 +543,60 @@ async function main() {
         return console.log(`${r.email}: ${r.status}${r.status === 'rejected' ? (r.blocked ? ', may not ask again' : `, may ask again from ${String(r.retry_at).slice(0, 10)}`) : `, ${r.member}`}`);
       }
       throw new Error('members list|requests|show|accept|reject');
+    }
+    case 'teams': {
+      const T = (t) => `${ws(a1)}/teams/${encodeURIComponent(need(t, '<team>'))}`;
+      // a member by id or by email, among the members of the team
+      const memberOf = async (team, who) => {
+        need(who, '<user|email>');
+        const t = await call('GET', T(team));
+        const m = t.members.find((x) => x.id === who || x.email.toLowerCase() === String(who).toLowerCase());
+        if (!m) throw new Error(`${who} is not a member of ${t.name}`);
+        return m;
+      };
+      if (sub === 'list' || !sub) {
+        const q = String(flags.q || '').toLowerCase();
+        const side = flags.console ? '?side=console' : flags.portal ? '?side=portal' : '';
+        const list = (await call('GET', `${ws(a1)}/teams${side}`)).filter((t) => !q || `${t.name} ${t.id}`.toLowerCase().includes(q));
+        return print(list, [['name', 'name'], ['side', 'side'], ['personal', (t) => (t.personal ? 'yes' : '')], ['members', 'members_count'], ['applications', 'applications_count'], ['secrets', (t) => (t.side === 'portal' ? t.secrets : '')], ['id', 'id']]);
+      }
+      if (sub === 'show') {
+        const t = await call('GET', T(a2));
+        if (OUTPUT !== 'table') return print(t);
+        console.log(`${t.name} — a team of the ${t.side}${t.personal ? ', personal' : ''}${t.side === 'portal' ? `, its secrets seen by ${t.secrets === 'owners' ? 'its owners only' : 'every member'}` : ''}`);
+        print(t.members, [['email', 'email'], ['name', 'name'], ['role', 'role'], ['id', 'id']]);
+        if (t.invitations?.length) {
+          console.log('\ninvitations waiting');
+          print(t.invitations, [['email', 'email'], ['role', 'role'], ['expires', 'expires_at'], ['id', 'id']]);
+        }
+        return;
+      }
+      if (sub === 'invite') {
+        await call('POST', `${T(a2)}/invitations`, { email: need(a3, '<email>'), role: flags.role || 'member' });
+        return console.log(`${a3} invited: they accept or decline on the portal`);
+      }
+      if (sub === 'cancel') {
+        await call('DELETE', `${T(a2)}/invitations/${encodeURIComponent(need(a3, '<invitation>'))}`);
+        return console.log('invitation cancelled');
+      }
+      if (sub === 'role') {
+        const m = await memberOf(a2, a3);
+        const role = need(args[5], 'owner|member');
+        await call('POST', `${T(a2)}/members`, { user_id: m.id, role });
+        return console.log(`${m.email} is ${role}`);
+      }
+      if (sub === 'remove') {
+        const m = await memberOf(a2, a3);
+        const r = await call('DELETE', `${T(a2)}/members/${m.id}${flags.rotate ? '?rotate=true' : ''}`);
+        if (OUTPUT !== 'table') return print(r);
+        return console.log(`${m.email} removed${r.closed ? ` — the team left by everyone is closed: ${r.closed.applications} application(s), ${r.closed.subscriptions} subscription(s)` : ''}${r.rotated ? ` — ${r.rotated} secret(s) made anew` : ''}${r.failed?.length ? ` — not rotated: ${r.failed.map((f) => f.client_id).join(', ')}` : ''}`);
+      }
+      if (sub === 'secrets') {
+        const value = need(a3, 'members|owners');
+        await call('PUT', T(a2), { secrets: value });
+        return console.log(value === 'owners' ? 'the secrets of its applications are seen by its owners only' : 'every member sees the secrets of its applications');
+      }
+      throw new Error('teams list|show|invite|cancel|role|remove|secrets');
     }
     case 'apis': {
       const w = a1;

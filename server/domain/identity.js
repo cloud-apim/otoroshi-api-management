@@ -386,10 +386,16 @@ export async function createTeam(ctx, workspaceId, { name, description = '', per
   return rows[0];
 }
 
+// its name, its description; for a team of the portal, who sees the secrets of its applications: every
+// member, or its owners only
 export async function updateTeam(ctx, team, patch) {
+  const secrets = patch.secrets ?? team.secrets ?? 'members';
+  if (!['members', 'owners'].includes(secrets)) throw badRequest('secrets: members (every member sees the secrets of the applications of the team) or owners');
+  if (secrets !== (team.secrets ?? 'members') && team.side !== 'portal') throw badRequest('who sees the secrets is set on a team of the portal');
   const rows = await db`update teams set name = ${patch.name ?? team.name}, description = ${patch.description ?? team.description},
-    updated_at = now() where id = ${team.id} returning *`;
-  await audit(ctx, { action: 'team.update', workspaceId: team.workspace_id, entityKind: 'team', entityId: team.id, summary: `team ${rows[0].name} updated` });
+    secrets = ${secrets}, updated_at = now() where id = ${team.id} returning *`;
+  const said = secrets !== (team.secrets ?? 'members') ? `: its secrets seen by ${secrets === 'owners' ? 'its owners only' : 'every member'}` : '';
+  await audit(ctx, { action: 'team.update', workspaceId: team.workspace_id, entityKind: 'team', entityId: team.id, summary: `team ${rows[0].name} updated${said}`, data: said ? { secrets } : {} });
   return rows[0];
 }
 

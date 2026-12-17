@@ -952,6 +952,30 @@ create table signin_failures (
 );
 `,
   },
+  {
+    version: '0039_portal_teams',
+    sql: `
+-- who sees the secrets of the applications of a team of the portal: every member, as before, or its
+-- owners only
+alter table teams add column secrets text not null default 'members' check (secrets in ('members', 'owners'));
+-- the invitations to a team of the portal: an address, and the role it is offered; accepted or declined by
+-- the person, cancelled by the owners, valid until it expires
+create table team_invitations (
+  id text primary key,
+  team_id text not null references teams(id) on delete cascade,
+  workspace_id text not null references workspaces(id) on delete cascade,
+  email text not null,
+  role text not null default 'member' check (role in ('owner', 'member')),
+  invited_by text references users(id) on delete set null,
+  status text not null default 'pending' check (status in ('pending', 'accepted', 'declined', 'cancelled')),
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null,
+  decided_at timestamptz
+);
+create unique index team_invitations_pending on team_invitations (team_id, lower(email)) where status = 'pending';
+create index team_invitations_email on team_invitations (workspace_id, lower(email)) where status = 'pending';
+`,
+  },
 ];
 
 export const analyticsMigrations = [

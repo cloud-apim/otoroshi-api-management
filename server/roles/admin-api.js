@@ -6,6 +6,7 @@ import { Router, HttpError, badRequest, conflict, notFound, forbidden } from '..
 import { db } from '../db/index.js';
 import { config } from '../config.js';
 import * as identity from '../domain/identity.js';
+import * as teams from '../domain/teams.js';
 import * as portalDesign from '../domain/portal-design.js';
 import * as apis from '../domain/apis.js';
 import * as deployments from '../domain/deployments.js';
@@ -908,11 +909,13 @@ r.post('/workspaces/:ws/teams', async ({ ctx, params, body }) => {
   return identity.createTeam(c, c.workspace.id, { name: body.name, description: body.description, ownerId: body.owner_id || ctx.user.id, side: 'console' });
 });
 
+// a team, its members; a team of the portal, who sees its secrets and — for whoever manages it — its
+// invitations waiting
 r.get('/workspaces/:ws/teams/:team', async ({ ctx, params }) => {
   const c = await ws(ctx, params);
   const t = await identity.findTeam(c.workspace.id, params.team);
   if (!t) throw notFound('team not found');
-  return { ...t, members: await identity.teamMembers(t.id) };
+  return teams.teamView(c, t);
 });
 
 r.put('/workspaces/:ws/teams/:team', async ({ ctx, params, body }) => {
@@ -942,17 +945,49 @@ r.post('/workspaces/:ws/teams/:team/members', async ({ ctx, params, body }) => {
     if (!u) throw notFound('no user with this email');
     userId = u.id;
   }
+  // a member of a team of the portal changes role there, the team keeping an owner; an administrator adds a
+  // user of the portal at once — they never wait
+  if (t.side === 'portal' && (await teams.roleIn(t.id, userId))) return teams.setRole(c, t, userId, body.role || 'member');
   await identity.setTeamMember(c, t, userId, body.role || 'member');
   return identity.teamMembers(t.id);
 });
 
-r.delete('/workspaces/:ws/teams/:team/members/:user', async ({ ctx, params }) => {
+// a member removed. From a team of the portal as its owners would: the team keeps an owner, is closed when
+// left by everyone, and ?rotate=true makes the secrets the member could see anew
+r.delete('/workspaces/:ws/teams/:team/members/:user', async ({ ctx, params, query }) => {
   const c = await ws(ctx, params);
   const t = await identity.findTeam(c.workspace.id, params.team);
   if (!t) throw notFound('team not found');
   await identity.requireManageTeam(c, t);
+  if (t.side === 'portal' && !t.personal) {
+    const out = await teams.removeMember(c, t, params.user, { rotate: ['true', '1'].includes(query.get('rotate')) });
+    return { ...out, members: out.closed ? [] : await identity.teamMembers(t.id) };
+  }
   await identity.removeTeamMember(c, t, params.user);
   return identity.teamMembers(t.id);
+});
+
+// the invitations of a team of the portal: its owners invite there, an administrator too, and takes one back
+r.get('/workspaces/:ws/teams/:team/invitations', async ({ ctx, params }) => {
+  const c = await ws(ctx, params);
+  const t = await identity.findTeam(c.workspace.id, params.team);
+  if (!t || t.side !== 'portal') throw notFound('team not found');
+  await identity.requireManageTeam(c, t);
+  return teams.listInvitations(t.id);
+});
+
+r.post('/workspaces/:ws/teams/:team/invitations', async ({ ctx, params, body }) => {
+  const c = await ws(ctx, params);
+  const t = await identity.findTeam(c.workspace.id, params.team);
+  if (!t) throw notFound('team not found');
+  return teams.invite(c, c.workspace, t, { email: body.email, role: body.role || 'member', lang: body.lang });
+});
+
+r.delete('/workspaces/:ws/teams/:team/invitations/:id', async ({ ctx, params }) => {
+  const c = await ws(ctx, params);
+  const t = await identity.findTeam(c.workspace.id, params.team);
+  if (!t) throw notFound('team not found');
+  return teams.cancelInvitation(c, t, params.id);
 });
 
 // ---------------------------------------------------------------- apis

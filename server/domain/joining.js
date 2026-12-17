@@ -7,8 +7,8 @@
 //
 // The three ways in: a local account created on the portal, a local account that is not a member
 // yet, the identity provider of the workspace — unless the workspace lets the people of its identity
-// provider in as before, without the form or the review. People added by an administrator, the
-// members of a team, and the installation administrators never wait.
+// provider in as before, without the form or the review. People added by an administrator, the people
+// invited to one of its teams (the owner vouches), and the installation administrators never wait.
 
 import { db, newId } from '../db/index.js';
 import { badRequest, forbidden, notFound } from '../http/router.js';
@@ -95,6 +95,13 @@ export async function joinState(ws, user, role) {
   return out;
 }
 
+// an invitation to one of the teams of the workspace waiting for this address
+async function invitedTo(workspaceId, email) {
+  const rows = await db`select 1 from team_invitations where workspace_id = ${workspaceId} and lower(email) = ${String(email || '').toLowerCase()}
+    and status = 'pending' and expires_at > now() limit 1`;
+  return rows.length > 0;
+}
+
 // the administrators of the workspace see who asks to join
 async function notifyAdmins(ws, note) {
   const admins = await db`select user_id from workspace_members where workspace_id = ${ws.id} and role = 'admin'`;
@@ -108,10 +115,12 @@ export async function join(ctx, ws, user, { via = 'portal', recordedVia = null, 
   if (user.is_admin || (await identity.membership(ws.id, user.id))) return { status: 'member' };
   const given = checked ? { answers, motivation } : await checkAnswers(ws, { answers, motivation });
   const actx = { ...ctx, user };
-  if (!reviewed(ws, via)) {
+  // invited to one of its teams, a person is let in without a review: the owner of the team vouches
+  const vouched = reviewed(ws, via) && (await invitedTo(ws.id, user.email));
+  if (!reviewed(ws, via) || vouched) {
     await identity.addMember(ws.id, user.id, 'consumer', { metadata: given.answers });
     await identity.personalTeam(actx, ws.id, user);
-    await audit(actx, { action: 'membership.join', workspaceId: ws.id, entityKind: 'user', entityId: user.id, summary: `${user.email} joined the portal`, data: { via: recordedVia || via } });
+    await audit(actx, { action: 'membership.join', workspaceId: ws.id, entityKind: 'user', entityId: user.id, summary: `${user.email} joined the portal${vouched ? ', invited to a team' : ''}`, data: { via: recordedVia || via, ...(vouched ? { invited: true } : {}) } });
     return { status: 'member' };
   }
   const last = await lastRequest(ws.id, user.id);
