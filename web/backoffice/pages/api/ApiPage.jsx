@@ -152,8 +152,8 @@ function ApiEditor({ api, tab, item, reload }) {
     // what the MCP server of an MCP api lists, for the reference of the portal
     ...(draft.type === 'mcp' ? [{ id: 'mcp-descriptor', label: tr('MCP descriptor') }] : []),
     { id: 'catalogue', label: tr('Catalogue') },
-    // how the portal tries it: the LLM of the chat of an MCP server
-    ...(draft.type === 'mcp' ? [{ id: 'testers', label: tr('Testers') }] : []),
+    // how the portal tries it: its test key, the LLM of the chat of an MCP server
+    { id: 'testers', label: tr('Testers') },
     { id: 'announcements', label: tr('Announcements') },
     api.pending_subscriptions
       ? { id: 'subscriptions', label: tr('Subscriptions'), count: api.pending_subscriptions, attention: true, title: tr('{0} waiting for review', [api.pending_subscriptions]) }

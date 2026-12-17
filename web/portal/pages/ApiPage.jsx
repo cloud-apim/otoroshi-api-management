@@ -7,6 +7,7 @@ import { pickLang, useI18n, usePortalText } from '../i18n.jsx';
 import { Template } from '../design.jsx';
 import { AccessFacts, LifecycleBadge, SmallPager, SmallSearch, aiBudgetLabel, windowsLabel, authLabel, priceLabel, quotaLabel, rateLabel, snippets, termLabel, typedSnippets } from '../common.jsx';
 import { SubscribeModal } from './Subscribe.jsx';
+import { TEST_KEY, TestKeyHint, tryOptions } from './TryWith.jsx';
 import { Reviews } from './Reviews.jsx';
 import { Announcements } from './Announcements.jsx';
 import { AsyncReference } from './AsyncApi.jsx';
@@ -480,7 +481,9 @@ function OpenApiReference({ a }) {
   const chosen = params.get('with') || '';
   const state = useLoad(() => api.get(`/apis/${a.id}/openapi`), [a.id]);
   const subs = useLoad(() => (user ? api.get(`/apis/${a.id}/my-subscriptions`) : Promise.resolve([])), [a.id, user?.id]);
-  const cred = useLoad(() => (chosen && user ? api.get(`/apis/${a.id}/my-subscriptions/${chosen}/credential`) : Promise.resolve(null)), [a.id, chosen, user?.id]);
+  // the test key of the api is never read: the proxy of the portal adds it
+  const testKey = chosen === TEST_KEY && !!a.test_key;
+  const cred = useLoad(() => (chosen && chosen !== TEST_KEY && user ? api.get(`/apis/${a.id}/my-subscriptions/${chosen}/credential`) : Promise.resolve(null)), [a.id, chosen, user?.id]);
   if (state.error?.status === 404)
     return (
       <div className="card">
@@ -495,7 +498,7 @@ function OpenApiReference({ a }) {
       <div className="card pt-try-with">
         <div className="card-body row gap-12 wrap">
           <Icon name="key" />
-          {!user ? (
+          {!user && !a.test_key ? (
             <span className="muted small grow">
               {t('ref.with.signIn')}{' '}
               <Link to={`/signin?next=${encodeURIComponent(`/apis/${a.id}/reference`)}`} className="link">
@@ -504,7 +507,7 @@ function OpenApiReference({ a }) {
             </span>
           ) : subs.loading ? (
             <span className="spinner" />
-          ) : !list.length ? (
+          ) : !list.length && !a.test_key ? (
             <span className="muted small grow">
               {t('ref.with.none')}{' '}
               <Link to={`/apis/${a.id}/plans`} className="link">
@@ -516,16 +519,12 @@ function OpenApiReference({ a }) {
               <label className="label" htmlFor="ref-with">
                 {t('ref.with')}
               </label>
-              <Select
-                id="ref-with"
-                value={chosen}
-                onChange={(v) => setParams({ with: v })}
-                options={[{ value: '', label: t('ref.with.nobody') }, ...list.map((s) => ({ value: s.id, label: `${s.application_name} — ${s.plan_name}` }))]}
-                style={{ width: 'auto', minWidth: 260 }}
-              />
-              <span className="muted small grow">
-                {cred.loading ? <span className="spinner" /> : cred.data ? t(cred.data.bearer ? 'ref.with.key' : 'ref.with.idSecret') : t('ref.with.help')}
-              </span>
+              <Select id="ref-with" value={chosen} onChange={(v) => setParams({ with: v })} options={tryOptions(t, a, list)} style={{ width: 'auto', minWidth: 260 }} />
+              {testKey ? (
+                <TestKeyHint a={a} />
+              ) : (
+                <span className="muted small grow">{cred.loading ? <span className="spinner" /> : cred.data ? t(cred.data.bearer ? 'ref.with.key' : 'ref.with.idSecret') : t('ref.with.help')}</span>
+              )}
             </>
           )}
         </div>
@@ -543,7 +542,7 @@ function OpenApiReference({ a }) {
       <Loader state={state}>
         {(spec) => (
           <Suspense fallback={<Loading />}>
-            <ApiReference key={`${chosen}-${cred.data ? 'with' : 'without'}`} spec={spec} credential={cred.data} />
+            <ApiReference key={`${chosen}-${cred.data ? 'with' : 'without'}`} spec={spec} credential={testKey ? null : cred.data} testKey={testKey} />
           </Suspense>
         )}
       </Loader>

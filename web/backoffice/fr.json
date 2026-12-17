@@ -3145,5 +3145,12 @@
   "Testers saved": "Testeurs enregistrés",
   "How the portal tries this API. It applies at once: no snapshot, no deployment. The secrets stay in the product.": "Comment le portail essaie cette API. S’applique tout de suite : ni snapshot, ni déploiement. Les secrets restent dans le produit.",
   "the OpenAI-compatible endpoint the chat of the portal talks to, to try this MCP server with its tools: its base url, its model, its key — the key stays in the product, the conversations in the browser of the consumers. An AI API of the workspace will do. None: no chat for this server": "le point d’accès compatible OpenAI auquel parle le chat du portail, pour essayer ce serveur MCP avec ses outils : son URL de base, son modèle, sa clé — la clé reste dans le produit, les conversations dans le navigateur des consommateurs. Une API IA du workspace fait l’affaire. Aucun : pas de chat pour ce serveur",
-  "Nothing to set for this API yet.": "Rien à régler pour cette API pour l’instant."
+  "Nothing to set for this API yet.": "Rien à régler pour cette API pour l’instant.",
+  "Test key": "Clé de test",
+  "a key of the gateway for this API — the client id and secret of a subscription of your team, with the limits you gave it — that the testers of the portal send for whoever tries it without a subscription: the reference, the composer, the chat. Never shown. Its limits are shared by everyone who tries: keep them small. None: the testers need a subscription": "une clé de la passerelle pour cette API — le client id et le secret d’une souscription de votre équipe, avec les limites que vous lui avez données — que les testeurs du portail envoient pour qui l’essaie sans souscription : la référence, le composeur, le chat. Jamais montrée. Ses limites sont partagées par tous ceux qui essaient : gardez-les petites. Aucune : les testeurs demandent une souscription",
+  "client id of the test key": "client id de la clé de test",
+  "client secret of the test key": "secret de la clé de test",
+  "For anyone who sees the API, visitors without an account too": "Pour quiconque voit l’API, visiteurs sans compte compris",
+  "For the people signed in to the portal": "Pour les personnes connectées au portail",
+  "who tries with the test key": "qui essaie avec la clé de test"
 }

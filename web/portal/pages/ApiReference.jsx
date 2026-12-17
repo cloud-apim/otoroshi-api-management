@@ -26,13 +26,14 @@ function authenticationOf(credential) {
   return { preferredSecurityScheme: credential.scheme, securitySchemes: { [credential.scheme]: value } };
 }
 
-export default function ApiReference({ spec, credential }) {
+// `testKey`: tried with the test key of the api, which the proxy adds — Scalar never holds it
+export default function ApiReference({ spec, credential, testKey = false }) {
   const dark = useDark();
   const configuration = useMemo(
     () => ({
       content: spec,
       authentication: authenticationOf(credential),
-      proxyUrl: testProxyUrl,
+      proxyUrl: testKey ? `${testProxyUrl}?with=test-key` : testProxyUrl,
       hideClientButton: true,
       hideDarkModeToggle: true,
       forceDarkModeState: dark ? 'dark' : 'light',
@@ -48,7 +49,7 @@ export default function ApiReference({ spec, credential }) {
       defaultOpenAllTags: true,
       customCss: `.scalar-app { --scalar-font: var(--font); --scalar-font-code: var(--mono); }`,
     }),
-    [spec, dark, credential]
+    [spec, dark, credential, testKey]
   );
   // Scalar reads its dark mode when it mounts only: the theme switched, it is mounted again
   return (
