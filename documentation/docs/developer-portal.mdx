@@ -125,9 +125,14 @@ response: status, headers, body, duration.
 ### The test key of an API
 
 To try an API **before subscribing**, its team gives it a **test key**, on the API: **Portal › Testers ›
-Test key**. It is a key of the gateway for this API — the client id and secret of a subscription of the
-team, to a plan made for it, with small limits: a plan out of self-service, its rate limit and its daily
-quota — that the testers of the portal send for whoever tries without a subscription. Every tester offers
+Test key**. It is a key of the gateway for this API, that the testers of the portal send for whoever tries
+without a subscription. **Make the test key** makes it: a plan chosen — a plan made for it, with small
+limits: out of self-service, its rate limit and its daily quota —, the request form of the plan filled with
+what it requires; the product subscribes the application of the API kept for it — `<API> <version> — test
+key`, in the team of the API, made the first time —, its validation skipped, offered, and the testers
+**reference that subscription**: its key made anew, suspended or closed, they follow. Made on another plan,
+or removed, **its subscription is closed** — the gateway revokes the key; the application stays for the next
+one. A key from elsewhere is given by hand instead: its client id and secret, sealed. Every tester offers
 it, first, beside the reader's own subscriptions: *The test key of the API* — the reference (its proxy adds
 it: `…/front/api/test?with=test-key&scalar_url=…`), the composer, the tries of an MCP server or an event
 broker, the chat.
@@ -140,8 +145,9 @@ broker, the chat.
   (`429`), and the portal invites to subscribe — a key of one's own. The product counts nothing per
   visitor; what the test key called is read on its subscription, like any other.
 - Applied at once, without a snapshot; a new version of the API starts without one (its key is the
-  previous version's). `GET PUT …/apis/<api>/testers` (`test_key`), `otoroshi-apim apis testers`; audited
-  (`api.testers`), the secret never in the trail.
+  previous version's). `GET PUT …/apis/<api>/testers` (`test_key`), `POST …/apis/<api>/testers/test-key`
+  (`{"plan_id": …, "metadata": {…}, "audience": "everyone|signed_in"}`), `otoroshi-apim apis testers
+  --test-plan <plan>`; audited (`api.testers`), the secret never in the trail.
 
 ### Public endpoints
 
