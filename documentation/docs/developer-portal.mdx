@@ -389,3 +389,15 @@ manage them in **Developer portal › Users › Teams**
 ([the teams of the portal](./concepts/workspaces-teams-users.mdx#the-teams-of-the-portal)).
 
 ![The teams of a consumer: a personal one, and a team they own — its members and their roles, who sees its secrets, an invitation waiting](/img/screens/portal-teams.png)
+
+## My account
+
+**My account**, in the menu of the person, says who they are and lets them go: **Leave this portal**, or
+**Delete my account** when this portal is their last — their account is global, it goes with its last
+membership. What goes is listed first: their personal applications and their subscriptions (closed, their
+keys revoked; a paid one cancelled at the payment provider), the teams they were alone in (closed), the teams
+they were the last owner of (taken over by their oldest member, who is told), the teams they leave. Their
+password confirms it — for an account of an identity provider, a sign-in of less than 10 minutes. A member of a
+console keeps their account and only leaves the portal; a member of the console of this workspace leaves it
+from the console ([leaving a portal](./concepts/workspaces-teams-users.mdx#leaving-a-portal-deleting-ones-account)).
+`GET POST …/front/api/me/leave`.

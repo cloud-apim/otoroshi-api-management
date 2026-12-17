@@ -112,6 +112,13 @@ The notes of each release: the section of a version is the body of its GitHub re
   requests. For anyone who sees the API, visitors without an account too, or for the people signed in only.
   Its limits are the key's, shared: beyond them the gateway refuses, and the portal invites to subscribe.
   `GET PUT …/apis/<api>/testers` (`test_key`), `otoroshi-apim apis testers`; audited.
+- **A consumer leaves a portal, or deletes their account** (#24), from **My account** on the portal. Only an
+  installation administrator deleted a person. An account being global, the person leaves this portal —
+  their personal applications and subscriptions closed, their keys revoked, a payment cancelled; their teams
+  left, closed when nobody else is in, taken over by their oldest member when they were their last owner —,
+  and the account goes with its last membership. A member of a console keeps their account. What goes is
+  listed first, the password asked again; audited (`user.leave`, `user.delete`). An administrator deleting a
+  person now hands their teams over the same way, instead of leaving them without an owner.
 
 ### Upgrades
 

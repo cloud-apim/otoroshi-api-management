@@ -132,11 +132,24 @@ Someone leaves, or asks to be forgotten: an installation administrator deletes t
   workspaces and teams, their notifications, their reviews.
 
 A team of the portal they were the last member of is left by everyone: it is closed the same way, its
-applications deleted and their subscriptions closed. What stays: the teams they shared with others, and
-what those teams own; the **audit trail**, the
-record of what was done, under their email. Nobody deletes themselves, and a bootstrap administrator
-is made again at every start: remove it from `APIM_BOOTSTRAP_ADMINS` first. An application or a
-subscription a source declares (a remote catalog, Kubernetes) is the source's: remove it there first.
+applications deleted and their subscriptions closed; one they were the last owner of, with other members, is
+taken over by its oldest member — the first to have joined —, who is told. What stays: the teams they shared
+with others, and what those teams own; the **audit trail**, the record of what was done, under their email.
+An administrator does not delete themselves this way, and a bootstrap administrator is made again at every
+start: remove it from `APIM_BOOTSTRAP_ADMINS` first. An application or a subscription a source declares (a
+remote catalog, Kubernetes) is the source's: remove it there first.
+
+### Leaving a portal, deleting one's account
+
+A consumer does it themselves, from the portal: **My account › Leave this portal** — or **Delete my
+account**, when it is their last portal ([the developer portal](../developer-portal.mdx#my-account)). An
+account is global, so leaving one portal takes what the person has there — their personal applications and
+the subscriptions of those (closed, their keys revoked, a payment cancelled), their teams of the portal (left,
+closed when nobody else is in, taken over when they were their last owner), their membership, reviews,
+notifications and sessions there —, and **the account goes with its last membership**: no other portal, no
+console. A member of a console keeps their account: they only leave the portal; a member of the console of
+the workspace leaves it from the console. The password is asked again — a sign-in of less than 10 minutes for
+an account of an identity provider —; audited (`user.leave`, then `user.delete` when the account goes).
 
 ## Teams
 
