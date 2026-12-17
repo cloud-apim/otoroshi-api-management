@@ -31,8 +31,8 @@ able to*: every projected Otoroshi entity stays readable, reachable and reclaima
 
 | Component | Path | What it is |
 |---|---|---|
-| Console | `/backoffice` | producers describe APIs, plans and documentation, publish and deploy, review subscriptions, [announce](./concepts/apis-and-versions.mdx#announcements) what changes, watch usage |
-| Developer portal | `/<workspace>/` | consumers browse the catalogue, read the docs and the announcements, try the API, subscribe, get credentials, follow their usage key by key, write to the workspace |
+| Console | `/backoffice` | producers describe APIs, plans and documentation, publish and deploy, review subscriptions — or [validate them in steps](./concepts/plans.mdx#validation-in-steps) —, [announce](./concepts/apis-and-versions.mdx#announcements) what changes, watch usage |
+| Developer portal | `/<workspace>/` | consumers browse the catalogue, read the docs and the announcements, try the API — [before subscribing](./developer-portal.mdx#the-test-key-of-an-api) when its team gives a test key —, subscribe or [ask for access](./developer-portal.mdx#asking-for-access), get credentials, share them in [teams](./developer-portal.mdx#teams), follow their usage key by key, write to the workspace |
 | Admin API | `/api` | the only way to do anything in the product — the console uses the very same router |
 | Ingester | `/ingest` | receives Otoroshi events and stores them attributed to APIs, plans, subscriptions and applications |
 
@@ -95,7 +95,8 @@ page to it and to the page of the product.
 ## Languages
 
 The console and the developer portal speak **English and French**. Each follows the language of
-the browser; the user menu changes it, and the browser remembers the choice. The content itself —
+the browser; the user menu changes it, and the browser remembers the choice — the account too: the
+notifications and their emails are written in the language the person last used. The content itself —
 documentation pages, the texts of a portal — is written in as many languages as the workspace
 wants. The admin API answers in English: an error or a validation message it returns is shown as
 it is.

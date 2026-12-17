@@ -47,6 +47,9 @@ accounts it offers get the minimum:
   lock-out: the right password goes through once the delay has passed. The sign-ups and the reset
   requests are slowed down too, past 3 on an address or 20 from one caller. The caller is the address of the request, or the first one
   of `X-Forwarded-For`: behind the gateway or a load balancer, the one it gives.
+- **A consumer deletes their own account**, from **My account** on the portal: they leave this portal,
+  and the account goes with its last membership — no other portal, no console —, their password asked
+  again ([leaving a portal](./concepts/workspaces-teams-users.mdx#leaving-a-portal-deleting-ones-account)).
 
 Two-factor authentication, the rules of a password beyond its 8 characters, and the recovery of an
 account beyond its email stay the identity provider's. Without an email transport, the emails of the

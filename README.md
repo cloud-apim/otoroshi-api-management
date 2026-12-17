@@ -44,7 +44,7 @@ Two faces of one thing, plus the two services that carry them:
   AI API or an MCP server from their browser (the apps of its tools shown in the conversation: MCP Apps), follow their consumption, key by key, and write to the
   workspace, the team of the API answering; the
   people who join it answer its questions and, when the workspace wants it, wait for an
-  administrator's approval;
+  administrator's approval; they leave it when they want, their account going with their last portal;
 - **an admin API** (`/api`) — the only way to do anything; the console uses the very same router;
 - **an ingester** (`/ingest`) — receives Otoroshi events and stores them computed (attributed to
   api, plan, subscription, application) and, optionally, raw.

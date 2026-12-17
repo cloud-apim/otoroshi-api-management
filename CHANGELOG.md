@@ -150,7 +150,14 @@ The notes of each release: the section of a version is the body of its GitHub re
   sign-ins; who sees the secrets of a team, the invitations to the teams of the portal; the name of a
   subscription; where a session was opened, from where, when it was last used (the sessions opened
   before say none of it); the expression of a field computed; the language of a person, the values of a
-  notification.
+  notification; the teams that obtained the access to an API and the requests for access; the testers of
+  an API; when a member joined a team (the members of before joined at the upgrade); the steps of a
+  request, the decision endpoints and the links of the validators.
+- **The custom resource `Api` takes `visibility: semi_public`**: apply its definition again — `kubectl
+  apply -f deploy/helm/otoroshi-api-management/crds/` (Helm does not update a CRD it installed), or with
+  `deploy/kubernetes`.
+- **A request waiting for the review of its team before the upgrade** waits as before; a request made after
+  on a plan to review expires after the days of its plan (30 by default).
 - **The emails of a portal take its layout**: its logo, its accent colour, its name — the title of its
   published design, the name of the workspace before any.
 - **The titles of the notifications write their dates in words** (`22 January 2027`), in the language of

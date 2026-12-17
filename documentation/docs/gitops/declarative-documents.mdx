@@ -53,7 +53,17 @@ spec:
         rateLimit: { enabled: true, calls: 5, windowMs: 1000 }
         quota: { daily: 1000 }
         resourceFilter: { mode: only, resources: [res_pets] }
-        validation: auto
+        validation: auto           # auto | manual | steps
+      - id: plan_petstore_partner
+        name: Partner
+        status: published
+        auth: { kind: apikey }
+        validation: steps          # in order: legal by email, the CRM over HTTP, the team of the API
+        steps:
+          - { kind: email, name: Legal, emails: [legal@petstore.example], mode: any, linkDays: 7 }
+          - { kind: http, name: CRM, endpointId: dce_01a2…, deadlineHours: 72 }   # a decision endpoint of the workspace
+          - { kind: review }
+        requestDays: 30            # a request not decided by then expires
     openapi:
       format: yaml
       content: |
