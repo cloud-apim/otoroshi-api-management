@@ -86,7 +86,7 @@ describe('a viewer', () => {
       expect([path, (await viewer('GET', ws(path))).status]).toEqual([path, 200]);
     const scope = (await viewer('GET', ws('/analytics/scope'))).body;
     // names only: an api and its plans, an application
-    expect(scope.apis).toEqual([{ id: state.api, name: 'Books', version: '1.0.0', plans: [{ id: state.plan, name: expect.any(String) }] }]);
+    expect(scope.apis).toEqual([{ id: state.api, name: 'Books', version: '1.0.0', type: 'http', plans: [{ id: state.plan, name: expect.any(String) }] }]);
     expect(scope.applications.map((a) => Object.keys(a).sort())).toEqual([['id', 'name', 'team_id']]);
     const file = await fetch(`${ROOT}/api${ws('/reports/usage?period=last-month&format=xlsx')}`, { headers: { authorization: `Bearer ${state.token}` } });
     expect([file.status, file.headers.get('content-type')]).toEqual([200, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
