@@ -3140,5 +3140,10 @@
   "No team has the access yet: the teams of the portal ask for it from the page of the API.": "Aucune équipe n’a encore l’accès : les équipes du portail le demandent depuis la page de l’API.",
   "a team of the portal…": "une équipe du portail…",
   "Access given": "Accès donné",
-  "Give the access": "Donner l’accès"
+  "Give the access": "Donner l’accès",
+  "Testers": "Testeurs",
+  "Testers saved": "Testeurs enregistrés",
+  "How the portal tries this API. It applies at once: no snapshot, no deployment. The secrets stay in the product.": "Comment le portail essaie cette API. S’applique tout de suite : ni snapshot, ni déploiement. Les secrets restent dans le produit.",
+  "the OpenAI-compatible endpoint the chat of the portal talks to, to try this MCP server with its tools: its base url, its model, its key — the key stays in the product, the conversations in the browser of the consumers. An AI API of the workspace will do. None: no chat for this server": "le point d’accès compatible OpenAI auquel parle le chat du portail, pour essayer ce serveur MCP avec ses outils : son URL de base, son modèle, sa clé — la clé reste dans le produit, les conversations dans le navigateur des consommateurs. Une API IA du workspace fait l’affaire. Aucun : pas de chat pour ce serveur",
+  "Nothing to set for this API yet.": "Rien à régler pour cette API pour l’instant."
 }

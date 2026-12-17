@@ -2,12 +2,12 @@
 // lives in this tab, nothing of it is kept by the portal. Every call goes through the gateway with one of
 // the consumer's subscriptions:
 //  - an AI inference API answers itself: its chat completions;
-//  - an MCP server lends its tools to the LLM of the portal (its settings): the LLM asks for a tool, the
+//  - an MCP server lends its tools to its LLM (the testers of the API): the LLM asks for a tool, the
 //    browser calls it on the server, gives the result back, until the LLM answers. A tool that shows its result
 //    in an app (MCP Apps) shows it in the conversation (McpApp.jsx): what the app does goes through the chat.
 import React, { useEffect, useRef, useState } from 'react';
 import { Badge, Callout, Code, Icon } from '../../shared/ui.jsx';
-import { api, usePortal } from '../context.jsx';
+import { api } from '../context.jsx';
 import { useI18n } from '../i18n.jsx';
 import { TryWith, gatewayCall, relativeTo, useTryWith } from './TryWith.jsx';
 import { ToolApp, appOf, forModel } from './McpApp.jsx';
@@ -192,10 +192,9 @@ function AiChat({ a, tryWith }) {
   );
 }
 
-// the tools of an MCP server lent to the LLM of the portal
+// the tools of an MCP server lent to its LLM
 function McpChat({ a, tryWith }) {
   const { t } = useI18n();
-  const { portal } = usePortal();
   const endpoint = (a.endpoints || []).find((e) => e.kind === 'mcp');
   const path = endpoint ? relativeTo(a, endpoint.url) : '/';
   const [tools, setTools] = useState(null);
@@ -295,7 +294,8 @@ function McpChat({ a, tryWith }) {
     setBusy(null);
   };
 
-  if (!portal?.playground)
+  // the LLM of the chat is set on the MCP server, by its team
+  if (!a.chat)
     return (
       <div className="card">
         <div className="card-body">
@@ -308,7 +308,7 @@ function McpChat({ a, tryWith }) {
       <div className="card-head">
         <h3 className="grow">{t('chat.title.mcp')}</h3>
         {tools && <span className="small muted">{t('chat.tools', { n: tools.length })}</span>}
-        {portal.playground.model && <span className="tag mono">{portal.playground.model}</span>}
+        {a.chat.model && <span className="tag mono">{a.chat.model}</span>}
       </div>
       <div className="card-body col gap-12">
         <p className="muted small" style={{ margin: 0 }}>

@@ -437,7 +437,7 @@ function PortalMaintenance({ maintenance, onChange, languages, ro }) {
 }
 
 // the settings of the portal that are not its design: they apply at once, never by version
-const LIVE = ['languages', 'defaultLanguage', 'selfSignup', 'localLogin', 'oidc', 'discovery', 'categories', 'usageHistoryDays', 'joining', 'playground', 'aiSpend', 'maintenance'];
+const LIVE = ['languages', 'defaultLanguage', 'selfSignup', 'localLogin', 'oidc', 'discovery', 'categories', 'usageHistoryDays', 'joining', 'aiSpend', 'maintenance'];
 
 function LiveSettings() {
   const { wapi, ws, session, isAdmin } = useWs();
@@ -494,16 +494,6 @@ function LiveSettings() {
           <Setting label={tr('Discovery')} help={tr('what the catalogue shows beside the categories: the reviews of the consumers who subscribed, and the real usage of each api (its subscribed applications, its calls of the last thirty days)')}>
             <Switch checked={p.discovery?.reviews !== false} onChange={(v) => set('discovery')({ ...p.discovery, reviews: v })} label={tr('Consumer reviews')} />
             <Switch checked={p.discovery?.usage !== false} onChange={(v) => set('discovery')({ ...p.discovery, usage: v })} label={tr('Real usage')} />
-          </Setting>
-          <Setting
-            label={tr('LLM of the chat')}
-            help={tr('the OpenAI-compatible endpoint the chat of the portal talks to, to try an MCP server with its tools: its base url, its model, its key — the key stays in the product, the conversations in the browser of the consumers. An AI API of the workspace will do. None: no chat for the MCP servers')}
-          >
-            <Input value={p.playground?.url} onChange={(v) => set('playground')({ ...p.playground, url: v })} mono placeholder="https://llm.example.com/v1" aria-label={tr('base url')} />
-            <div className="row">
-              <Input value={p.playground?.model} onChange={(v) => set('playground')({ ...p.playground, model: v })} mono placeholder={tr('model (its default otherwise)')} aria-label={tr('model')} />
-              <Input value={p.playground?.apiKey} onChange={(v) => set('playground')({ ...p.playground, apiKey: v })} mono type="password" placeholder={tr('API key')} aria-label={tr('API key')} />
-            </div>
           </Setting>
           <Setting
             label={tr('AI spend')}
