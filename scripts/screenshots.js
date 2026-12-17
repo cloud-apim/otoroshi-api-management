@@ -861,6 +861,9 @@ chapter('console-portal', async (page) => {
     if (edit) await editors(page);
     await shot(page, name, title, { full: section !== 'home' && section !== 'templates' });
   }
+  // the emails of the portal of the showcase: a kind, the text of the product, its variables
+  await go(page, `${D}/emails`);
+  await shot(page, 'console-portal-emails', 'Developer portal — its emails: their layout and footer, the text of each kind in each language, written in Markdoc with its variables, previewed', { full: false });
   // a team of the portal on its page (scripts/demo-activity.js): its owners manage it on the portal, an
   // administrator here too
   const shared = ((await api(page, `/backoffice/api/workspaces/${WS}/teams?side=portal`)) || []).find?.((t) => t.name === 'Shop developers');

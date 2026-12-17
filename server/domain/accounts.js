@@ -194,6 +194,32 @@ ${links.map((l, i) => (i === 0 ? `<p style="margin:20px 0"><a href="${escapeHtml
   return { subject, text, html };
 }
 
+// The product's text of an email of an account, as a template of the emails of a portal (portal-emails.js):
+// its values as Markdoc variables — the portal, the team, who invites, the days —, its links as buttons
+const ACCOUNT_KEYS = { 'account.verify': 'verify', 'account.exists': 'exists', 'account.reset': 'reset', 'account.invite': 'invite' };
+export function accountTemplate(lang, kind, { signup = false } = {}) {
+  const t = textsOf(lang);
+  const k = t[kind === 'account.invite' && signup ? 'inviteSignup' : ACCOUNT_KEYS[kind]];
+  if (!k) return null;
+  const P = '{% $portal %}';
+  const V = { by: '{% $by %}', team: '{% $team %}', days: '{% $days %}' };
+  const buttons = [`{% button href=$link %}${k.action}{% /button %}`, ...(k.second ? [`{% button href=$second_link %}${k.second}{% /button %}`] : [])];
+  return { subject: k.subject(P, V), lines: k.lines(P, V), action: k.action, body: [...k.lines(P, V), ...buttons].join('\n\n'), footer: t.footer(P) };
+}
+
+// an email of an account on a portal: in the layout of the portal, its text the one its design sets for that
+// kind and language, the product's otherwise
+export async function portalAccountEmail(ws, kind, lang, values, { signup = false } = {}) {
+  const tpl = accountTemplate(lang, kind, { signup });
+  const { publishedDesign } = await import('./portal-design.js');
+  const { portalNameOf, writePortalEmail } = await import('./portal-emails.js');
+  const published = await publishedDesign(ws).catch(() => null);
+  const design = published?.design || null;
+  const name = portalNameOf(published, ws, lang);
+  const { subject, text, html } = writePortalEmail({ design, base: portalBase(ws), portalName: name, kind, lang, values, fallback: { subject: tpl.subject, body: tpl.body }, footer: tpl.footer });
+  return { subject, text, html };
+}
+
 // where a link of a portal, or of the console, leads
 export const portalBase = (ws) => (portalUrl(ws.slug) || `${config.publicUrl}/${ws.slug}/`).replace(/\/$/, '');
 const consoleBase = () => `${config.publicUrl.replace(/\/$/, '')}/backoffice`;
@@ -227,14 +253,14 @@ export async function requestSignup(ctx, ws, { email, name, password, given = {}
   const base = portalBase(ws);
   const existing = await findUserByEmail(address);
   if (existing) {
-    const message = renderAccountEmail({ lang, kind: 'exists', place: ws.name, links: [`${base}/signin`, `${base}/forgot-password`] });
+    const message = await portalAccountEmail(ws, 'account.exists', lang, { link: `${base}/signin`, second_link: `${base}/forgot-password` });
     await deliver({ to: address, ...message, kind: 'account.exists', workspaceId: ws.id, userId: existing.id });
     await audit(ctx, { action: 'user.signup.existing', workspaceId: ws.id, entityKind: 'user', entityId: existing.id, summary: `a sign-up on the portal with the email of ${address}, who has an account: told by email` });
     return { verify: true };
   }
   const data = { name: String(name || '').trim().slice(0, 200) || address.split('@')[0], password_hash: await Bun.password.hash(password), given, next: typeof next === 'string' ? next.slice(0, 500) : null, lang: typeof lang === 'string' ? lang.slice(0, 5) : null };
   const token = await link('signup', { email: address, workspaceId: ws.id, data, ms: SIGNUP_HOURS * 3600000 });
-  const message = renderAccountEmail({ lang, kind: 'verify', place: ws.name, links: [`${base}/verify-email?token=${token}`] });
+  const message = await portalAccountEmail(ws, 'account.verify', lang, { link: `${base}/verify-email?token=${token}` });
   const sent = await deliver({ to: address, ...message, kind: 'account.verify', workspaceId: ws.id });
   await audit(ctx, { action: 'user.signup.request', workspaceId: ws.id, entityKind: 'user', entityId: address, summary: `${address} signs up on the portal: a link to verify the email ${sent.status}` });
   return { verify: true };
@@ -271,7 +297,11 @@ export async function requestReset(ctx, { email, ws = null, lang = null }) {
   await db`delete from account_links where kind = 'reset' and user_id = ${user.id} and used_at is null`;
   const token = await link('reset', { email: address, userId: user.id, workspaceId: ws?.id || null, data: { face: ws ? 'portal' : 'console', lang }, ms: RESET_MINUTES * 60000 });
   const at = ws ? `${portalBase(ws)}/reset-password` : `${consoleBase()}/reset-password`;
-  const message = renderAccountEmail({ lang, kind: 'reset', place: ws ? ws.name : 'Otoroshi API Management', links: [`${at}?token=${token}`] });
+  // the reader's language: the last one they used, the one of the page otherwise
+  const reading = user.lang || lang;
+  const message = ws
+    ? await portalAccountEmail(ws, 'account.reset', reading, { link: `${at}?token=${token}` })
+    : renderAccountEmail({ lang: reading, kind: 'reset', place: 'Otoroshi API Management', links: [`${at}?token=${token}`] });
   const sent = await deliver({ to: address, ...message, kind: 'account.reset', workspaceId: ws?.id || null, userId: user.id });
   await audit(ctx, { action: 'user.password.reset.request', workspaceId: ws?.id || null, entityKind: 'user', entityId: user.id, summary: `a link to reset the password of ${address} ${sent.status}` });
   return { sent: true };

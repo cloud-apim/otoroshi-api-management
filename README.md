@@ -226,8 +226,6 @@ cluster. Next:
   payment ([#16](https://github.com/cloud-apim/otoroshi-api-management/issues/16)).
 - **Asking for access** to an API or a plan listed on request
   ([#18](https://github.com/cloud-apim/otoroshi-api-management/issues/18)).
-- **Notifications and emails in the language of their reader**, set per workspace
-  ([#19](https://github.com/cloud-apim/otoroshi-api-management/issues/19)).
 - **Trying an API before subscribing**, with a try-it key of its team
   ([#21](https://github.com/cloud-apim/otoroshi-api-management/issues/21)).
 - **The local accounts**: the email of a sign-up verified, a forgotten password reset, the failed

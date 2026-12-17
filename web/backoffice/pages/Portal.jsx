@@ -14,6 +14,7 @@ import { tr, Tr } from '../../shared/i18n.jsx';
 import { useMetadataFields, useWs } from '../context.jsx';
 import { PageHead } from '../layout.jsx';
 import { PortalUsers, usePendingRequests } from './People.jsx';
+import { KIND_LABELS } from './Email.jsx';
 
 // ---------------------------------------------------------------- helpers
 
@@ -92,6 +93,7 @@ const partLabels = () => ({
   css: tr('style sheet'),
   script: tr('script'),
   assets: tr('assets'),
+  emails: tr('emails'),
 });
 
 // what an empty template editor suggests: code, not text
@@ -1031,6 +1033,174 @@ function TemplatesSection({ draft, set, ro, L, goDesign }) {
   );
 }
 
+// ---------------------------------------------------------------- emails
+
+// The emails of the portal, set in its design: the layout around each of them — the logo and the accent of the
+// theme, a footer of its own —, and the subject and the text of each kind in each language, in Markdoc, the
+// values of the kind as variables. A kind not written in a language is the product's text, in the layout
+const EMPTY_EMAILS = { layout: { footer: {} }, kinds: {} };
+
+function EmailPreview({ kind, lang, subject, body, footer, onClose }) {
+  const { wapi } = useWs();
+  const state = useLoad(() => wapi.post('/portal/emails/preview', { kind, lang, ...(subject !== undefined ? { subject, body } : {}), ...(footer !== undefined ? { footer } : {}) }), [kind, lang]);
+  const [view, setView] = useState('html');
+  return (
+    <Modal title={tr('Preview — {0} ({1})', [kind, lang])} size="wide" onClose={onClose}>
+      <Loader state={state}>
+        {(r) => (
+          <div className="col gap-12">
+            <div className="row">
+              <span className="grow">
+                <span className="faint small">{tr('Subject')}</span> <b>{r.subject}</b>
+              </span>
+              <Seg value={view} onChange={setView} options={[{ value: 'html', label: tr('HTML') }, { value: 'text', label: tr('Text') }]} />
+            </div>
+            {view === 'html' ? <iframe title={tr('preview of the email')} sandbox="" srcDoc={r.html} style={{ width: '100%', height: 520, border: '1px solid var(--border)', borderRadius: 8, background: '#fff' }} /> : <pre className="mono small" style={{ whiteSpace: 'pre-wrap' }}>{r.text}</pre>}
+            <p className="faint small">{tr('With sample values. The logo and the accent colour are those of the theme of the draft.')}</p>
+          </div>
+        )}
+      </Loader>
+    </Modal>
+  );
+}
+
+function EmailsSection({ draft, set, ro, L }) {
+  const { wapi } = useWs();
+  const info = useLoad(() => wapi.get('/portal/emails'), []);
+  const [chosen, setChosen] = useState(null);
+  const [previewing, setPreviewing] = useState(null);
+  const emails = draft.emails || EMPTY_EMAILS;
+  const setEmails = (fn) => set('emails')((e) => fn({ ...EMPTY_EMAILS, ...(e || {}) }));
+  const labels = KIND_LABELS();
+  const page = useLocalPaging(info.data?.kinds, { local: true, size: 12, text: (k) => `${k.kind} ${labels[k.kind] || ''}` });
+  const footer = emails.layout?.footer?.[L.lang] || '';
+  return (
+    <Loader state={info}>
+      {(data) => {
+        const k = data.kinds.find((x) => x.kind === (chosen || data.kinds[0]?.kind));
+        const own = emails.kinds?.[k?.kind]?.[L.lang];
+        const write = (patch) => setEmails((e) => ({ ...e, kinds: { ...e.kinds, [k.kind]: { ...(e.kinds?.[k.kind] || {}), [L.lang]: { ...(e.kinds?.[k.kind]?.[L.lang] || {}), ...patch } } } }));
+        const drop = () =>
+          setEmails((e) => {
+            const { [L.lang]: _, ...rest } = e.kinds?.[k.kind] || {};
+            const kinds = { ...e.kinds };
+            if (Object.keys(rest).length) kinds[k.kind] = rest;
+            else delete kinds[k.kind];
+            return { ...e, kinds };
+          });
+        const def = k?.defaults?.[L.lang] || k?.defaults?.en || { subject: '', body: '' };
+        return (
+          <div className="col gap-16">
+            <p className="muted small" style={{ margin: 0 }}>
+              {tr('The emails that go to the consumers of the portal — its notifications, signing up, a password to reset, an invitation to a team —, written in the language of each reader. Each one in the layout of the portal: the logo and the accent colour of its theme, the footer below. A kind not written in a language is the text of the product. Published with the design; the emails to the producers stay the product’s.')}
+            </p>
+            <div className="card">
+              <div className="card-head">
+                <h3 className="grow">{tr('Footer')}</h3>
+                <LangSeg L={L} />
+              </div>
+              <fieldset disabled={ro} className="ro-fieldset card-body col gap-8">
+                <TextArea value={footer} onChange={(v) => setEmails((e) => ({ ...e, layout: { ...e.layout, footer: { ...(e.layout?.footer || {}), [L.lang]: v } } }))} rows={2} placeholder={data.footer?.[L.lang]} aria-label={tr('footer of the emails ({0})', [L.lang])} />
+                <span className="faint small">{tr('Markdoc, under every email; {% $portal %} is the name of the portal. Empty: the footer of the product.')}</span>
+              </fieldset>
+            </div>
+            <div className="grid-2" style={{ gridTemplateColumns: 'minmax(260px, 1fr) 2fr', alignItems: 'start' }}>
+              <div className="card">
+                <div className="card-body col gap-8">
+                  <ListToolbar paging={page} placeholder={tr('search emails')} />
+                  {page.items.map((x) => (
+                    <div
+                      key={x.kind}
+                      role="button"
+                      tabIndex={0}
+                      aria-current={x.kind === k?.kind ? 'true' : undefined}
+                      className="list-item clickable"
+                      style={{ paddingLeft: 8, paddingRight: 8, borderRadius: 6, background: x.kind === k?.kind ? 'var(--accent-subtle)' : undefined }}
+                      onClick={() => setChosen(x.kind)}
+                      onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), setChosen(x.kind))}
+                    >
+                      <span className="grow col">
+                        <span className="mono small">{x.kind}</span>
+                        <span className="faint tiny">{labels[x.kind] || ''}</span>
+                      </span>
+                      {Object.keys(emails.kinds?.[x.kind] || {}).map((l) => (
+                        <Badge key={l} kind="accent">
+                          {l}
+                        </Badge>
+                      ))}
+                    </div>
+                  ))}
+                  <Pager paging={page} total={page.total} />
+                </div>
+              </div>
+              {k && (
+                <div className="card">
+                  <div className="card-head">
+                    <div className="grow col">
+                      <h3 className="mono">{k.kind}</h3>
+                      <span className="faint small">{labels[k.kind] || ''}</span>
+                    </div>
+                    <LangSeg L={L} />
+                  </div>
+                  <div className="card-body col gap-12">
+                    {own ? (
+                      <fieldset disabled={ro} className="ro-fieldset col gap-12">
+                        <Field label={tr('Subject')}>
+                          <Input value={own.subject || ''} onChange={(v) => write({ subject: v })} aria-label={tr('subject')} />
+                        </Field>
+                        <Field label={tr('Text')} hint={tr('Markdoc: Markdown, the variables below as {% $name %}, and {% button href=$link %}Open{% /button %} for a link to follow.')}>
+                          <CodeEditor value={own.body || ''} onChange={(v) => write({ body: v })} language="markdown" minHeight={180} ariaLabel={tr('text of the email')} />
+                        </Field>
+                      </fieldset>
+                    ) : (
+                      <div className="col gap-8">
+                        <span className="muted small">{tr('The text of the product, in {0}:', [L.lang])}</span>
+                        <div className="panel col gap-6">
+                          <span className="small">
+                            <b>{def.subject}</b>
+                          </span>
+                          <pre className="mono small" style={{ whiteSpace: 'pre-wrap', margin: 0 }}>
+                            {def.body}
+                          </pre>
+                        </div>
+                      </div>
+                    )}
+                    <div className="col gap-4">
+                      <span className="label">{tr('Variables')}</span>
+                      <div className="row wrap gap-6">
+                        {k.variables.map((v) => (
+                          <span key={v} className="tag mono" title={String(k.samples?.[v] ?? '')}>{`{% $${v} %}`}</span>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="row">
+                      <button className="btn sm" onClick={() => setPreviewing({ kind: k.kind, lang: L.lang, ...(own ? { subject: own.subject, body: own.body } : {}), footer })}>
+                        <Icon name="eye" /> {tr('Preview')}
+                      </button>
+                      <span className="spacer" />
+                      {!ro && !own && (
+                        <button className="btn sm primary" onClick={() => write({ subject: def.subject, body: def.body })}>
+                          <Icon name="edit" /> {tr('Write its own text')}
+                        </button>
+                      )}
+                      {!ro && own && (
+                        <button className="btn sm ghost" onClick={drop}>
+                          {tr('Back to the text of the product')}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+            {previewing && <EmailPreview {...previewing} onClose={() => setPreviewing(null)} />}
+          </div>
+        );
+      }}
+    </Loader>
+  );
+}
+
 // ---------------------------------------------------------------- navigation
 
 function LinksEditor({ title, help, links, onChange, ro, L }) {
@@ -1636,7 +1806,7 @@ function SyncSection() {
 
 // ---------------------------------------------------------------- the page
 
-const SECTIONS = ['overview', 'users', 'settings', 'design', 'home', 'pages', 'templates', 'navigation', 'styles', 'assets', 'versions', 'sync'];
+const SECTIONS = ['overview', 'users', 'settings', 'design', 'home', 'pages', 'templates', 'navigation', 'emails', 'styles', 'assets', 'versions', 'sync'];
 
 // `item`: the page of an element of a section — a version of the design
 export function PortalPage({ section = 'overview', item }) {
@@ -1732,6 +1902,7 @@ function PortalEditor({ data, state, section, item }) {
     { id: 'pages', label: tr('Pages'), count: (draft.pages || []).length },
     ...(draft.mode === 'templates' || section === 'templates' ? [{ id: 'templates', label: tr('Templates') }] : []),
     { id: 'navigation', label: tr('Navigation') },
+    { id: 'emails', label: tr('Emails'), count: Object.keys(draft.emails?.kinds || {}).length || undefined },
     { id: 'styles', label: tr('Styles & scripts') },
     { id: 'assets', label: tr('Assets'), count: Object.keys(draft.assets || {}).length },
     { id: 'versions', label: tr('Versions'), count: data.versions },
@@ -1793,6 +1964,7 @@ function PortalEditor({ data, state, section, item }) {
       {section === 'pages' && <PagesSection {...props} />}
       {section === 'templates' && <TemplatesSection {...props} goDesign={() => go('design')} />}
       {section === 'navigation' && <NavigationSection {...props} />}
+      {section === 'emails' && <EmailsSection {...props} />}
       {section === 'styles' && <StylesSection {...props} data={data} reloadDesign={state.reload} />}
       {section === 'assets' && <AssetsSection data={data} ro={ro} write={write} base={portalBase} />}
       {section === 'versions' && (

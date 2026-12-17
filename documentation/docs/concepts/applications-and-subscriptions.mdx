@@ -258,6 +258,13 @@ dealing with a request does not hide it from the others. The administrators of a
 of the people who [ask to join its portal](../developer-portal.mdx#joining-the-portal), and those
 people of the answer.
 
+**A notification speaks the language of its reader.** It is kept as its kind and its values — the
+application, the plan, the API, the message, the dates — and written when it is read, or sent by email,
+in the language of the person who reads it: the last one they used, on the portal or in the console — their
+account keeps it when they sign in or change the language of the page —, the default one of the portal
+otherwise. A message a producer or a consumer wrote stays theirs, in their words; a notification made before
+reads as it was written.
+
 In the console, the menu of the person signed in shows the unread ones (a dot on the avatar, their
 count); opening the menu reads nothing. A notification is read when it is opened or marked read,
 and **done** when dealt with: it leaves the list. **All notifications** lists them, to deal with,
@@ -272,9 +279,12 @@ The notifications of a workspace are sent by email too once its administrators t
 kind by kind — a request accepted, an announcement, a version deprecated, a request to review… A
 person of the portal does not choose: what the workspace turns on is sent to them. Each person a
 notification is addressed to — a person, or the members of a team — gets it once, with a link to
-where it is dealt with; an email that fails is tried again, the ones sent never twice. The emails go
-through the transport of the installation ([email](../install.mdx#email)); without one, nothing is
-sent.
+where it is dealt with, in their language; an email that fails is tried again, the ones sent never twice.
+The emails of the portal are written in its layout — its logo, its accent colour, its footer —, their text
+the one its design sets, kind by kind and language by language
+([the emails of a portal](../portal-design.mdx#emails)); those of the console stay the product's. The emails
+go through the transport of the installation ([email](../install.mdx#email)); without one, they are kept,
+and read in **Global settings › Email**.
 
 ## Reviewing
 

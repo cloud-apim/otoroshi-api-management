@@ -179,6 +179,44 @@ Five thousand cities, and growing.
 
 ![The overview of an API, written as a template](/img/screens/portal-templates-api.png)
 
+## Emails
+
+The emails that go to the consumers of a portal are part of its design: its notifications, signing up,
+a password to reset, an invitation to a team. **Developer portal › Emails** sets them, in the draft,
+published with the design like the rest of it:
+
+- **Their layout**: each email in the layout of the portal — the logo and the accent colour of its theme,
+  its name —, and a **footer** of its own, in each language (Markdoc; `{% $portal %}` is the name of the
+  portal). Empty, the footer of the product.
+- **Their text**, kind by kind and language by language: a subject and a text, in **Markdoc** — Markdown,
+  the values of the kind as variables, `{% $application %}`, `{% $plan %}`, `{% $api %}`, `{% $link %}`…
+  (the page of each kind lists them, with sample values), and a `{% button href=$link %}Open{% /button %}`
+  for a link to follow. **Write its own text** starts from the product's text; **Back to the text of the
+  product** drops it; **Preview** shows the email with sample values, as the draft would send it.
+
+A kind not written in a language is the product's text, in that language, in the layout of the portal. Each
+reader gets the language they last used, the default one of the portal otherwise. The emails to the
+producers, in the console, stay the product's. The admin API: `GET …/portal/emails` (the kinds, their
+variables, the product's text in each language), `POST …/portal/emails/preview` (`{"kind", "lang",
+"subject", "body"}`); the design carries them as `emails` — `layout.footer` and `kinds.<kind>.<lang>` —,
+and so does its folder, in `portal.yaml`.
+
+```yaml
+emails:
+  layout:
+    footer: { en: 'The team of {% $portal %}', fr: 'L’équipe de {% $portal %}' }
+  kinds:
+    subscription.accept:
+      fr:
+        subject: 'Bienvenue sur {% $plan %}'
+        body: |
+          Votre application **{% $application %}** appelle désormais {% $api %}.
+
+          {% button href=$link %}Voir mes clés{% /button %}
+```
+
+![The emails of a portal: a kind, its text in a language, its variables, a preview](/img/screens/console-portal-emails.png)
+
 ## Assets
 
 | | |

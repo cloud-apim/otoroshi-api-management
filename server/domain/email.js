@@ -270,6 +270,23 @@ ${note.body ? `<p style="margin:0 0 16px">${escapeHtml(note.body)}</p>` : ''}<p 
   return { subject: note.title, text, html };
 }
 
+// the email of a notification of the portal: in the layout of the portal, its text the one its design sets
+// for the kind in that language — the product's otherwise —, the values of the notification its variables
+export async function portalNotificationEmail(ws, published, n, lang) {
+  const { portalNameOf, writePortalEmail } = await import('./portal-emails.js');
+  const design = published?.design || null;
+  const words = EMAIL_WORDS[langOf(lang)];
+  const base = (portalUrl(ws.slug) || `${config.publicUrl}/${ws.slug}/`).replace(/\/$/, '');
+  const name = portalNameOf(published, ws, lang);
+  const link = `${base}${n.link || ''}`;
+  // the product's text: the notification as its reader reads it — one of before, as it was written
+  const note = inLanguage(n, lang);
+  const fallback = { subject: '{% $notification_title %}', body: `{% $notification_body %}\n\n{% button href=$link %}${words.open}{% /button %}` };
+  const values = { ...(n.values || {}), notification_title: note.title, notification_body: note.body, link };
+  const { subject, text, html } = writePortalEmail({ design, base, portalName: name, kind: n.kind, lang, values, fallback, footer: words.because(words.portal(name)) });
+  return { subject, text, html };
+}
+
 // the emails of a notification: each person it is addressed to — a person, or the members of a team —
 // once; a failed one is tried again with the task, the sent ones never twice
 registerTaskHandler('email_notification', async ({ notification_id }) => {
@@ -287,10 +304,13 @@ registerTaskHandler('email_notification', async ({ notification_id }) => {
   const sent = new Set((await db`select user_id from email_deliveries where notification_id = ${n.id} and status in ('sent', 'kept')`).map((r) => r.user_id));
   let done = 0;
   const errors = [];
+  // a notification of the portal is written in its layout, its text the one its design sets (portal-emails.js)
+  const published = n.face === 'portal' ? await (await import('./portal-design.js')).publishedDesign(ws).catch(() => null) : null;
   for (const p of people) {
     if (!p.email || sent.has(p.id)) continue;
     // in the language of its reader: the last one they used, the default one of the portal otherwise
-    const message = renderNotification(ws, n, p.lang || (n.face === 'portal' ? ws.portal?.defaultLanguage : null) || 'en');
+    const lang = p.lang || (n.face === 'portal' ? ws.portal?.defaultLanguage : null) || 'en';
+    const message = n.face === 'portal' ? await portalNotificationEmail(ws, published, n, lang) : renderNotification(ws, n, lang);
     let error = keptError;
     let status = 'kept';
     if (ready) {

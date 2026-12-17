@@ -80,6 +80,15 @@ The notes of each release: the section of a version is the body of its GitHub re
   becomes effective, and again when what it reads changes, the console saying how many keys follow first
   (`?dry_run=true` on an application, a team, the metadata of a member, an API). The backend reads the name of
   the team of its caller in the metadata of its key; an email lands there only when a field says so.
+- **Notifications and emails in the language of their reader** (#19): a notification is kept as its kind
+  and its values, and written in the language of the person who reads it — the last one they used, on the
+  portal or in the console, the default one of the portal otherwise —, its email too, and those of the
+  accounts. Every kind in English and in French.
+- **The emails of a portal set in its design** (#19), **Developer portal › Emails**: each email in the
+  layout of the portal — the logo and the accent of its theme, a footer of its own —, and, kind by kind and
+  language by language, a subject and a text in Markdoc with the values of the kind as variables; a
+  preview with sample values; back to the text of the product. Published with the design, carried by
+  `portal.yaml`. The emails to the producers stay the product's.
 
 ### Upgrades
 
@@ -95,7 +104,12 @@ The notes of each release: the section of a version is the body of its GitHub re
 - A migration of the database: the content of the emails, the links of the accounts, the failed
   sign-ins; who sees the secrets of a team, the invitations to the teams of the portal; the name of a
   subscription; where a session was opened, from where, when it was last used (the sessions opened
-  before say none of it); the expression of a field computed.
+  before say none of it); the expression of a field computed; the language of a person, the values of a
+  notification.
+- **The emails of a portal take its layout**: its logo, its accent colour, its name — the title of its
+  published design, the name of the workspace before any.
+- **The titles of the notifications write their dates in words** (`22 January 2027`), in the language of
+  their reader; the ones made before keep theirs.
 
 ## 0.5.0 — beta
 

@@ -23,6 +23,7 @@ import { audit } from './audit.js';
 import { diff } from './diff.js';
 import { normalizePages } from './identity.js';
 import { likePattern } from '../http/paging.js';
+import { normalizeEmails } from './portal-emails.js';
 
 export const PORTAL_KIND = 'Portal';
 export const MODES = ['default', 'themed', 'templates'];
@@ -175,6 +176,8 @@ export function normalizeDesign(input = {}, base = emptyDesign()) {
     css,
     script,
     assets,
+    // the emails of the portal: their layout, and the texts of their kinds by language (portal-emails.js)
+    emails: normalizeEmails(d.emails),
   };
   for (const p of out.pages) for (const [lang, c] of Object.entries(p.content)) if (sizeOf(c) > LIMITS.template) throw badRequest(`page ${p.slug} (${lang}) is larger than ${LIMITS.template / 1024} KB`);
   if (sizeOf(out) > LIMITS.design) throw badRequest(`a design holds ${LIMITS.design / 1024 / 1024} MB at most, its assets aside`);
@@ -182,7 +185,7 @@ export function normalizeDesign(input = {}, base = emptyDesign()) {
 }
 
 export function emptyDesign() {
-  return { mode: 'default', texts: {}, theme: {}, navigation: {}, home: {}, pages: [], templates: {}, css: '', script: '', assets: {} };
+  return { mode: 'default', texts: {}, theme: {}, navigation: {}, home: {}, pages: [], templates: {}, css: '', script: '', assets: {}, emails: { layout: { footer: {} }, kinds: {} } };
 }
 
 // the design the settings of a portal describe: what the portal showed before designs
@@ -391,7 +394,8 @@ export function readPreviewToken(token, ws) {
 // what the portal receives: the design without its script (served apart, when allowed), its assets
 // as the urls of the portal
 export function publicDesign(design, ws, number) {
-  const { script, assets, ...rest } = design;
+  // the emails are the server's to write: the portal does not read them
+  const { script, assets, emails, ...rest } = design;
   const url = (p) => (p && p in assets ? `_design/assets/${assets[p]}` : p);
   return {
     ...rest,

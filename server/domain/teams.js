@@ -12,7 +12,7 @@ import { badRequest, forbidden, notFound } from '../http/router.js';
 import { audit } from './audit.js';
 import { notify } from './notifications.js';
 import { deliver } from './email.js';
-import { renderAccountEmail, portalBase } from './accounts.js';
+import { portalAccountEmail, portalBase } from './accounts.js';
 import * as identity from './identity.js';
 import { OPEN_STATUSES, closeSubscription, credentialsOf, rotateCredential } from './subscriptions.js';
 import { deleteApplication } from './applications.js';
@@ -107,8 +107,9 @@ export async function invite(ctx, ws, team, { email, role = 'member', lang = nul
     told = 'notified';
   } else if (!member) {
     const base = portalBase(ws);
-    const kind = existing ? 'invite' : 'inviteSignup';
-    const message = renderAccountEmail({ lang, kind, place: ws.name, links: [existing ? `${base}/signin?next=/teams` : `${base}/signup?next=/teams`], vars: { by, team: team.name, days: INVITE_DAYS } });
+    // in the layout of the portal, its text the one its design sets; in the language of the person invited —
+    // the last one they used —, the one of the person who invites otherwise
+    const message = await portalAccountEmail(ws, 'account.invite', existing?.lang || lang, { link: existing ? `${base}/signin?next=/teams` : `${base}/signup?next=/teams`, by, team: team.name, days: INVITE_DAYS }, { signup: !existing });
     const sent = await deliver({ to: address, ...message, kind: 'team.invite', workspaceId: ws.id, userId: existing?.id || null });
     told = `emailed (${sent.status})`;
   }

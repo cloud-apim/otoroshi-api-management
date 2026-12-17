@@ -56,6 +56,7 @@ export const KIND_LABELS = () => ({
   'account.verify': tr('a sign-up to verify: the link that creates the account'),
   'account.exists': tr('a sign-up with the email of an account'),
   'account.reset': tr('a password to reset: the link that sets a new one'),
+  'account.invite': tr('an invitation to a team, to a person not on the portal yet: the link to sign up or to sign in'),
 });
 
 const STATUS_BADGE = { sent: 'positive', failed: 'negative', kept: 'info' };

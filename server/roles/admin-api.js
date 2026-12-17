@@ -702,6 +702,51 @@ r.put('/workspaces/:ws/portal/scripts', async ({ ctx, params, body }) => {
   return portalDesign.setScripts(c, c.workspace, body);
 });
 // a link to the portal showing the draft, for an hour
+// the emails of the portal its design sets: each kind with its variables, the product's text in each language
+// of the portal — what a text starts from —, and the languages the draft sets it in
+r.get('/workspaces/:ws/portal/emails', async ({ ctx, params }) => {
+  const c = await ws(ctx, params);
+  const draft = await portalDesign.draftOf(c.workspace);
+  const languages = [...new Set([...(c.workspace.portal?.languages || []), 'en'])];
+  const { PORTAL_EMAIL_KINDS, defaultText, samplesOf, variablesOf } = await import('../domain/portal-emails.js');
+  const { accountTemplate } = await import('../domain/accounts.js');
+  const { EMAIL_WORDS, langOf } = await import('../domain/notification-texts.js');
+  return {
+    languages,
+    footer: Object.fromEntries(languages.map((l) => [l, EMAIL_WORDS[langOf(l)].because(EMAIL_WORDS[langOf(l)].portal('{% $portal %}'))])),
+    kinds: PORTAL_EMAIL_KINDS().map((kind) => ({
+      kind,
+      variables: variablesOf(kind),
+      samples: samplesOf(kind),
+      defaults: Object.fromEntries(languages.map((l) => [l, defaultText(kind, l, (lang, k) => accountTemplate(lang, k, { signup: true }))])),
+      set: Object.keys(draft.emails?.kinds?.[kind] || {}),
+    })),
+  };
+});
+
+// an email of the portal as its consumers would read it: the draft of the design, a text being written in place
+// of its own — or none, the product's —, sample values
+r.post('/workspaces/:ws/portal/emails/preview', async ({ ctx, params, body }) => {
+  const c = await ws(ctx, params);
+  const { PORTAL_EMAIL_KINDS, defaultText, samplesOf, writePortalEmail, normalizeEmails } = await import('../domain/portal-emails.js');
+  const { accountTemplate } = await import('../domain/accounts.js');
+  const { EMAIL_WORDS, langOf } = await import('../domain/notification-texts.js');
+  const kind = String(body?.kind || '');
+  if (!PORTAL_EMAIL_KINDS().includes(kind)) throw badRequest(`kind: one of ${PORTAL_EMAIL_KINDS().join(', ')}`);
+  const lang = langOf(body?.lang);
+  const draft = await portalDesign.draftOf(c.workspace);
+  const emails = normalizeEmails({
+    layout: { footer: { ...(draft.emails?.layout?.footer || {}), ...(typeof body?.footer === 'string' ? { [lang]: body.footer } : {}) } },
+    kinds: { ...(draft.emails?.kinds || {}), ...(body?.subject !== undefined || body?.body !== undefined ? { [kind]: { ...(draft.emails?.kinds?.[kind] || {}), [lang]: { subject: body.subject || '', body: body.body || '' } } } : {}) },
+  });
+  const base = String(portalUrl(c.workspace.slug) || `${config.publicUrl}/${c.workspace.slug}/`).replace(/\/$/, '');
+  const name = draft.texts?.title?.[lang] || draft.texts?.title?.en || c.workspace.name;
+  const words = EMAIL_WORDS[lang];
+  // the preview: the name the draft gives the portal
+  const fallback = defaultText(kind, lang, (l, k) => accountTemplate(l, k, { signup: true }));
+  return writePortalEmail({ design: { ...draft, emails }, base, portalName: name, kind, lang, values: samplesOf(kind), fallback, footer: words.because(words.portal(name)) });
+});
+
 r.post('/workspaces/:ws/portal/preview', async ({ ctx, params }) => {
   const c = await ws(ctx, params, ['admin', 'producer']);
   const token = portalDesign.previewToken(c.workspace);
