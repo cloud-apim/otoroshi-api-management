@@ -233,6 +233,21 @@ if (login.ok && cookie) {
     console.log('default   a team of the portal: Carol, Dan who joined from his invitation, an address invited; its secrets seen by its owners');
   }
 }
+// the test key of Books: the key of an application of its team on its plan Free — its own quota —, sent by the
+// testers of the portal for whoever tries Books without a subscription, visitors without an account too
+const books = await call('GET', `${W}/apis/books`).catch(() => null);
+if (books && !(await call('GET', `${W}/apis/${books.id}/testers`)).test_key) {
+  const free = books.draft.plans.find((p) => p.name === 'Free');
+  const apps = await call('GET', `${W}/applications`);
+  const app = (Array.isArray(apps) ? apps : apps.items || []).find((a) => a.name === 'Books test key') || (await call('POST', `${W}/applications`, { name: 'Books test key', team_id: books.team_id, description: 'the test key of Books, for the testers of the portal' }));
+  const subs = await call('GET', `${W}/subscriptions?application=${app.id}&status=active`);
+  const sub = (Array.isArray(subs) ? subs : subs.items || [])[0] || (await call('POST', `${W}/subscriptions`, { api_id: books.id, plan_id: free.id, application_id: app.id, grant: { skip_validation: true, payment: 'offered', note: 'the test key of the portal' }, metadata: { siret: '00000000000000' } }));
+  const cred = (await call('GET', `${W}/subscriptions/${sub.id}`)).credentials.find((c) => c.status === 'active');
+  if (cred) {
+    await call('PUT', `${W}/apis/${books.id}/testers`, { test_key: { client_id: cred.client_id, client_secret: cred.client_secret, audience: 'everyone' } });
+    console.log('default   Books: a test key for its testers, on its plan Free');
+  }
+}
 // the notifications of the default workspace by email too — in the development stack, written to the
 // log of the product (APIM_EMAIL_TRANSPORT=log)
 const mail = await call('GET', `${W}/email`).catch(() => null);
