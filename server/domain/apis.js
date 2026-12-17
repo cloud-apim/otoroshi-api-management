@@ -388,6 +388,11 @@ export async function newVersion(ctx, api, { version }) {
     draft,
     pages: pages.map((p) => ({ slug: p.slug, title: p.title, content: p.content, position: p.position })),
   });
+  // the LLM of the chat of an MCP server stays with its new version
+  if (api.testers?.chat) {
+    created.testers = { chat: api.testers.chat };
+    await db`update apis set testers = ${created.testers} where id = ${created.id}`;
+  }
   // the teams that obtained the access to the API listed on request keep it on its new version — to its plans too
   const was = api.authorized_teams || {};
   const plans = Object.fromEntries(Object.entries(was.plans || {}).filter(([p]) => renamed[p]).map(([p, list]) => [renamed[p], list]));

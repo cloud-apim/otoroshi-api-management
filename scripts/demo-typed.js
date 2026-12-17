@@ -149,11 +149,14 @@ if (served.events)
     backend: { channels: [{ name: 'orders', description: 'the orders of the shop', enabled: true, operations: ['publish', 'subscribe'], connection: 'demo_redis', options: { stream: 'shop-orders' }, allowedTopics: [] }] },
   });
 
-// the LLM of the chat of the portal, to try the MCP servers with their tools: the fake OpenAI server
+// the LLM of the chat of Platform tools, to try the MCP server with its tools on the portal: the fake OpenAI server
 const ws = await call('GET', `/workspaces/${WS}`);
-if (served.mcp && !ws.portal?.playground?.url) {
-  await call('PUT', `/workspaces/${WS}`, { portal: { playground: { url: FAKE_OPENAI, model: 'fake-gpt', apiKey: 'not-a-real-key' } } });
-  console.log('default   the chat of the portal on the fake OpenAI server');
+if (served.mcp) {
+  const tools = (await call('GET', `/workspaces/${WS}/apis?type=mcp`)).find((x) => x.name === 'Platform tools');
+  if (tools && !(await call('GET', `/workspaces/${WS}/apis/${tools.id}/testers`)).chat) {
+    await call('PUT', `/workspaces/${WS}/apis/${tools.id}/testers`, { chat: { url: FAKE_OPENAI, model: 'fake-gpt', apiKey: 'not-a-real-key' } });
+    console.log('default   the chat of Platform tools on the fake OpenAI server');
+  }
 }
 
 // the portal shows its consumers what their AI calls cost (hidden unless a workspace says so)

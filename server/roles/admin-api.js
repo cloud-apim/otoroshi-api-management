@@ -8,6 +8,7 @@ import { config } from '../config.js';
 import * as identity from '../domain/identity.js';
 import * as teams from '../domain/teams.js';
 import * as access from '../domain/access.js';
+import * as testers from '../domain/testers.js';
 import * as portalDesign from '../domain/portal-design.js';
 import * as apis from '../domain/apis.js';
 import * as deployments from '../domain/deployments.js';
@@ -1348,6 +1349,16 @@ r.post('/workspaces/:ws/apis/:api/lifecycle', async ({ ctx, params, body }) => {
   if (current && ['published', 'deprecated'].includes(updated.lifecycle)) await deployments.deploy(c, updated, { snapshot: current.snapshot_id });
   if (updated.lifecycle === 'archived' && current) await deployments.undeploy(c, updated);
   return updated;
+});
+
+// the testers of an api on the portal: the LLM of the chat of an MCP server — its key masked
+r.get('/workspaces/:ws/apis/:api/testers', async ({ ctx, params }) => {
+  const c = await ws(ctx, params);
+  return testers.testersOf(await apiOf(c, params));
+});
+r.put('/workspaces/:ws/apis/:api/testers', async ({ ctx, params, body }) => {
+  const c = await ws(ctx, params);
+  return testers.setTesters(c, await apiOf(c, params, { manage: true }), body || {});
 });
 
 // the catalogue as a discovery system: where an api stands (categories, featured), its reviews

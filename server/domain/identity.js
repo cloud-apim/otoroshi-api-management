@@ -157,32 +157,14 @@ export function maskSecret(secret) {
 
 // never hand an idp secret back to a client
 export function maskWorkspace(ws) {
-  if (!ws?.portal?.oidc && !ws?.portal?.playground) return ws;
+  if (!ws?.portal?.oidc) return ws;
   return {
     ...ws,
     portal: {
       ...ws.portal,
       ...(ws.portal.oidc ? { oidc: { ...ws.portal.oidc, clientSecret: maskSecret(open(ws.portal.oidc.clientSecret)) } } : {}),
-      ...(ws.portal.playground ? { playground: { ...ws.portal.playground, apiKey: ws.portal.playground.apiKey ? maskSecret(open(ws.portal.playground.apiKey)) : '' } } : {}),
     },
   };
-}
-
-// The LLM the chat of the portal talks to, to try an MCP server with its tools: an OpenAI-compatible
-// endpoint — its base url, its model, its key, sealed at rest and never shown, which only the product
-// sends. None: the portal offers no chat for the MCP servers.
-function playgroundOf(input, stored) {
-  if (!input || !String(input.url || '').trim()) return undefined;
-  let u;
-  try {
-    u = new URL(String(input.url).trim());
-  } catch {
-    throw badRequest('the url of the LLM of the playground is not an url: the base url of an OpenAI-compatible API, https://…/v1');
-  }
-  if (!['http:', 'https:'].includes(u.protocol)) throw badRequest('the LLM of the playground is called over http or https');
-  // a masked key sent back by the console keeps the stored one
-  const key = input.apiKey && !String(input.apiKey).includes('••') ? seal(String(input.apiKey)) : stored?.apiKey || '';
-  return { url: u.href.replace(/\/$/, ''), model: String(input.model || '').trim(), apiKey: key };
 }
 
 // the workspaces of a person, with its role in each (an installation administrator is the
@@ -279,11 +261,8 @@ export async function updateWorkspace(ctx, ws, patch) {
   // sign in meanwhile
   if (patch.portal && 'maintenance' in patch.portal) portal.maintenance = maintenanceOf(patch.portal.maintenance);
   const maintenanceChanged = !!portal?.maintenance?.enabled !== !!ws.portal?.maintenance?.enabled;
-  if (patch.portal && 'playground' in patch.portal) {
-    const playground = playgroundOf(patch.portal.playground, ws.portal?.playground);
-    if (playground) portal.playground = playground;
-    else delete portal.playground;
-  }
+  // the LLM of the chat is set on each MCP server (testers.js), no longer on the portal
+  if (portal?.playground) delete portal.playground;
   // a masked secret sent back by the console keeps the stored one
   if (patch.portal?.oidc && (!patch.portal.oidc.clientSecret || String(patch.portal.oidc.clientSecret).includes('••')))
     portal.oidc = { ...portal.oidc, clientSecret: ws.portal?.oidc?.clientSecret || '' };

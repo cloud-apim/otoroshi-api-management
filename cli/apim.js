@@ -108,6 +108,9 @@ ${SETUP_HELP}
   apis deploy <ws> <api> [--snapshot n] [--dry-run]
   apis undeploy <ws> <api>
   apis placement <ws> <api> [--categories a,b] [--featured true|false]   where it stands in the catalogue
+  apis testers <ws> <api> [--chat-url u [--chat-model m] [--chat-key k] | --no-chat]
+                                       how the portal tries it: the LLM of the chat of an MCP server (its key
+                                       sealed, APIM_CHAT_KEY read when --chat-key is not given)
   apis reviews <ws> <api>              the reviews of its consumers, the hidden ones too
   announcements list <ws> <api>        the announcements of an api, across its versions
   announcements publish <ws> <api> --title t [-f text.md] [--quiet]
@@ -712,6 +715,15 @@ async function main() {
           if (flags.categories !== undefined) body.categories = String(flags.categories === true ? '' : flags.categories).split(',').map((c) => c.trim()).filter(Boolean);
           if (flags.featured !== undefined) body.featured = flags.featured !== 'false';
           return print(await call('PUT', `${ws(w)}/apis/${need(api, '<api>')}/placement`, body));
+        }
+        case 'testers': {
+          const T = `${ws(w)}/apis/${need(api, '<api>')}/testers`;
+          const body = {};
+          if (flags['no-chat'] || flags.chat === false) body.chat = null;
+          else if (flags['chat-url']) body.chat = { url: flags['chat-url'], model: flags['chat-model'] || '', apiKey: flags['chat-key'] || process.env.APIM_CHAT_KEY || '' };
+          const t = Object.keys(body).length ? await call('PUT', T, body) : await call('GET', T);
+          if (OUTPUT !== 'table') return print(t);
+          return console.log(t.chat ? `chat: ${t.chat.url}${t.chat.model ? ` (${t.chat.model})` : ''}${t.chat.apiKey ? `, key ${t.chat.apiKey}` : ''}` : t.type === 'mcp' ? 'chat: none' : 'nothing to set');
         }
         case 'reviews': {
           const r = await call('GET', `${ws(w)}/apis/${need(api, '<api>')}/reviews`);

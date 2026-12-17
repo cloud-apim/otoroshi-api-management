@@ -22,7 +22,6 @@ import { accessSummary } from '../domain/plan-access.js';
 import { accessView, ownLimitsSummary } from '../domain/subscription-overrides.js';
 import { runningDraft } from '../domain/subscription-fields.js';
 import { gatewaySettings, oto } from '../otoroshi/client.js';
-import { open as openSecret } from '../domain/secrets.js';
 import YAML from 'yaml';
 import { listFields } from '../domain/metadata.js';
 import { isFixed } from '../domain/field-rules.js';
@@ -38,6 +37,7 @@ import { portalUrl } from '../portal-exposure.js';
 import * as joining from '../domain/joining.js';
 import * as teams from '../domain/teams.js';
 import * as access from '../domain/access.js';
+import * as testers from '../domain/testers.js';
 import { followComputed } from '../domain/subscription-fields.js';
 import { changedPaths } from '../domain/field-rules.js';
 import { portalAuth } from '../auth/settings.js';
@@ -234,8 +234,7 @@ async function myApplicationIds(ctx) {
 
 function publicPortal(portal = {}) {
   const { oidc, playground, ...rest } = portal;
-  // whether the portal has an LLM to chat with the tools of an MCP server: never its url nor its key
-  return { ...rest, sso: oidc?.enabled ? { label: oidc.label || 'single sign-on' } : null, playground: playground?.url ? { model: playground.model || null } : null };
+  return { ...rest, sso: oidc?.enabled ? { label: oidc.label || 'single sign-on' } : null };
 }
 
 r.get('/portal', async ({ ctx, query }) => {
@@ -379,8 +378,11 @@ r.get('/apis/:api', async ({ ctx, params }) => {
   const view = await apiView(entry, { full: true, sig: await signals(ctx) });
   const versions = (await catalogue(ctx)).filter((e) => e.row.slug === entry.row.slug).map((e) => ({ id: e.row.id, version: e.row.content.api.version, lifecycle: e.row.lifecycle }));
   const announced = (await db`select count(*)::int as n from api_announcements where workspace_id = ${ctx.workspace.id} and api_slug = ${entry.row.slug}`)[0].n;
+  // the chat of an MCP server: whether it has an LLM, and its model — never its url nor its key
+  const [row] = await db`select testers from apis where id = ${entry.row.id}`;
+  const chat = row?.testers?.chat?.url ? { model: row.testers.chat.model || null } : null;
   // listed on request: subscribing needs the access a team asks for
-  return { ...view, versions, announcements_count: announced, on_request: entry.row.content.api.visibility === 'semi_public' };
+  return { ...view, versions, announcements_count: announced, on_request: entry.row.content.api.visibility === 'semi_public', chat };
 });
 
 // the announcements of an api, across its versions, to whoever can see the api: the most recent first
@@ -632,16 +634,17 @@ const mySub = async (ctx, id) => {
   return sub;
 };
 
-// The chat of the portal, to try an MCP server with its tools: a completion of the LLM of the
-// playground (Developer portal › Settings), its key added by the product, nothing kept — the
+// The chat of the portal, to try an MCP server with its tools: a completion of the LLM of the server
+// (its Portal › Testers in the console), its key added by the product, nothing kept — the
 // conversation lives in the browser, which calls the tools of the server itself, through the gateway,
 // with the subscription chosen. For a consumer signed in, with an active subscription to the api.
 const PLAYGROUND_FIELDS = ['messages', 'tools', 'tool_choice', 'temperature', 'max_tokens'];
 r.post('/apis/:api/playground/chat', async ({ ctx, params, body }) => {
   requireUser(ctx);
   const entry = await findEntry(ctx, params.api);
-  const conf = ctx.workspace.portal?.playground;
-  if (!conf?.url) throw notFound('this portal has no LLM for its chat');
+  const [row] = await db`select testers, draft from apis where id = ${entry.row.id}`;
+  const conf = testers.chatConf(row);
+  if (!conf) throw notFound('this MCP server has no LLM for its chat');
   const sub = await mySub(ctx, body?.subscription_id);
   if (sub.api_id !== entry.row.id) throw badRequest('this subscription is not to this api');
   if (sub.status !== 'active') throw badRequest('this subscription is not active');
@@ -656,13 +659,13 @@ r.post('/apis/:api/playground/chat', async ({ ctx, params, body }) => {
   const served = (await db`select 1 from apis where draft->'entrypoint'->>'domain' = ${target.hostname} limit 1`).length > 0;
   const gw = served ? await gatewaySettings() : null;
   const url = served ? `${gw.url}${target.pathname}${target.search}` : target.href;
-  const headers = { 'content-type': 'application/json', accept: 'application/json', ...(conf.apiKey ? { authorization: `Bearer ${openSecret(conf.apiKey)}` } : {}), ...(served ? { host: target.host } : {}) };
+  const headers = { 'content-type': 'application/json', accept: 'application/json', ...(conf.apiKey ? { authorization: `Bearer ${conf.apiKey}` } : {}), ...(served ? { host: target.host } : {}) };
   const started = performance.now();
   let res;
   try {
     res = await fetch(url, { method: 'POST', headers, body: text, signal: AbortSignal.timeout(120000) });
   } catch (e) {
-    throw badRequest(`the LLM of the playground does not answer: ${e.message}`);
+    throw badRequest(`the LLM of the chat does not answer: ${e.message}`);
   }
   const answer = await res.text();
   let json = null;

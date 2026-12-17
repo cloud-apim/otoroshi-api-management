@@ -1043,6 +1043,15 @@ create index access_requests_ws on access_requests (workspace_id, status, create
 create unique index access_requests_pending on access_requests (api_id, coalesce(plan_id, ''), team_id, kind) where status = 'pending';
 `,
   },
+  {
+    version: '0045_api_testers',
+    sql: `
+-- the testers of an API on the portal, set on the API: the LLM of the chat of an MCP server (its key sealed).
+-- The LLM the portal of a workspace gave every MCP server is dropped: each server gets its own
+alter table apis add column testers jsonb not null default '{}'::jsonb;
+update workspaces set portal = portal - 'playground' where portal ? 'playground';
+`,
+  },
 ];
 
 export const analyticsMigrations = [

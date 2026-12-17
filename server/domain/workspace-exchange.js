@@ -122,6 +122,8 @@ export async function exportWorkspace(workspace, { passphrase = null } = {}) {
       acl: a.acl,
       // listed on request: the teams that obtained the access, to the API and to its plans
       ...(a.authorized_teams?.api?.length || Object.keys(a.authorized_teams?.plans || {}).length ? { authorized_teams: a.authorized_teams } : {}),
+      // its testers on the portal: the LLM of its chat, its key sealed with the passphrase of the export
+      ...(a.testers?.chat ? { testers: { ...a.testers, chat: { ...a.testers.chat, apiKey: reveal(a.testers.chat.apiKey) } } } : {}),
       lifecycle: a.lifecycle,
       previous_version_id: a.previous_version_id,
       managed_by: a.managed_by,
@@ -419,13 +421,16 @@ export async function importWorkspace(ctx, ws, input) {
     for (const a of doc.apis || []) {
       const was = (await tx`select draft from apis where id = ${a.id}`)[0];
       const draft = draftSecrets(normalizeDraft(a.draft), reveal, was?.draft);
-      await tx`insert into apis (id, workspace_id, team_id, slug, name, version, description, tags, visibility, acl, lifecycle, previous_version_id, draft, metadata, categories, featured, managed_by, draft_updated_by, authorized_teams)
+      const wasTesters = (await tx`select testers from apis where id = ${a.id}`)[0]?.testers || {};
+      const chatKey = a.testers?.chat ? reveal(a.testers.chat.apiKey, wasTesters.chat?.apiKey ? open(wasTesters.chat.apiKey) : '') : '';
+      const testers = a.testers?.chat ? { ...a.testers, chat: { ...a.testers.chat, apiKey: chatKey ? seal(chatKey) : '' } } : a.testers || {};
+      await tx`insert into apis (id, workspace_id, team_id, slug, name, version, description, tags, visibility, acl, lifecycle, previous_version_id, draft, metadata, categories, featured, managed_by, draft_updated_by, authorized_teams, testers)
         values (${a.id}, ${ws.id}, ${a.team_id || null}, ${a.slug}, ${a.name}, ${a.version}, ${a.description || ''}, ${a.tags || []}, ${a.visibility || 'public'},
           ${a.acl || []}, ${a.lifecycle || 'created'}, ${a.previous_version_id || null}, ${draft}, ${a.metadata || {}}, ${a.categories || []}, ${!!a.featured},
-          ${a.managed_by || null}, ${await personOf(a.draft_updated_by)}, ${a.authorized_teams || {}})
+          ${a.managed_by || null}, ${await personOf(a.draft_updated_by)}, ${a.authorized_teams || {}}, ${testers})
         on conflict (id) do update set name = excluded.name, description = excluded.description, tags = excluded.tags, visibility = excluded.visibility,
           acl = excluded.acl, draft = excluded.draft, team_id = excluded.team_id, categories = excluded.categories, featured = excluded.featured,
-          lifecycle = excluded.lifecycle, metadata = excluded.metadata, authorized_teams = excluded.authorized_teams, draft_updated_at = now()`;
+          lifecycle = excluded.lifecycle, metadata = excluded.metadata, authorized_teams = excluded.authorized_teams, testers = excluded.testers, draft_updated_at = now()`;
       count('apis');
       for (const p of a.pages || []) {
         await tx`insert into api_doc_pages (id, api_id, parent_id, slug, position, title, content)

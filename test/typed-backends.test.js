@@ -718,16 +718,22 @@ describe('the chat of the portal: an MCP server tried with the LLM of the portal
   });
   afterAll(() => llm?.stop(true));
 
-  test('the LLM of the portal: its key sealed, never shown, never given to the portal', async () => {
-    await ok('PUT', `/workspaces/${WS}`, { portal: { playground: { url: `http://localhost:${llm.port}/v1/`, model: 'stand-in', apiKey: 'sk-playground' } } });
-    const ws = await ok('GET', `/workspaces/${WS}`);
-    expect(ws.portal.playground).toMatchObject({ url: `http://localhost:${llm.port}/v1`, model: 'stand-in' });
-    expect(ws.portal.playground.apiKey).not.toContain('playground');
+  test.skipIf(!served('mcp'))('the LLM of the chat of an MCP server, set on the API: its key sealed, never shown, never given to the portal', async () => {
+    const T = `/workspaces/${WS}/apis/${apis.mcp.id}/testers`;
+    await ok('PUT', T, { chat: { url: `http://localhost:${llm.port}/v1/`, model: 'stand-in', apiKey: 'sk-playground' } });
+    const set = await ok('GET', T);
+    expect(set.chat).toMatchObject({ url: `http://localhost:${llm.port}/v1`, model: 'stand-in' });
+    expect(set.chat.apiKey).not.toContain('playground');
     // saved again as the console shows it, masked: the key is kept
-    await ok('PUT', `/workspaces/${WS}`, { portal: { playground: ws.portal.playground } });
-    const portal = await (await fetch(`${ROOT}/${WS}/front/api/portal`)).json();
-    expect(portal.portal.playground).toEqual({ model: 'stand-in' });
-    expect(JSON.stringify(portal)).not.toContain(`${llm.port}`);
+    await ok('PUT', T, { chat: set.chat });
+    const page = await (await fetch(`${ROOT}/${WS}/front/api/apis/${apis.mcp.id}`)).json();
+    expect(page.chat).toEqual({ model: 'stand-in' });
+    expect(JSON.stringify(page)).not.toContain(`${llm.port}`);
+    // the chat is the one of an MCP server; the portal of the workspace no longer has one
+    const other = Object.values(apis).find((a) => a && a.id !== apis.mcp.id);
+    if (other) expect((await call('PUT', `/workspaces/${WS}/apis/${other.id}/testers`, { chat: { url: 'https://llm.example.com/v1' } })).status).toBe(400);
+    await ok('PUT', `/workspaces/${WS}`, { portal: { playground: { url: 'https://llm.example.com/v1' } } });
+    expect((await ok('GET', `/workspaces/${WS}`)).portal.playground).toBeUndefined();
   });
 
   test.skipIf(!served('mcp'))('a completion through the portal: for a consumer with an active subscription only, the key added by the product', async () => {
