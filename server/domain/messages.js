@@ -58,15 +58,14 @@ async function tellAnswerers(conv, person, body) {
     workspaceId: conv.workspace_id,
     face: 'console',
     kind: 'message.received',
-    title: `${who(person)} — ${conv.title}`,
-    body: excerpt(body),
+    values: { person: who(person), conversation: conv.title, excerpt: excerpt(body) },
     link: `/messages/${conv.id}`,
     data: { conversation_id: conv.id },
   });
 }
 
 async function tellPerson(conv, body) {
-  await notify({ workspaceId: conv.workspace_id, userId: conv.user_id, face: 'portal', kind: 'message.reply', title: `${conv.title}: an answer`, body: excerpt(body), link: `/messages/${conv.id}`, data: { conversation_id: conv.id } });
+  await notify({ workspaceId: conv.workspace_id, userId: conv.user_id, face: 'portal', kind: 'message.reply', values: { conversation: conv.title, excerpt: excerpt(body) }, link: `/messages/${conv.id}`, data: { conversation_id: conv.id } });
 }
 
 // ---------------------------------------------------------------- writes

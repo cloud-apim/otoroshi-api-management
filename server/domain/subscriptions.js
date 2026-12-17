@@ -251,14 +251,9 @@ export async function requestSubscription(ctx, workspaceId, input) {
   });
   if (status === 'active') await enqueue('sync_subscription', { subscription_id: id }, { dedupeKey: `sub:${id}` });
   const created = (await db`select * from subscriptions where id = ${id}`)[0];
-  if (status === 'pending') await notifyProducers(created, { kind: 'subscription.request', title: `${app.name} asks for ${plan.name}`, body: input.usage || '' });
+  if (status === 'pending') await notifyProducers(created, { kind: 'subscription.request', values: { usage: input.usage || '' } });
   // the team of the application is told, on its side
-  if (grant)
-    await notifyConsumer(created, {
-      kind: 'subscription.grant',
-      title: status === 'active' ? `${plan.name} of ${api.name}: granted` : status === 'pending_payment' ? `${plan.name} of ${api.name}: granted, to pay` : `${plan.name} of ${api.name}: granted, to review`,
-      body: grant.note,
-    });
+  if (grant) await notifyConsumer(created, { kind: 'subscription.grant', values: { status, note: grant.note } });
   return created;
 }
 
@@ -269,12 +264,20 @@ async function setStatus(ctx, sub, status, { review, datesPatch = {}, action, su
     where id = ${sub.id} returning *`;
   await audit(ctx, { action, workspaceId: sub.workspace_id, entityKind: 'subscription', entityId: sub.id, summary });
   await enqueue('sync_subscription', { subscription_id: sub.id }, { dedupeKey: `sub:${sub.id}` });
-  await notifyConsumer(sub, note ? { kind: action, ...note } : { kind: action, title: `${sub.request?.plan_name || 'Subscription'}: ${status.replace('_', ' ')}`, body: review?.message || '' });
+  await notifyConsumer(sub, { kind: action, values: { status, message: review?.message || '', ...(note?.values || {}) }, data: note?.data || {} });
   return (await db`select * from subscriptions where id = ${sub.id}`)[0] || rows[0];
 }
 
-// the team owning the application sees what happens to its subscriptions (systematic)
-async function notifyConsumer(sub, { kind, title, body = '', data = {} }) {
+// what a notification of a subscription says, beside what each one adds: its application, its plan, its API
+async function subscriptionValues(sub) {
+  const [app] = await db`select a.name from applications a where a.id = ${sub.application_id}`;
+  const [api] = await db`select name, version from apis where id = ${sub.api_id}`;
+  return { application: app?.name || '', plan: sub.request?.plan_name || sub.plan_id, api: api ? `${api.name} ${api.version}` : '' };
+}
+
+// the team owning the application sees what happens to its subscriptions (systematic), in the language of
+// each of its members (notification-texts.js)
+async function notifyConsumer(sub, { kind, values = {}, data = {} }) {
   const app = (await db`select a.team_id, a.name, t.side from applications a join teams t on t.id = a.team_id where a.id = ${sub.application_id}`)[0];
   if (!app) return;
   // the application of a team of the console is told in the console
@@ -284,8 +287,7 @@ async function notifyConsumer(sub, { kind, title, body = '', data = {} }) {
     teamId: app.team_id,
     face: console_ ? 'console' : 'portal',
     kind,
-    title: `${app.name} — ${title}`,
-    body,
+    values: { ...(await subscriptionValues(sub)), ...values },
     link: console_ ? `/applications/${sub.application_id}` : `/apps/${sub.application_id}`,
     data: { subscription_id: sub.id, ...data },
   });
@@ -293,10 +295,10 @@ async function notifyConsumer(sub, { kind, title, body = '', data = {} }) {
 
 // the producers of the api see what they have to decide: its team, or the administrators of the
 // workspace for an api of no team
-async function notifyProducers(sub, { kind, title, body = '', data = {} }) {
+async function notifyProducers(sub, { kind, values = {}, data = {} }) {
   const api = (await db`select team_id, name, version from apis where id = ${sub.api_id}`)[0];
   if (!api) return;
-  await notifyApiTeam(api.team_id, { workspaceId: sub.workspace_id, face: 'console', kind, title: `${api.name} ${api.version} — ${title}`, body, link: `/subscriptions?open=${sub.id}`, data: { subscription_id: sub.id, ...data } });
+  await notifyApiTeam(api.team_id, { workspaceId: sub.workspace_id, face: 'console', kind, values: { ...(await subscriptionValues(sub)), ...values }, link: `/subscriptions?open=${sub.id}`, data: { subscription_id: sub.id, ...data } });
 }
 
 export async function acceptSubscription(ctx, sub, { message = '' } = {}) {
@@ -381,7 +383,7 @@ export async function setEnding(ctx, sub, { at = null } = {}) {
     });
   await db`update subscriptions set dates = ${{ ...sub.dates, ...datesPatch }}, updated_at = now() where id = ${sub.id}`;
   await audit(ctx, { action: 'subscription.ending', workspaceId: sub.workspace_id, entityKind: 'subscription', entityId: sub.id, summary: `subscription ${sub.id} ${ending ? `ends on ${ending.toISOString()}` : 'has no end date any more'}` });
-  await notifyConsumer(sub, { kind: 'subscription.ending', title: ending ? `${sub.request?.plan_name || 'Subscription'}: ends on ${ending.toISOString().slice(0, 10)}` : `${sub.request?.plan_name || 'Subscription'}: no end date any more` });
+  await notifyConsumer(sub, { kind: 'subscription.ending', values: { date: ending ? ending.toISOString() : null } });
   return (await db`select * from subscriptions where id = ${sub.id}`)[0];
 }
 
@@ -427,8 +429,7 @@ export async function reminderSweep() {
     const renewal = await renewalState(sub).catch(() => null);
     await notifyConsumer(sub, {
       kind: 'subscription.expiring',
-      title: `${plan}: ends on ${ending.slice(0, 10)}`,
-      body: `In ${days} day${days > 1 ? 's' : ''}, its keys stop working.${renewal?.renewable ? ` It can be renewed from the portal${renewal.can ? '' : ` from ${renewal.opens_at.slice(0, 10)}`}.` : ''}`,
+      values: { plan, date: ending, days, renewable: !!renewal?.renewable, opens_at: renewal?.renewable && !renewal.can ? renewal.opens_at : null },
       data: { ending_at: ending, days },
     });
     sent++;
@@ -493,7 +494,7 @@ export async function requestRenewal(ctx, sub) {
   await db`update subscriptions set pending_renewal = ${pending}, updated_at = now() where id = ${sub.id}`;
   if (status === 'requested') {
     await audit(ctx, { action: 'subscription.renew.request', workspaceId: sub.workspace_id, entityKind: 'subscription', entityId: sub.id, summary: `renewal of ${sub.id} asked by the consumer` });
-    await notifyProducers(sub, { kind: 'subscription.renew.request', title: `asks to renew ${plan.name}`, body: `Until ${info.next_end.slice(0, 10)} if it is renewed now.` });
+    await notifyProducers(sub, { kind: 'subscription.renew.request', values: { plan: plan.name, date: info.next_end } });
   } else {
     await audit(ctx, { action: 'subscription.renew.payment', workspaceId: sub.workspace_id, entityKind: 'subscription', entityId: sub.id, summary: `renewal of ${sub.id} waiting for its payment` });
   }
@@ -518,13 +519,13 @@ export async function answerRenewal(ctx, sub, { accept, message = '' }) {
   if (!accept) {
     await db`update subscriptions set pending_renewal = null, updated_at = now() where id = ${sub.id}`;
     await audit(ctx, { action: 'subscription.renew.decline', workspaceId: sub.workspace_id, entityKind: 'subscription', entityId: sub.id, summary: `renewal of ${sub.id} declined${message ? `: ${message}` : ''}` });
-    await notifyConsumer(sub, { kind: 'subscription.renew.decline', title: `${pending.plan_name}: renewal declined`, body: message });
+    await notifyConsumer(sub, { kind: 'subscription.renew.decline', values: { plan: pending.plan_name, message } });
     return (await db`select * from subscriptions where id = ${sub.id}`)[0];
   }
   if (pending.paid) {
     await db`update subscriptions set pending_renewal = ${{ ...pending, status: 'awaiting_payment', review }}, updated_at = now() where id = ${sub.id}`;
     await audit(ctx, { action: 'subscription.renew.payment', workspaceId: sub.workspace_id, entityKind: 'subscription', entityId: sub.id, summary: `renewal of ${sub.id} accepted, waiting for its payment` });
-    await notifyConsumer(sub, { kind: 'subscription.renew.payment', title: `${pending.plan_name}: renewal accepted, pay to complete it`, body: message });
+    await notifyConsumer(sub, { kind: 'subscription.renew.payment', values: { plan: pending.plan_name, message } });
     return (await db`select * from subscriptions where id = ${sub.id}`)[0];
   }
   return applyRenewal(ctx, sub, { via: 'consumer', term: pending.term, review });
@@ -561,7 +562,7 @@ async function applyRenewal(ctx, sub, { via, term, review = null, payment = null
   await db`update subscriptions set renewals = ${renewals}, pending_renewal = null, request = ${request}, updated_at = now() where id = ${fresh.id}`;
   const datesPatch = { ending_at: to, ending_from: 'term', reminded: remindersFor(to, term.reminders), renewed_at: at };
   const plan = fresh.request?.plan_name || 'Subscription';
-  const note = { title: `${plan}: renewed until ${to.slice(0, 10)}`, body: late ? 'Its keys work again.' : 'No day lost: the new term starts at the end of the current one.' };
+  const note = { values: { plan, date: to, late } };
   const summary = `subscription ${fresh.id} renewed until ${to}${late ? '' : `, from its end on ${ending}`} (${via})`;
   if (fresh.status === 'expired') return setStatus(ctx, { ...fresh, renewals, request }, 'active', { datesPatch, action: 'subscription.renew', summary, note });
   await db`update subscriptions set dates = dates || ${datesPatch} where id = ${fresh.id}`;
@@ -663,7 +664,7 @@ async function proceed(ctx, sub, t, consent = null) {
   const pt = { ...pending(ctx, t, 'awaiting_payment'), consent: consent || sub.pending_transfer?.consent || null };
   await db`update subscriptions set pending_transfer = ${pt}, updated_at = now() where id = ${sub.id}`;
   await audit(ctx, { action: 'subscription.transfer.payment', workspaceId: sub.workspace_id, entityKind: 'subscription', entityId: sub.id, summary: `move to ${t.toPlan.name} agreed, waiting for its payment` });
-  await notifyConsumer(sub, { kind: 'subscription.transfer.payment', title: `move to ${t.toPlan.name}: pay to complete it`, body: 'Your subscription stays on its plan until the payment is done.' });
+  await notifyConsumer(sub, { kind: 'subscription.transfer.payment', values: { to_plan: t.toPlan.name } });
   return (await db`select * from subscriptions where id = ${sub.id}`)[0];
 }
 
@@ -714,7 +715,7 @@ async function applyTransfer(ctx, sub, t, { followPayment = true, once = null } 
       if (followPayment) await enqueue('payment_change_price', { subscription_id: sub.id, price_ref: toPlan.pricing.priceRef }, { dedupeKey: `payment:${sub.id}` });
     } else await enqueue('payment_cancel', { subscription_id: sub.id, ...previous }, { dedupeKey: `payment:${sub.id}` });
   }
-  await notifyConsumer(sub, { kind: 'subscription.transfer', title: `moved to ${toPlan.name}`, body: `Your key does not change. ${t.reasons.length ? `Accepted changes: ${t.reasons.join(', ')}.` : ''}` });
+  await notifyConsumer(sub, { kind: 'subscription.transfer', values: { to_plan: toPlan.name, reasons: t.reasons } });
   return (await db`select * from subscriptions where id = ${sub.id}`)[0];
 }
 
@@ -740,14 +741,14 @@ export async function transferSubscription(ctx, sub, { plan_id, api_id }, { init
     const pt = pending(ctx, t, 'requested', { consent: { by: ctx.user?.email, at: now() } });
     await db`update subscriptions set pending_transfer = ${pt}, updated_at = now() where id = ${sub.id}`;
     await audit(ctx, { action: 'subscription.transfer.request', workspaceId: sub.workspace_id, entityKind: 'subscription', entityId: sub.id, summary: `move to ${t.toPlan.name} requested by the consumer` });
-    await notifyProducers(sub, { kind: 'subscription.transfer.request', title: `asks to move from ${t.fromPlan.name} to ${t.toPlan.name}` });
+    await notifyProducers(sub, { kind: 'subscription.transfer.request', values: { from_plan: t.fromPlan.name, to_plan: t.toPlan.name } });
     return (await db`select * from subscriptions where id = ${sub.id}`)[0];
   }
   if (t.reasons.length) {
     const pt = pending(ctx, t, 'awaiting_consent');
     await db`update subscriptions set pending_transfer = ${pt}, updated_at = now() where id = ${sub.id}`;
     await audit(ctx, { action: 'subscription.transfer.propose', workspaceId: sub.workspace_id, entityKind: 'subscription', entityId: sub.id, summary: `move to ${t.toPlan.name} proposed, waiting for the consumer's consent (${t.reasons.join(', ')})` });
-    await notifyConsumer(sub, { kind: 'subscription.transfer.consent', title: `move to ${t.toPlan.name} needs your agreement`, body: `The new plan brings ${t.reasons.join(', ')}.`, data: { reasons: t.reasons } });
+    await notifyConsumer(sub, { kind: 'subscription.transfer.consent', values: { to_plan: t.toPlan.name, reasons: t.reasons }, data: { reasons: t.reasons } });
     return (await db`select * from subscriptions where id = ${sub.id}`)[0];
   }
   return proceed(ctx, sub, t);
@@ -764,8 +765,8 @@ export async function answerTransfer(ctx, sub, { accept }, { side }) {
   if (!accept) {
     await db`update subscriptions set pending_transfer = null, updated_at = now() where id = ${sub.id}`;
     await audit(ctx, { action: 'subscription.transfer.decline', workspaceId: sub.workspace_id, entityKind: 'subscription', entityId: sub.id, summary: `move to ${pt.to.plan_name} declined by the ${side}` });
-    if (side === 'consumer') await notifyProducers(sub, { kind: 'subscription.transfer.decline', title: `move to ${pt.to.plan_name} declined by the consumer` });
-    else await notifyConsumer(sub, { kind: 'subscription.transfer.decline', title: `move to ${pt.to.plan_name} declined` });
+    if (side === 'consumer') await notifyProducers(sub, { kind: 'subscription.transfer.decline', values: { to_plan: pt.to.plan_name, by: 'consumer' } });
+    else await notifyConsumer(sub, { kind: 'subscription.transfer.decline', values: { to_plan: pt.to.plan_name } });
     return (await db`select * from subscriptions where id = ${sub.id}`)[0];
   }
   const t = await resolveTransfer(sub, { plan_id: pt.to.plan_id, api_id: pt.to.api_id });

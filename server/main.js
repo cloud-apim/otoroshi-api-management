@@ -256,6 +256,7 @@ async function handleBackofficeApi(req, path, server) {
     // slowed down after failures, on the account and on the caller
     const user = await accounts.signIn({ email: body.email, password: body.password, ip: clientIp(req, server), face: 'console', via: 'backoffice' }, identity.checkPassword, (o) => observeSignin('console', o));
     if (!user) return json({ error: 'invalid credentials' }, 401);
+    if (body.lang) await identity.setLanguage(user, body.lang).catch(() => null);
     // with the IdP as the norm, the local form stays open to bootstrap administrators only
     if (!publicAuthConfig(auth).local && !config.bootstrap.admins.map((x) => x.toLowerCase()).includes(user.email)) return json({ error: 'sign in with the identity provider' }, 403);
     const s = await identity.createSession(user.id, 'backoffice', { ip: clientIp(req, server), userAgent: req.headers.get('user-agent') });
@@ -393,6 +394,8 @@ async function handlePortal(req, url, server) {
       const u = await accounts.signIn({ email: body.email, password: body.password, ip: ctx.ip, face: 'portal', via: 'portal' }, identity.checkPassword, (o) => observeSignin('portal', o));
       if (!u) return json({ error: 'invalid credentials' }, 401);
       if (maintenance && !(await administers(u))) return closed();
+      // the language of the page they sign in from: what their notifications and emails are written in
+      if (body.lang) await identity.setLanguage(u, body.lang).catch(() => null);
       if (u.is_admin || (await identity.membership(ws.id, u.id))) return signedIn(u, { joining: { status: 'member' } })();
       // not a member yet: a request of theirs, waiting or refused, is shown to them
       const state = await joining.joinState(ws, u, null);

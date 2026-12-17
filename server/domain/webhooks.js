@@ -225,8 +225,8 @@ const retryAfterMs = (value) => {
 };
 const jitter = (ms) => Math.round(ms * (0.9 + Math.random() * 0.2));
 
-const tell = (ep, kind, title, body) =>
-  notifyApiTeam(null, { workspaceId: ep.workspace_id, face: 'console', kind, title, body, link: `/settings/webhooks/${ep.id}`, data: { webhook_id: ep.id } });
+const tell = (ep, kind, values) =>
+  notifyApiTeam(null, { workspaceId: ep.workspace_id, face: 'console', kind, values: { webhook: ep.name, ...values }, link: `/settings/webhooks/${ep.id}`, data: { webhook_id: ep.id } });
 
 // an endpoint off: what waited for it fails, to be replayed once it is on again
 async function turnOff(endpointId, reason) {
@@ -236,7 +236,7 @@ async function turnOff(endpointId, reason) {
 async function disable(ep, reason) {
   await db`update webhook_endpoints set enabled = false, disabled_reason = ${reason}, updated_at = now() where id = ${ep.id}`;
   await turnOff(ep.id, reason);
-  await tell(ep, 'webhook.disabled', `Webhook ${ep.name} turned off`, `${reason}. Its events are kept: turn it on again once its endpoint answers, and replay what failed.`);
+  await tell(ep, 'webhook.disabled', { reason });
 }
 
 // one attempt of a delivery: signed now, sent, its outcome recorded
@@ -290,7 +290,7 @@ export async function attempt(d) {
   else if (spent && !ep.told_at) {
     // told once while it fails: the next time after a success
     await db`update webhook_endpoints set told_at = now() where id = ${ep.id}`;
-    await tell(ep, 'webhook.failing', `Webhook ${ep.name}: a delivery failed`, `${error}, after ${attempts} attempt(s). The deliveries are kept ${KEEP_DAYS} days: replay them once the endpoint answers.`);
+    await tell(ep, 'webhook.failing', { error, attempts, keep_days: KEEP_DAYS });
   }
   return { ...d, status: spent ? 'failed' : 'pending', attempts, last_status: status, last_error: error };
 }

@@ -322,6 +322,10 @@ function GatewayPill() {
 
 export function Layout({ children }) {
   const { user, workspaces, workspace, me } = useSession();
+  // the language of the console, the last one the person used: their notifications and emails are written in it
+  useEffect(() => {
+    api.put('/me/lang', { lang: language() }).catch(() => {});
+  }, [user.id]);
   const single = me.installation?.tenancy === 'single';
   const { navigate, path } = useRouter();
   const [search, setSearch] = useState(false);

@@ -167,7 +167,7 @@ export async function setLifecycle(ctx, api, lifecycle) {
   // its subscribers told what changes for them: still served but closed (deprecated), no longer served
   const told = LIFECYCLE_NOTES[lifecycle];
   if (told && api.lifecycle !== lifecycle)
-    await notifySubscribers([api.id], { workspaceId: api.workspace_id, kind: `api.${lifecycle}`, title: `${api.name} ${api.version} is ${lifecycle}`, body: told, link: `/apis/${api.id}`, data: { api_id: api.id } });
+    await notifySubscribers([api.id], { workspaceId: api.workspace_id, kind: `api.${lifecycle}`, values: { api: `${api.name} ${api.version}` }, link: `/apis/${api.id}`, data: { api_id: api.id } });
   return rows[0];
 }
 

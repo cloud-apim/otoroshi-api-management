@@ -297,9 +297,13 @@ function Shell() {
   useEffect(() => {
     if (title) document.title = title;
   }, [title]);
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const { path } = useRouter();
   const [menu, setMenu] = useState(false);
+  // the language of the page, the last one the person used: their notifications and emails are written in it
+  useEffect(() => {
+    if (user) api.put('/me/lang', { lang }).catch(() => {});
+  }, [user?.id, lang]);
   const close = () => setMenu(false);
   // under maintenance, its visitors read its message — but on the way to sign in; its administrators use it
   const maintenance = !!portal?.maintenance?.enabled;

@@ -2110,12 +2110,18 @@ r.post('/audit/exporters/:id/test', async ({ ctx, params }) => {
   return auditExport.testExporter(await auditExport.getExporter(params.id));
 });
 
+// the language the person uses in the console: what their notifications and their emails are written in
+r.put('/me/lang', async ({ ctx, body }) => {
+  identity.requireUser(ctx);
+  return identity.setLanguage(ctx.user, body?.lang);
+});
+
 // the notifications of the person signed in: each reads them, and marks them done, on their own.
 // filter: open (not done, the default) | unread | done | all
 r.get('/workspaces/:ws/notifications', async ({ ctx, params, query }) => {
   const c = await ws(ctx, params, VIEW);
   const filter = ['open', 'unread', 'done', 'all'].includes(query.get('filter')) ? query.get('filter') : 'open';
-  const page = await notifications.searchFor(ctx.user, c.workspace.id, 'console', { filter, ...pageParams(query, { defaultLimit: 50 }) });
+  const page = await notifications.searchFor(ctx.user, c.workspace.id, 'console', { filter, ...pageParams(query, { defaultLimit: 50 }), lang: query.get('lang') || ctx.user.lang || 'en' });
   return { unread: await notifications.unreadCount(ctx.user, c.workspace.id, 'console'), ...page };
 });
 const noteIds = (body) => (Array.isArray(body?.ids) ? body.ids.map(String) : null);

@@ -157,7 +157,8 @@ describe('a plan with a term', () => {
     expect(await reminderSweep()).toBeGreaterThanOrEqual(1);
     let told = await expiring(id);
     expect(told.length).toBe(1);
-    expect(told[0]).toMatchObject({ face: 'portal', team_id: state.team, title: `Trial app — Trial: ends on ${six.slice(0, 10)}` });
+    // its application, of a team of the console, is told in the console
+    expect(told[0]).toMatchObject({ face: 'console', team_id: state.team, title: `Trial app — Trial: ends on ${new Date(six).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}` });
     expect(told[0].body).toBe('In 7 days, its keys stop working.');
     await reminderSweep();
     expect((await expiring(id)).length).toBe(1);

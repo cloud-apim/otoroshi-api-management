@@ -57,6 +57,16 @@ export async function externalUser({ email, name }, via) {
   return user;
 }
 
+// the language a person last used, on a portal or in the console: their notifications and their emails are
+// written in it. A language of two letters, as the interfaces speak them
+export async function setLanguage(user, lang) {
+  const l = String(lang || '').trim().slice(0, 5).toLowerCase();
+  if (!/^[a-z]{2}(-[a-z0-9]+)?$/.test(l)) throw badRequest('lang: a language, en, fr…');
+  const two = l.slice(0, 2);
+  if (user.lang !== two) await db`update users set lang = ${two} where id = ${user.id}`;
+  return { lang: two };
+}
+
 // ---------------------------------------------------------------- sessions & tokens
 
 // a session of the console or of a portal: where it was opened, from where, with what

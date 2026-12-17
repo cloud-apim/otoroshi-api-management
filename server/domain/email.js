@@ -17,6 +17,7 @@ import { open, seal } from './secrets.js';
 import { managed } from './declared.js';
 import { registerTaskHandler } from './tasks.js';
 import { portalUrl } from '../portal-exposure.js';
+import { EMAIL_WORDS, inLanguage, langOf } from './notification-texts.js';
 import { likePattern } from '../http/paging.js';
 import { observeDelivery } from '../metrics/instance.js';
 
@@ -252,19 +253,21 @@ export async function emailDelivery(ws, face, kind) {
 
 const escapeHtml = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-// the email of a notification: its title, its text, a link to where it is dealt with — the portal of
-// the workspace, or the console
-export function renderNotification(ws, n) {
+// the email of a notification, in a language: its title, its text, a link to where it is dealt with — the
+// portal of the workspace, or the console
+export function renderNotification(ws, n, lang = 'en') {
+  const words = EMAIL_WORDS[langOf(lang)];
+  const note = inLanguage(n, lang);
   const base = (n.face === 'portal' ? portalUrl(ws.slug) || `${config.publicUrl}/${ws.slug}/` : `${config.publicUrl}/backoffice/ws/${ws.slug}/`).replace(/\/$/, '');
   const link = `${base}${n.link || ''}`;
-  const where = n.face === 'portal' ? `the developer portal of ${ws.name}` : `the API management console, workspace ${ws.name}`;
-  const text = [n.title, n.body, `Open: ${link}`, `—\nYou receive this email as a member of ${where}.`].filter(Boolean).join('\n\n');
+  const where = n.face === 'portal' ? words.portal(ws.name) : words.console(ws.name);
+  const text = [note.title, note.body, `${words.open}: ${link}`, `—\n${words.because(where)}`].filter(Boolean).join('\n\n');
   const html = `<div style="font-family:system-ui,-apple-system,sans-serif;font-size:15px;line-height:1.5;color:#1a1d21;max-width:560px">
-<p style="font-size:17px;font-weight:600;margin:0 0 12px">${escapeHtml(n.title)}</p>
-${n.body ? `<p style="margin:0 0 16px">${escapeHtml(n.body)}</p>` : ''}<p style="margin:0 0 24px"><a href="${escapeHtml(link)}" style="color:#0061bd">Open</a></p>
-<p style="font-size:12px;color:#6b7280;margin:0">You receive this email as a member of ${escapeHtml(where)}.</p>
+<p style="font-size:17px;font-weight:600;margin:0 0 12px">${escapeHtml(note.title)}</p>
+${note.body ? `<p style="margin:0 0 16px">${escapeHtml(note.body)}</p>` : ''}<p style="margin:0 0 24px"><a href="${escapeHtml(link)}" style="color:#0061bd">${escapeHtml(words.open)}</a></p>
+<p style="font-size:12px;color:#6b7280;margin:0">${escapeHtml(words.because(where))}</p>
 </div>`;
-  return { subject: n.title, text, html };
+  return { subject: note.title, text, html };
 }
 
 // the emails of a notification: each person it is addressed to — a person, or the members of a team —
@@ -272,21 +275,22 @@ ${n.body ? `<p style="margin:0 0 16px">${escapeHtml(n.body)}</p>` : ''}<p style=
 registerTaskHandler('email_notification', async ({ notification_id }) => {
   const n = (await db`select * from notifications where id = ${notification_id}`)[0];
   if (!n) return { skipped: 'the notification is gone' };
-  const ws = (await db`select id, slug, name, email from workspaces where id = ${n.workspace_id}`)[0];
+  const ws = (await db`select id, slug, name, email, portal from workspaces where id = ${n.workspace_id}`)[0];
   if (!ws || !wantsEmail(ws.email, n.face, n.kind)) return { skipped: 'not sent by email in this workspace' };
   const s = await emailSettings();
   // without a transport — or one that is not ready —, each email is kept for the administrators to read
   const ready = emailReady(s);
   const keptError = ready || s.transport === 'none' ? null : `not sent: ${emailProblems(s).join('; ')}`.slice(0, 500);
   const people = n.user_id
-    ? await db`select id, email from users where id = ${n.user_id}`
-    : await db`select u.id, u.email from team_members tm join users u on u.id = tm.user_id where tm.team_id = ${n.team_id}`;
+    ? await db`select id, email, lang from users where id = ${n.user_id}`
+    : await db`select u.id, u.email, u.lang from team_members tm join users u on u.id = tm.user_id where tm.team_id = ${n.team_id}`;
   const sent = new Set((await db`select user_id from email_deliveries where notification_id = ${n.id} and status in ('sent', 'kept')`).map((r) => r.user_id));
-  const message = renderNotification(ws, n);
   let done = 0;
   const errors = [];
   for (const p of people) {
     if (!p.email || sent.has(p.id)) continue;
+    // in the language of its reader: the last one they used, the default one of the portal otherwise
+    const message = renderNotification(ws, n, p.lang || (n.face === 'portal' ? ws.portal?.defaultLanguage : null) || 'en');
     let error = keptError;
     let status = 'kept';
     if (ready) {

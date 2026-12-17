@@ -248,6 +248,12 @@ r.get('/portal', async ({ ctx, query }) => {
   };
 });
 
+// the language the person uses on the portal: what their notifications and their emails are written in
+r.put('/me/lang', async ({ ctx, body }) => {
+  requireSignedIn(ctx);
+  return identity.setLanguage(ctx.user, body?.lang);
+});
+
 r.get('/me', async ({ ctx }) => {
   requireSignedIn(ctx);
   const teams = await identity.listTeams(ctx.workspace.id, ctx.user.id);
@@ -763,7 +769,9 @@ r.post('/subscriptions/:sub/renewal/drop', async ({ ctx, params }) => subscripti
 r.get('/notifications', async ({ ctx, query }) => {
   // the outcome of a request to join is told to a person who is not a member
   requireSignedIn(ctx);
-  const page = await notifications.searchFor(ctx.user, ctx.workspace.id, 'portal', pageParams(query, { defaultLimit: 50, max: 200 }));
+  // in the language of the reader: the one of the page, the last one they used, the default one of the portal
+  const lang = query.get('lang') || ctx.user.lang || ctx.workspace.portal?.defaultLanguage || 'en';
+  const page = await notifications.searchFor(ctx.user, ctx.workspace.id, 'portal', { ...pageParams(query, { defaultLimit: 50, max: 200 }), lang });
   return { unread: await notifications.unreadCount(ctx.user, ctx.workspace.id, 'portal'), ...page };
 });
 r.post('/notifications/read', async ({ ctx }) => {

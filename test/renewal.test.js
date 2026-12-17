@@ -159,7 +159,7 @@ describe('renewing from the portal', () => {
     expect(out.body).toMatchObject({ status: 'active', pending_renewal: null, dates: { ending_at: plusMonths(before, 1), ending_from: 'term' } });
     expect(out.body.renewals).toHaveLength(1);
     expect(out.body.renewals[0]).toMatchObject({ via: 'consumer', by: email, from: before, to: plusMonths(before, 1), late: false, term: { length: 1, unit: 'month' } });
-    expect((await told(state.monthly, 'subscription.renew'))[0].title).toBe(`Monthly app — Monthly: renewed until ${plusMonths(before, 1).slice(0, 10)}`);
+    expect((await told(state.monthly, 'subscription.renew'))[0].title).toBe(`Monthly app — Monthly: renewed until ${new Date(plusMonths(before, 1)).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}`);
     // the window closes behind it: the next one opens ten days before the new end
     expect((await renewalOf(state.monthly)).can).toBe(false);
   });

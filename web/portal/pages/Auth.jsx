@@ -45,6 +45,7 @@ function AuthCard({ title, subtitle, children, footer }) {
 
 export function SignIn() {
   const t = useT();
+  const { lang } = useI18n();
   const { portal, design, reload } = usePortal();
   const { navigate } = useRouter();
   const [params] = useQuery();
@@ -59,7 +60,7 @@ export function SignIn() {
     setBusy(true);
     setError(null);
     try {
-      const r = await api.post('/auth/login', { email, password });
+      const r = await api.post('/auth/login', { email, password, lang });
       await reload();
       navigate(after(r, next));
     } catch (err) {

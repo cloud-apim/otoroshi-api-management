@@ -100,8 +100,7 @@ export async function invite(ctx, ws, team, { email, role = 'member', lang = nul
       userId: existing.id,
       face: 'portal',
       kind: 'team.invite',
-      title: `${by} invites you to the team ${team.name}`,
-      body: `Accept or decline the invitation in Teams: it is valid for ${INVITE_DAYS} days.`,
+      values: { by, team: team.name, days: INVITE_DAYS },
       link: '/teams',
       data: { team_id: team.id, invitation_id: inv.id },
     });
@@ -155,7 +154,7 @@ export async function acceptInvitation(ctx, ws, id, { join }) {
   if (!taken) throw notFound('this invitation is not valid any more: ask for a new one');
   await db`insert into team_members (team_id, user_id, role) values (${team.id}, ${ctx.user.id}, ${inv.role}) on conflict (team_id, user_id) do update set role = excluded.role`;
   await audit(ctx, { action: 'team.join', workspaceId: ws.id, entityKind: 'team', entityId: team.id, summary: `${ctx.user.email} joined ${team.name} as ${inv.role}, invited`, data: { invitation_id: inv.id, role: inv.role } });
-  await notifyOwners(ws, team, { kind: 'team.join', title: `${nameOf(ctx.user)} joined the team ${team.name}`, body: ctx.user.email }, ctx.user.id);
+  await notifyOwners(ws, team, { kind: 'team.join', values: { person: nameOf(ctx.user), team: team.name, email: ctx.user.email } }, ctx.user.id);
   return { joined: true, team_id: team.id, role: inv.role };
 }
 
@@ -165,7 +164,7 @@ export async function declineInvitation(ctx, ws, id) {
   await db`update team_invitations set status = 'declined', decided_at = now() where id = ${inv.id}`;
   const team = await identity.findTeam(ws.id, inv.team_id);
   await audit(ctx, { action: 'team.invite.decline', workspaceId: ws.id, entityKind: 'team', entityId: inv.team_id, summary: `${ctx.user.email} declined the invitation to ${team?.name || inv.team_id}`, data: { invitation_id: inv.id } });
-  if (team) await notifyOwners(ws, team, { kind: 'team.invite.decline', title: `${nameOf(ctx.user)} declined the invitation to the team ${team.name}`, body: ctx.user.email });
+  if (team) await notifyOwners(ws, team, { kind: 'team.invite.decline', values: { person: nameOf(ctx.user), team: team.name, email: ctx.user.email } });
   return { declined: true };
 }
 
@@ -266,10 +265,10 @@ export async function removeMember(ctx, team, userId, { rotate = false } = {}) {
     return out;
   }
   if (rotate && sawSecrets && !self) Object.assign(out, await rotateTeamSecrets(ctx, team));
-  if (!self) await notify({ workspaceId: team.workspace_id, userId, face: 'portal', kind: 'team.member.remove', title: `You are no longer a member of the team ${team.name}`, body: 'Its applications and their keys are not yours any more.', link: '/teams', data: { team_id: team.id } });
+  if (!self) await notify({ workspaceId: team.workspace_id, userId, face: 'portal', kind: 'team.member.remove', values: { team: team.name }, link: '/teams', data: { team_id: team.id } });
   else {
     const ws = { id: team.workspace_id };
-    await notifyOwners(ws, team, { kind: 'team.leave', title: `${nameOf(person)} left the team ${team.name}`, body: person?.email || '' });
+    await notifyOwners(ws, team, { kind: 'team.leave', values: { person: nameOf(person), team: team.name, email: person?.email || '' } });
   }
   return out;
 }

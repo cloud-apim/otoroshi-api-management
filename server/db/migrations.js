@@ -1003,6 +1003,17 @@ create index sessions_user on sessions (user_id);
 alter table metadata_fields add column computed text;
 `,
   },
+  {
+    version: '0043_reader_language',
+    sql: `
+-- the language a person last used, on a portal or in the console: what their notifications and their emails
+-- are written in. None: the default language of the portal
+alter table users add column lang text;
+-- a notification kept as its kind and its values, written in the language of whoever reads it; one of before
+-- has none, and reads as it was written
+alter table notifications add column "values" jsonb;
+`,
+  },
 ];
 
 export const analyticsMigrations = [

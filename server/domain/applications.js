@@ -163,11 +163,11 @@ export async function moveApplication(ctx, app, team) {
   const face = team.side === 'console' ? 'console' : 'portal';
   const link = face === 'console' ? `/applications/${app.id}` : `/apps/${app.id}`;
   const by = ctx.user?.name || ctx.user?.email || 'an administrator';
-  for (const [t, title] of [
-    [from, `${app.name} moved to ${team.name}`],
-    [team, `${app.name} moved here from ${from.name}`],
+  for (const [t, here] of [
+    [from, false],
+    [team, true],
   ])
-    await notify({ workspaceId: app.workspace_id, teamId: t.id, face, kind: 'application.move', title, body: `By ${by}: its subscriptions and their keys go with it.`, link, data: { application_id: app.id, from: from.id, to: team.id } });
+    await notify({ workspaceId: app.workspace_id, teamId: t.id, face, kind: 'application.move', values: { application: app.name, from: from.name, to: team.name, here, by }, link, data: { application_id: app.id, from: from.id, to: team.id } });
   return { ...moved, team_name: team.name };
 }
 

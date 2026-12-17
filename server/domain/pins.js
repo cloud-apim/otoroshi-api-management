@@ -29,8 +29,7 @@ export async function notifyBehind({ workspaceId, label, name, number, usage, li
       workspaceId,
       face: 'console',
       kind: 'pin.behind',
-      title: `${label} ${name} v${number} published`,
-      body: `${apis.map((a) => `${a.name} ${a.version} (v${a.pinned.join(', v')})`).join(', ')} pin${apis.length > 1 ? '' : 's'} an older version: upgrade from the page of the ${label}`,
+      values: { label: /resource/i.test(label) ? 'resource' : 'group', name, number, apis: apis.map((a) => `${a.name} ${a.version} (v${a.pinned.join(', v')})`) },
       link,
       data: { apis: apis.map((a) => a.id), version: number },
     });

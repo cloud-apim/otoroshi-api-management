@@ -134,7 +134,7 @@ export async function join(ctx, ws, user, { via = 'portal', recordedVia = null, 
     values (${id}, ${ws.id}, ${user.id}, ${recordedVia || via}, ${given.answers}, ${given.motivation})
     on conflict (workspace_id, user_id) where status = 'pending' do nothing`;
   await audit(actx, { action: 'membership.request', workspaceId: ws.id, entityKind: 'membership_request', entityId: id, summary: `${user.email} asks to join the portal`, data: { via: recordedVia || via } });
-  await notifyAdmins(ws, { kind: 'membership.request', title: `${user.name || user.email} asks to join the portal`, body: given.motivation || user.email, link: `/portal/users?view=requests&request=${id}`, data: { request_id: id } });
+  await notifyAdmins(ws, { kind: 'membership.request', values: { person: user.name || user.email, email: user.email, motivation: given.motivation || '' }, link: `/portal/users?view=requests&request=${id}`, data: { request_id: id } });
   return joinState(ws, user, null);
 }
 
@@ -196,8 +196,8 @@ export async function requestDetail(workspaceId, idOrEmail) {
   return { ...view(r), member: role, history: history.map(view) };
 }
 
-async function told(r, { kind, title, body = '' }) {
-  await notify({ workspaceId: r.workspace_id, userId: r.user_id, face: 'portal', kind, title, body, link: '/join', data: { request_id: r.id } });
+async function told(r, { kind, values }) {
+  await notify({ workspaceId: r.workspace_id, userId: r.user_id, face: 'portal', kind, values, link: '/join', data: { request_id: r.id } });
 }
 
 // accepted: a consumer of the workspace, the answers the metadata of the membership. A request
@@ -212,7 +212,7 @@ export async function acceptRequest(ctx, r, { message = '' } = {}) {
   await identity.personalTeam({ ...ctx, user }, r.workspace_id, user);
   await audit(ctx, { action: 'membership.accept', workspaceId: r.workspace_id, entityKind: 'membership_request', entityId: r.id, summary: `${user.email} accepted as a member${message ? `: ${message}` : ''}` });
   const ws = await identity.findWorkspace(r.workspace_id);
-  await told(r, { kind: 'membership.accept', title: `Welcome to the portal of ${ws.name}`, body: message || 'Your request to join was accepted: you can now create applications and subscribe to the APIs.' });
+  await told(r, { kind: 'membership.accept', values: { workspace: ws.name, message: message || '' } });
   return requestDetail(r.workspace_id, r.id);
 }
 
@@ -226,7 +226,6 @@ export async function rejectRequest(ctx, r, { message = '', retry = 'delay' } = 
   await db`update membership_requests set status = 'rejected', decided_by = ${ctx.user?.email || null}, decided_at = now(), message = ${String(message || '')},
     retry_at = ${retryAt}, blocked = ${retry === 'never'} where id = ${r.id}`;
   await audit(ctx, { action: 'membership.reject', workspaceId: r.workspace_id, entityKind: 'membership_request', entityId: r.id, summary: `${r.email} not accepted as a member${message ? `: ${message}` : ''}`, data: { retry } });
-  const again = retry === 'never' ? '' : ` You can ask again from ${retryAt.toISOString().slice(0, 10)}.`;
-  await told(r, { kind: 'membership.reject', title: `Your request to join the portal of ${ws.name} was declined`, body: `${message || ''}${again}`.trim() });
+  await told(r, { kind: 'membership.reject', values: { workspace: ws.name, message: message || '', never: retry === 'never', retry_at: retryAt ? retryAt.toISOString() : null } });
   return requestDetail(r.workspace_id, r.id);
 }
