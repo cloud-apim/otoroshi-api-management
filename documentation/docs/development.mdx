@@ -108,6 +108,23 @@ bun run screenshots:tutorial # the tutorial played in a browser, a capture at ea
 python3 documentation/scripts/architecture.py   # the architecture diagram of the install page
 ```
 
+The screens tour is made of chapters — the home of the console, an API, its plans, the APIs of the
+extensions, the audit trail, the portal of a consumer… —, each starting from a known state: signed in as
+who it needs, the light theme, in English. After a change of the interface, take again only the chapters
+that show it, by their name or by the name of one of their screens:
+
+```bash
+bun run screenshots --list                      # the chapters and their screens
+bun run screenshots console-audit               # a chapter
+bun run screenshots console-plan-models 'portal-mcp-*'   # the chapters of these screens
+bun run screenshots --list console-api-overview # what a run would take, without taking it
+```
+
+A screen is written only when it changed: identical to its file, or a few pixels apart — a minute gone
+by — (`--tolerance=<pixels>`, 50 by default), the file is kept, so that a commit only carries the screens
+that really changed. `--force` writes them all, `--prune` removes the screens no chapter takes any more;
+the gallery page and `index.json` keep the other chapters as they were.
+
 ## The executable and the image
 
 ```bash

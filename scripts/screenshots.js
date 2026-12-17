@@ -1,15 +1,23 @@
 #!/usr/bin/env bun
-// Captures every screen of the console and of the portal, for the documentation's screens tour.
-// Re-run it whenever the ui changes:
+// Captures the screens of the console and of the portal, for the documentation's screens tour.
 //
-//   bun run screenshots            (needs the dev stack with demo data, and a local chromium)
+//   bun run screenshots                       every chapter (needs the dev stack with demo data, and a local chromium)
+//   bun run screenshots console-audit         a chapter, and the chapters of some screens: console-api-overview,
+//                                             portal-mcp-* — after a change of the interface, the screens it shows
+//   bun run screenshots --list [names…]       the chapters, or the ones these names take, and their screens
+//
+// The tour is made of chapters, each starting from a known state — signed in as who it needs, the light
+// theme, in English, the window 1440×900 —, so that one is taken again alone. A screen is written only
+// when it changed: identical to its file, or differing by a few pixels — a minute that went by, a relative
+// date — (--tolerance=<pixels>, 50 by default), the file is kept, so that the repository only gets the
+// screens that really changed. --force writes them all; --prune removes the screens no chapter takes any more.
 //
 // env: APIM_URL (http://localhost:9000), CHROMIUM (/usr/bin/chromium), OUT (documentation/static/img/screens)
 //      APIM_ADMIN_EMAIL / APIM_ADMIN_PASSWORD, APIM_PORTAL_EMAIL / APIM_PORTAL_PASSWORD
 
 import puppeteer from 'puppeteer-core';
 import { mkdir, writeFile } from 'node:fs/promises';
-import { readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
 
 const BASE = process.env.APIM_URL || 'http://localhost:9000';
@@ -23,6 +31,15 @@ const SEASON = { email: 'lea@stormwatch.test', password: 'lea-password' };
 // a person who asks to join the portal of the showcase (scripts/demo-showcase.js)
 const JOINER = { email: process.env.APIM_JOINER_EMAIL || 'nina@bookworms.test', password: process.env.APIM_JOINER_PASSWORD || 'nina-password' };
 const WS = 'default';
+const W = `/backoffice/ws/${WS}`;
+const P = `/${WS}`;
+
+const ARGS = process.argv.slice(2);
+const FORCE = ARGS.includes('--force');
+const PRUNE = ARGS.includes('--prune');
+const TOLERANCE = parseInt(ARGS.find((a) => a.startsWith('--tolerance='))?.split('=')[1] ?? '50', 10);
+const INDEX = join(OUT, 'index.json');
+const GALLERY = join(import.meta.dir, '..', 'documentation', 'docs', 'screens.mdx');
 
 const shots = [];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -32,14 +49,56 @@ async function settle(page, ms = 700) {
   await sleep(ms);
 }
 
-// file names are stable, so the documentation pages can show a screen; the order of the tour is
-// the order of capture, kept in index.json
+// file names are stable, so the documentation pages can show a screen; the order of the tour is the order
+// of its chapters, kept in index.json. A screen that did not change keeps its file.
+let current = null;
+let comparer = null;
+const tally = { new: 0, updated: 0, unchanged: 0 };
 async function shot(page, name, title, { full = true } = {}) {
   await settle(page);
   const file = `${name}.png`;
-  await page.screenshot({ path: join(OUT, file), fullPage: full });
-  shots.push({ file, title });
-  console.log(`  ${file} — ${title}`);
+  const png = Buffer.from(await page.screenshot({ fullPage: full }));
+  const verdict = await keep(join(OUT, file), png);
+  tally[verdict.split(' ')[0]]++;
+  shots.push({ file, title, chapter: current });
+  console.log(`  ${file} — ${verdict}`);
+}
+
+// writes a screen unless its file shows the same: the same bytes, or as many pixels apart as the tolerance
+async function keep(path, png) {
+  const before = existsSync(path) ? readFileSync(path) : null;
+  if (before && !FORCE) {
+    if (before.equals(png)) return 'unchanged';
+    const apart = await pixelsApart(before, png);
+    if (apart >= 0 && apart <= TOLERANCE) return `unchanged (${apart} pixels apart, kept)`;
+    await writeFile(path, png);
+    return apart < 0 ? 'updated (another size)' : `updated (${apart} pixels apart)`;
+  }
+  await writeFile(path, png);
+  return before ? 'updated (forced)' : 'new';
+}
+
+// how many pixels two screens have apart, read by the browser (-1: not the same size)
+async function pixelsApart(a, b) {
+  return comparer.evaluate(
+    async (a, b) => {
+      const read = async (b64) => {
+        const img = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
+        const canvas = new OffscreenCanvas(img.width, img.height);
+        const g = canvas.getContext('2d');
+        g.drawImage(img, 0, 0);
+        return { w: img.width, h: img.height, px: g.getImageData(0, 0, img.width, img.height).data };
+      };
+      const [x, y] = await Promise.all([read(a), read(b)]);
+      if (x.w !== y.w || x.h !== y.h) return -1;
+      let n = 0;
+      for (let i = 0; i < x.px.length; i += 4)
+        if (Math.abs(x.px[i] - y.px[i]) > 8 || Math.abs(x.px[i + 1] - y.px[i + 1]) > 8 || Math.abs(x.px[i + 2] - y.px[i + 2]) > 8) n++;
+      return n;
+    },
+    a.toString('base64'),
+    b.toString('base64')
+  );
 }
 
 // Scalar renders its sections as they come into view: scrolled through, then back to the top, a full
@@ -181,13 +240,53 @@ async function theme(page, value) {
   await page.evaluate((v) => localStorage.setItem('apim.theme', v), value);
 }
 
-async function consoleTour(page) {
-  const W = `/backoffice/ws/${WS}`;
-  await go(page, '/backoffice/');
-  await theme(page, 'light');
-  // the tour is in English, whatever the language of the browser that takes it
-  await page.evaluate(() => localStorage.setItem('apim.console.lang', 'en'));
-  await api(page, '/backoffice/api/auth/logout', 'POST', {});
+// where a chapter starts: the window 1440×900, the light theme, in English, signed out of the portals, and
+// signed in to the console as `as` — an administrator by default, no one with null
+async function begin(page, { as = ADMIN } = {}) {
+  await page.setViewport({ width: 1440, height: 900 });
+  if (!page.url().startsWith(BASE)) await go(page, '/backoffice/');
+  await page.evaluate(() => {
+    localStorage.setItem('apim.theme', 'light');
+    localStorage.setItem('apim.console.lang', 'en');
+    localStorage.setItem('apim.portal.lang', 'en');
+    sessionStorage.removeItem('apim.portal.preview');
+  });
+  for (const base of ['/backoffice/api', `${P}/front/api`, '/showcase/front/api']) await api(page, `${base}/auth/logout`, 'POST', {}).catch(() => null);
+  if (as) await api(page, '/backoffice/api/auth/login', 'POST', as);
+}
+
+// a chapter of the portal: signed out of the console, signed in to the portal of the workspace as `as`
+async function beginPortal(page, { as = null } = {}) {
+  await begin(page, { as: null });
+  if (as) await api(page, `${P}/front/api/auth/login`, 'POST', as);
+}
+
+// what the chapters of the console read of the demo data, once, as an administrator
+let demoData = null;
+async function demo(page) {
+  if (demoData) return demoData;
+  const books = await api(page, `/backoffice/api/workspaces/${WS}/apis/books`);
+  const subs = await api(page, `/backoffice/api/workspaces/${WS}/subscriptions`);
+  const apps = await api(page, `/backoffice/api/workspaces/${WS}/applications`);
+  demoData = {
+    books,
+    A: `${W}/apis/${books.id}`,
+    subs,
+    bookSub: subs.find((s) => s.api_slug === 'books' && s.status === 'active') || subs[0],
+    pendingSub: subs.find((s) => s.status === 'pending'),
+    app: apps.find((a) => a.name === 'Carol shop') || apps[0],
+    groups: await api(page, `/backoffice/api/workspaces/${WS}/policy-groups`),
+    typed: Object.fromEntries(((await api(page, `/backoffice/api/workspaces/${WS}/apis`)) || []).filter((a) => a.type && a.type !== 'http').map((a) => [a.type, a])),
+  };
+  return demoData;
+}
+
+// the chapters, in the order of the tour
+const CHAPTERS = [];
+const chapter = (name, run) => CHAPTERS.push({ name, run });
+
+chapter('console-home', async (page) => {
+  await begin(page, { as: null });
   await go(page, '/backoffice/');
   await shot(page, 'console-login', 'Console — sign in (local accounts and the OIDC provider)', { full: false });
   await api(page, '/backoffice/api/auth/login', 'POST', ADMIN);
@@ -219,7 +318,10 @@ async function consoleTour(page) {
   await page.mouse.click(900, 450);
   await go(page, `${W}/notifications?filter=all`);
   await shot(page, 'console-notifications', 'Notifications — read and marked done by each person, even those addressed to a team');
+});
 
+chapter('console-apis', async (page) => {
+  await begin(page);
   await go(page, `${W}/apis`);
   await shot(page, 'console-apis', 'APIs — lifecycle, deployment state, plans and subscriptions');
   await click(page, 'New API');
@@ -238,8 +340,11 @@ async function consoleTour(page) {
   await sleep(1500);
   await shot(page, 'console-promote', 'Promotion — the same snapshot on the next installation, after its dry run', { full: false });
   await (await import('node:fs/promises')).unlink(promotionFile);
+});
 
-  const A = `${W}/apis/${books.id}`;
+chapter('console-api', async (page) => {
+  await begin(page);
+  const { A } = await demo(page);
   await go(page, A);
   await shot(page, 'console-api-overview', 'API — how to call it, plans, effective resolution order');
   // the API as a file: a document for a remote catalog or the command line, or a resource of Kubernetes
@@ -270,6 +375,10 @@ async function consoleTour(page) {
   await shot(page, 'console-api-backend-edit', 'API — editing a backend', { full: false });
   await go(page, `${A}/adopted`);
   await shot(page, 'console-api-adopted-routes', 'API — adopted routes: routes another team wrote on the gateway for the APIs only, answering under the base URL of the API', { full: false });
+});
+
+chapter('console-flows', async (page) => {
+  await begin(page);
   await go(page, `${W}/apis/petstore/flows`);
   await shot(page, 'console-api-flows', 'API — policy flows: Otoroshi plugins in order, a shared policy group pinned to a version, a flow for one plan');
   await page.setViewport({ width: 1440, height: 1080 });
@@ -291,6 +400,11 @@ async function consoleTour(page) {
   await shot(page, 'console-api-plugin-form', 'A generated form — nested groups, switches, lists, as the gateway describes the plugin', { full: false });
   await click(page, 'Cancel');
   await page.setViewport({ width: 1440, height: 900 });
+});
+
+chapter('console-plans', async (page) => {
+  await begin(page);
+  const { A } = await demo(page);
   await go(page, `${W}/apis/petstore/plans`);
   await click(page, 'Subscription metadata');
   await shot(page, 'console-api-subscription-fields', 'API — plans: the metadata fields of the subscriptions of every plan, asked in the request form and put on their keys', { full: false });
@@ -338,6 +452,11 @@ async function consoleTour(page) {
   await click(page, 'Discover');
   await shot(page, 'console-plan-oauth2-remote', 'An oauth2-remote plan — the authorization server described, its auth module derived', { full: false });
 
+});
+
+chapter('console-documentation', async (page) => {
+  await begin(page);
+  const { books, A } = await demo(page);
   await go(page, `${A}/documentation`);
   await editors(page);
   await shot(page, 'console-api-docs', 'API — multilingual documentation pages, in Markdown in a code editor');
@@ -375,6 +494,11 @@ async function consoleTour(page) {
     await editors(page);
     await shot(page, 'console-api-announcement', 'API — an announcement on its page, written in Markdown — Edit, Preview —', { full: false });
   }
+});
+
+chapter('console-api-subscriptions', async (page) => {
+  await begin(page);
+  const { A, bookSub } = await demo(page);
   await go(page, `${A}/subscriptions`);
   await shot(page, 'console-api-subscriptions', 'API — its subscriptions');
   if (bookSub) {
@@ -392,6 +516,11 @@ async function consoleTour(page) {
   await pickInModal(page, 2);
   await shot(page, 'console-grant', 'Subscribe an application — granted by a producer, for themselves or on behalf of a user of the console or of the portal: the validation skipped or not, a paid plan offered or paid by the consumer', { full: false });
   await page.keyboard.press('Escape');
+});
+
+chapter('console-deployment', async (page) => {
+  await begin(page);
+  const { books, A } = await demo(page);
   await go(page, `${A}/deployment`);
   await shot(page, 'console-api-deployment', 'API — deployed state, gateway drift, snapshots (rollback), history');
   await click(page, 'View');
@@ -423,9 +552,13 @@ async function consoleTour(page) {
   await click(page, 'Technical details', { selector: 'summary' });
   await shot(page, 'console-api-settings', 'API — settings, versions, technical details (the escape hatch), danger zone');
 
+});
+
+chapter('console-typed', async (page) => {
+  await begin(page);
+  const { typed } = await demo(page);
   // the APIs of the extensions (scripts/demo-typed.js): an AI inference API, an MCP server, an event
   // broker proxy — their backends, the limits of their plans, their own figures
-  const typed = Object.fromEntries(((await api(page, `/backoffice/api/workspaces/${WS}/apis`)) || []).filter((a) => a.type && a.type !== 'http').map((a) => [a.type, a]));
   const LIMITS = { ai: 'AI budget', mcp: 'Tool calls', events: 'Events published' };
   for (const [type, label] of [
     ['ai', 'an AI inference API'],
@@ -556,7 +689,11 @@ async function consoleTour(page) {
     }
     await page.setViewport({ width: 1440, height: 900 });
   }
+});
 
+chapter('console-shared', async (page) => {
+  await begin(page);
+  const { groups } = await demo(page);
   await go(page, `${W}/policy-groups`);
   await shot(page, 'console-policy-groups', 'Shared policy groups');
   if (groups[0]) {
@@ -585,7 +722,11 @@ async function consoleTour(page) {
     await editors(page);
     await shot(page, 'console-dictionary', 'A dictionary — its values, and the expression that reads each of them');
   }
+});
 
+chapter('console-consumers', async (page) => {
+  await begin(page);
+  const { pendingSub, app } = await demo(page);
   await go(page, `${W}/applications`);
   await shot(page, 'console-applications', 'Applications');
   if (app) {
@@ -607,6 +748,10 @@ async function consoleTour(page) {
     await go(page, `${W}/messages/${convs.items[0].id}`);
     await shot(page, 'console-conversation', 'A conversation — its messages, an answer, closed or reopened');
   }
+});
+
+chapter('console-observability', async (page) => {
+  await begin(page);
   await go(page, `${W}/observability?range=7d`);
   await page.setViewport({ width: 1440, height: 1500 });
   await shot(page, 'console-observability', 'Observability — the figures, responses and latency over time, hits by application and api', { full: false });
@@ -630,6 +775,11 @@ async function consoleTour(page) {
   await page.keyboard.press('Escape');
   await go(page, `${W}/observability?view=security&range=14d`);
   await shot(page, 'console-security', 'Observability — the security events of the Threat Protection Suite, by category, action and plan', { full: false });
+});
+
+chapter('console-reports', async (page) => {
+  await begin(page);
+  const { typed } = await demo(page);
   await go(page, `${W}/reports?period=last-30-days&by=application&compare=true`);
   await shot(page, 'console-reports', 'Reports — the usage of a period, grouped, compared with the period before, downloaded as a spreadsheet or CSV', { full: false });
   await go(page, `${W}/reports?period=last-30-days&by=api&split=week`);
@@ -641,6 +791,10 @@ async function consoleTour(page) {
     await shot(page, 'console-reports-extensions', 'Reports — the spend and the emissions of the AI APIs, the tool calls and the events, by application, beside the calls', { full: false });
     await page.setViewport({ width: 1440, height: 900 });
   }
+});
+
+chapter('console-audit', async (page) => {
+  await begin(page);
   await go(page, `${W}/audit`);
   await shot(page, 'console-audit', 'Audit — writes, and reads of credentials and request logs', { full: false });
   await click(page, '', { selector: 'tr.clickable' });
@@ -650,6 +804,10 @@ async function consoleTour(page) {
   await click(page, 'Export', { selector: '.page-head button' });
   await shot(page, 'console-audit-export', 'Audit — the subscriptions of the last 7 days, exported as the list shows them: CSV, a spreadsheet, JSON', { full: false });
 
+});
+
+chapter('console-settings', async (page) => {
+  await begin(page);
   for (const [tab, name, title] of [
     ['general', 'console-ws-general', 'Workspace settings — general, and where its entities land on the gateway: a tenant and its teams'],
     ['members', 'console-ws-members', 'Workspace settings — the members of the console: administrators, producers, viewers'],
@@ -677,6 +835,11 @@ async function consoleTour(page) {
     await go(page, `${W}/settings/webhooks/${hooks[0].id}`);
     await shot(page, 'console-ws-webhook', 'A webhook — its page: its secret, a test, its deliveries, replayed one by one or since a date');
   }
+});
+
+chapter('console-portal', async (page) => {
+  await begin(page);
+  const { typed } = await demo(page);
   // the page of a developer portal: the showcase workspace, its portal themed, its next design
   // written as templates in the draft
   const D = '/backoffice/ws/showcase/portal';
@@ -725,6 +888,10 @@ async function consoleTour(page) {
     await go(page, `/backoffice/ws/showcase/portal/users?view=requests&request=${waiting.items[0].id}`);
     await shot(page, 'console-membership-request', 'A request to join — the answers and the motivation, accepted or rejected with a message', { full: false });
   }
+});
+
+chapter('console-terms', async (page) => {
+  await begin(page);
   // a plan with a term: the trial of the showcase, and a subscription running it
   const forecasts = (await api(page, '/backoffice/api/workspaces/showcase/apis')).find?.((a) => a.slug === 'forecasts');
   if (forecasts) {
@@ -753,7 +920,10 @@ async function consoleTour(page) {
     await go(page, `/backoffice/ws/showcase/subscriptions?open=${trial.id}`);
     await shot(page, 'console-subscription-term', 'A subscription to a plan with a term — its end, from the term of its plan, moved by hand if need be', { full: false });
   }
+});
 
+chapter('console-gitops', async (page) => {
+  await begin(page);
   await go(page, '/backoffice/ws/gitops/settings/catalogs');
   await shot(page, 'console-ws-catalogs', 'Workspace settings — remote catalogs');
   const gitopsCatalogs = await api(page, '/backoffice/api/workspaces/gitops/catalogs');
@@ -766,7 +936,10 @@ async function consoleTour(page) {
   }
   await go(page, '/backoffice/ws/gitops/apis/weather');
   await shot(page, 'console-managed-api', 'An api managed by a catalog: edited at its source, operable here', { full: false });
+});
 
+chapter('console-gateway', async (page) => {
+  await begin(page);
   for (const [path, name, title] of [
     ['/backoffice/gateway/status', 'console-gateway-status', 'Gateway — health, projection queue, ingestion'],
     ['/backoffice/gateway/drift', 'console-gateway-drift', 'Gateway — drift reports'],
@@ -788,6 +961,11 @@ async function consoleTour(page) {
   await sleep(1500);
   await shot(page, 'console-gateway-setup', 'Gateway — setup: what the product needs on the gateway, a dry run first');
 
+});
+
+chapter('console-dark-french', async (page) => {
+  await begin(page);
+  const { A } = await demo(page);
   await theme(page, 'dark');
   await go(page, W);
   await shot(page, 'console-dark-home', 'Dark theme — home');
@@ -808,6 +986,10 @@ async function consoleTour(page) {
   await click(page, 'Modifier');
   await shot(page, 'console-french', 'The console in French — the language of the browser, or the one chosen in the user menu', { full: false });
   await page.evaluate(() => localStorage.setItem('apim.console.lang', 'en'));
+});
+
+chapter('console-viewer', async (page) => {
+  await begin(page);
   // a viewer: the dashboards and the reports, nothing else
   const known = await api(page, `/backoffice/api/users?q=${encodeURIComponent(VIEWER.email)}`);
   const viewer = known?.items?.find((u) => u.email === VIEWER.email) || (await api(page, '/backoffice/api/users', 'POST', VIEWER));
@@ -831,16 +1013,10 @@ async function consoleTour(page) {
   await go(page, '/backoffice/');
   await shot(page, 'console-consumer', 'A consumer signed in to the console: its place is the developer portal', { full: false });
   await api(page, '/backoffice/api/auth/logout', 'POST', {});
-}
+});
 
-async function portalTour(page) {
-  const P = `/${WS}`;
-  await go(page, `${P}/`);
-  await page.evaluate(() => {
-    localStorage.setItem('apim.theme', 'light');
-    localStorage.setItem('apim.portal.lang', 'en');
-  });
-  await api(page, `${P}/front/api/auth/logout`, 'POST', {});
+chapter('portal-public', async (page) => {
+  await beginPortal(page);
   await go(page, `${P}/`);
   await shot(page, 'portal-home', 'Portal — home of a workspace portal (anonymous visitor)');
   await go(page, `${P}/apis`);
@@ -869,6 +1045,10 @@ async function portalTour(page) {
   await shot(page, 'portal-signin', 'Portal — sign in, with the IdP of the workspace', { full: false });
   await go(page, `${P}/signup`);
   await shot(page, 'portal-signup', 'Portal — self signup', { full: false });
+});
+
+chapter('portal-join', async (page) => {
+  await beginPortal(page);
   // a portal that holds its new members for approval: its questions at sign-up, a request waiting
   await go(page, '/showcase/signup');
   await shot(page, 'portal-join-signup', 'Portal — signing up where new members wait for approval: the questions of the workspace, a motivation');
@@ -878,6 +1058,10 @@ async function portalTour(page) {
   await go(page, '/showcase/join');
   await shot(page, 'portal-join-pending', 'Portal — the request to join, its answers, waiting for an administrator', { full: false });
   await api(page, '/showcase/front/api/auth/logout', 'POST', {});
+});
+
+chapter('portal-renewal', async (page) => {
+  await beginPortal(page);
   // a season pass that ends soon: renewed from the portal, the same keys
   await api(page, '/showcase/front/api/auth/login', 'POST', SEASON);
   const storm = (await api(page, '/showcase/front/api/applications')).find?.((a) => a.name === 'Storm watch');
@@ -886,8 +1070,10 @@ async function portalTour(page) {
     await shot(page, 'portal-renewal', 'Portal — a subscription that ends soon, renewed from the portal for another term, the same keys', { full: false });
   }
   await api(page, '/showcase/front/api/auth/logout', 'POST', {});
+});
 
-  await api(page, `${P}/front/api/auth/login`, 'POST', CONSUMER);
+chapter('portal-apps', async (page) => {
+  await beginPortal(page, { as: CONSUMER });
   const apps = await api(page, `${P}/front/api/applications`);
   const app = apps.find((a) => a.name === 'Carol shop') || apps[0];
   await go(page, `${P}/apis/petstore/plans`);
@@ -905,6 +1091,12 @@ async function portalTour(page) {
     await click(page, 'Change plan');
     await shot(page, 'portal-change-plan', 'Portal — asking to move to an equivalent plan', { full: false });
   }
+});
+
+chapter('portal-extensions', async (page) => {
+  await beginPortal(page, { as: CONSUMER });
+  const apps = await api(page, `${P}/front/api/applications`);
+  const app = apps.find((a) => a.name === 'Carol shop') || apps[0];
   // the APIs of the extensions, tried with a subscription of the consumer
   const found = async (slug) => api(page, `${P}/front/api/apis/${slug}`).catch(() => null);
   const assistant = await found('assistant');
@@ -995,7 +1187,13 @@ async function portalTour(page) {
     await settle(page, 400);
     await shot(page, 'portal-app-own', 'Portal — a subscription with its own limits and what its keys may use, instead of its plan’s', { full: false });
   }
+});
 
+chapter('portal-usage', async (page) => {
+  await beginPortal(page, { as: CONSUMER });
+  const found = async (slug) => api(page, `${P}/front/api/apis/${slug}`).catch(() => null);
+  const assistant = await found('assistant');
+  const tools = await found('platform-tools');
   await go(page, `${P}/usage?range=7d`);
   await page.setViewport({ width: 1440, height: 1400 });
   await shot(page, 'portal-usage', 'Portal — the analytics of my applications', { full: false });
@@ -1030,6 +1228,10 @@ async function portalTour(page) {
   await page.evaluate(() => localStorage.setItem('apim.portal.lang', 'fr'));
   await go(page, `${P}/apis/books/plans`);
   await shot(page, 'portal-french', 'Portal — in French');
+});
+
+chapter('portal-themed', async (page) => {
+  await beginPortal(page);
   // a designed portal: the showcase workspace, themed and published, its next design in templates
   await api(page, '/showcase/front/api/auth/logout', 'POST', {});
   await page.evaluate(() => {
@@ -1057,6 +1259,10 @@ async function portalTour(page) {
     await shot(page, 'portal-templates-api', 'A portal written as templates — the overview of an api, its variables and its reference as tags');
     await page.evaluate(() => sessionStorage.removeItem('apim.portal.preview'));
   }
+});
+
+chapter('portal-dark', async (page) => {
+  await beginPortal(page);
   await page.evaluate(() => {
     localStorage.setItem('apim.theme', 'dark');
     localStorage.setItem('apim.portal.lang', 'en');
@@ -1070,7 +1276,7 @@ async function portalTour(page) {
   await scrollThrough(page);
   await shot(page, 'portal-dark-reference', 'Portal — dark theme, API reference');
   await page.evaluate(() => localStorage.setItem('apim.theme', 'light'));
-}
+});
 
 // the documentation page listing every screen, generated with the screenshots so they never drift
 function galleryPage(list) {
@@ -1093,7 +1299,9 @@ Every screen of the console and of the developer portal, captured from a running
 demo data (the Books, Petstore, Weather and Geocoding apis; an AI inference API, an MCP server and an
 event broker proxy served by the extensions of the gateway; and the Weather Co workspace for the design
 of a portal). Regenerate them with
-\`bun run screenshots\` after a change of the interface.
+\`bun run screenshots\` after a change of the interface — the chapters it shows only
+(\`bun run screenshots console-audit\`, \`bun run screenshots portal-mcp-*\`): a screen that did not change keeps
+its file.
 
 ## Console
 
@@ -1103,8 +1311,53 @@ ${section('console-')}
 ${section('portal-')}`;
 }
 
+// the screens each chapter takes, read from its code: the names it gives them
+function screensOf(c) {
+  return [...new Set([...c.run.toString().matchAll(/['"`]((?:console|portal)-[a-z0-9-]+)['"`]/g)].map((m) => m[1]))];
+}
+
+// the chapter of each screen: from the code of the chapters, then from the index for the names a chapter
+// makes (console-${type}-backend) — the chapter it recorded, or the one of the screen before it, the index
+// being in the order of the tour
+function owners(index) {
+  const owner = new Map(CHAPTERS.flatMap((c) => screensOf(c).map((s) => [s, c.name])));
+  let last = null;
+  for (const s of index) {
+    const name = s.file.replace(/\.png$/, '');
+    const c = owner.get(name) || (CHAPTERS.some((x) => x.name === s.chapter) ? s.chapter : null) || last;
+    if (c && !owner.has(name)) owner.set(name, c);
+    last = c;
+  }
+  return owner;
+}
+
+// the chapters a run takes: all of them, or the ones named — by their name, or by the name of one of their
+// screens, * for any text (console-api-*)
+function chosen(wanted, owner) {
+  if (!wanted.length) return CHAPTERS;
+  const names = new Set();
+  for (const w of wanted) {
+    const re = new RegExp(`^${w.replace(/\.png$/, '').replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*')}$`);
+    const found = [...CHAPTERS.filter((c) => re.test(c.name)).map((c) => c.name), ...[...owner].filter(([screen]) => re.test(screen)).map(([, c]) => c)];
+    if (!found.length) throw new Error(`${w}: neither a chapter nor a screen of one (bun run screenshots --list)`);
+    found.forEach((n) => names.add(n));
+  }
+  return CHAPTERS.filter((c) => names.has(c.name));
+}
+
 async function main() {
+  const before = existsSync(INDEX) ? JSON.parse(readFileSync(INDEX, 'utf8')) : [];
+  const owner = owners(before);
+  const wanted = ARGS.filter((a) => !a.startsWith('--'));
+  const run = chosen(wanted, owner);
+  // the chapters, or the ones a run with these names would take, and their screens
+  if (ARGS.includes('--list')) {
+    for (const c of run) console.log(`${c.name}\n  ${[...owner].filter(([, x]) => x === c.name).map(([s]) => s).join(', ')}`);
+    return;
+  }
   await mkdir(OUT, { recursive: true });
+  const started = Date.now();
+  const failed = [];
   const browser = await puppeteer.launch({
     executablePath: process.env.CHROMIUM || '/usr/bin/chromium',
     headless: true,
@@ -1112,23 +1365,47 @@ async function main() {
     defaultViewport: { width: 1440, height: 900, deviceScaleFactor: 1 },
   });
   try {
+    comparer = await browser.newPage();
     const page = await browser.newPage();
     await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }]);
     page.on('pageerror', (e) => console.warn(`    ! page error: ${e.message}`));
     page.on('console', (m) => m.type() === 'error' && console.warn(`    ! console: ${m.text().slice(0, 200)}`));
-    console.log('console');
-    await consoleTour(page);
-    console.log('portal');
-    await portalTour(page);
+    for (const c of run) {
+      current = c.name;
+      console.log(c.name);
+      try {
+        await c.run(page);
+      } catch (e) {
+        // the next chapters start from their own state: they are taken all the same
+        console.error(`  ! ${c.name} failed: ${e.message}`);
+        failed.push(c.name);
+      }
+    }
   } finally {
     await browser.close();
   }
-  await writeFile(join(OUT, 'index.json'), JSON.stringify(shots, null, 2));
-  await writeFile(join(import.meta.dir, '..', 'documentation', 'docs', 'screens.mdx'), galleryPage(shots));
-  console.log(`${shots.length} screens in ${OUT}`);
+  // the index and the gallery: the screens of the chapters taken, the others as they were
+  const taken = new Set(run.filter((c) => !failed.includes(c.name)).map((c) => c.name));
+  const chapterOf = (s) => owner.get(s.file.replace(/\.png$/, ''));
+  const all = CHAPTERS.flatMap((c) => (taken.has(c.name) ? shots.filter((s) => s.chapter === c.name) : before.filter((s) => chapterOf(s) === c.name).map((s) => ({ ...s, chapter: c.name }))));
+  await writeFile(INDEX, JSON.stringify(all, null, 2) + '\n');
+  await writeFile(GALLERY, galleryPage(all));
+  // the screens no chapter takes any more
+  const files = new Set(all.map((s) => s.file));
+  const stale = readdirSync(OUT).filter((f) => f.endsWith('.png') && !files.has(f));
+  for (const f of stale) {
+    if (PRUNE) unlinkSync(join(OUT, f));
+    console.warn(`  ! ${f}: taken by no chapter${PRUNE ? ', removed' : ' (--prune removes it)'}`);
+  }
+  const s = Math.round((Date.now() - started) / 1000);
+  console.log(`${run.length} chapters, ${shots.length} screens in ${s} s: ${tally.updated} updated, ${tally.new} new, ${tally.unchanged} unchanged`);
+  if (failed.length) {
+    console.error(`failed: ${failed.join(', ')}`);
+    process.exit(1);
+  }
 }
 
 main().catch((e) => {
-  console.error(e);
+  console.error(e.message || e);
   process.exit(1);
 });

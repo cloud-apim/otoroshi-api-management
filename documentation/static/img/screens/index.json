@@ -1,866 +1,1082 @@
 [
   {
     "file": "console-login.png",
-    "title": "Console — sign in (local accounts and the OIDC provider)"
+    "title": "Console — sign in (local accounts and the OIDC provider)",
+    "chapter": "console-home"
   },
   {
     "file": "console-home.png",
-    "title": "Home — what needs attention, traffic, recent activity"
+    "title": "Home — what needs attention, traffic, recent activity",
+    "chapter": "console-home"
   },
   {
     "file": "console-search.png",
-    "title": "Search (⌘K) — workspaces, pages and objects"
+    "title": "Search (⌘K) — workspaces, pages and objects",
+    "chapter": "console-home"
   },
   {
     "file": "console-workspace-selector.png",
-    "title": "The workspace selector opens the sidebar"
+    "title": "The workspace selector opens the sidebar",
+    "chapter": "console-home"
   },
   {
     "file": "console-user-menu.png",
-    "title": "The menu of the person signed in — notifications (with their indicator), theme, tokens, sign out"
+    "title": "The menu of the person signed in — notifications (with their indicator), theme, tokens, sign out",
+    "chapter": "console-home"
   },
   {
     "file": "console-notifications.png",
-    "title": "Notifications — read and marked done by each person, even those addressed to a team"
+    "title": "Notifications — read and marked done by each person, even those addressed to a team",
+    "chapter": "console-home"
   },
   {
     "file": "console-apis.png",
-    "title": "APIs — lifecycle, deployment state, plans and subscriptions"
+    "title": "APIs — lifecycle, deployment state, plans and subscriptions",
+    "chapter": "console-apis"
   },
   {
     "file": "console-new-api.png",
-    "title": "New API — its type (HTTP, AI inference, MCP server, event broker: the ones the extensions of the gateway serve), created as a draft, end to end"
+    "title": "New API — its type (HTTP, AI inference, MCP server, event broker: the ones the extensions of the gateway serve), created as a draft, end to end",
+    "chapter": "console-apis"
   },
   {
     "file": "console-adopt.png",
-    "title": "Adopt mode — take over an Api that already runs on the gateway"
+    "title": "Adopt mode — take over an Api that already runs on the gateway",
+    "chapter": "console-apis"
   },
   {
     "file": "console-promote.png",
-    "title": "Promotion — the same snapshot on the next installation, after its dry run"
+    "title": "Promotion — the same snapshot on the next installation, after its dry run",
+    "chapter": "console-apis"
   },
   {
     "file": "console-api-overview.png",
-    "title": "API — how to call it, plans, effective resolution order"
+    "title": "API — how to call it, plans, effective resolution order",
+    "chapter": "console-api"
   },
   {
     "file": "console-api-export.png",
-    "title": "API — exported as a file: the document of a remote catalog or the command line, or a resource Api of Kubernetes"
+    "title": "API — exported as a file: the document of a remote catalog or the command line, or a resource Api of Kubernetes",
+    "chapter": "console-api"
   },
   {
     "file": "console-api-resources.png",
-    "title": "API — entrypoint and resources (projected as routes)"
+    "title": "API — entrypoint and resources (projected as routes)",
+    "chapter": "console-api"
   },
   {
     "file": "console-api-resource-edit.png",
-    "title": "API — editing a resource"
+    "title": "API — editing a resource",
+    "chapter": "console-api"
   },
   {
     "file": "console-api-from-openapi.png",
-    "title": "API — designed from its OpenAPI specification: its exposure, its backend, a resource per path, and what the backend receives"
+    "title": "API — designed from its OpenAPI specification: its exposure, its backend, a resource per path, and what the backend receives",
+    "chapter": "console-api"
   },
   {
     "file": "console-api-backends.png",
-    "title": "API — backends (infrastructure, never the offer)"
+    "title": "API — backends (infrastructure, never the offer)",
+    "chapter": "console-api"
   },
   {
     "file": "console-api-backend-edit.png",
-    "title": "API — editing a backend"
+    "title": "API — editing a backend",
+    "chapter": "console-api"
   },
   {
     "file": "console-api-adopted-routes.png",
-    "title": "API — adopted routes: routes another team wrote on the gateway for the APIs only, answering under the base URL of the API"
+    "title": "API — adopted routes: routes another team wrote on the gateway for the APIs only, answering under the base URL of the API",
+    "chapter": "console-api"
   },
   {
     "file": "console-api-flows.png",
-    "title": "API — policy flows: Otoroshi plugins in order, a shared policy group pinned to a version, a flow for one plan"
+    "title": "API — policy flows: Otoroshi plugins in order, a shared policy group pinned to a version, a flow for one plan",
+    "chapter": "console-flows"
   },
   {
     "file": "console-api-plugin-edit.png",
-    "title": "Editing a plugin of a flow — a form generated from the description the gateway gives of the plugin"
+    "title": "Editing a plugin of a flow — a form generated from the description the gateway gives of the plugin",
+    "chapter": "console-flows"
   },
   {
     "file": "console-api-plugin-json.png",
-    "title": "Editing a plugin — the same configuration as JSON, in a code editor"
+    "title": "Editing a plugin — the same configuration as JSON, in a code editor",
+    "chapter": "console-flows"
   },
   {
     "file": "console-api-plugin-add.png",
-    "title": "Adding a plugin — the gateway's catalog, and the plugin chosen with its default configuration"
+    "title": "Adding a plugin — the gateway's catalog, and the plugin chosen with its default configuration",
+    "chapter": "console-flows"
   },
   {
     "file": "console-api-plugin-form.png",
-    "title": "A generated form — nested groups, switches, lists, as the gateway describes the plugin"
+    "title": "A generated form — nested groups, switches, lists, as the gateway describes the plugin",
+    "chapter": "console-flows"
   },
   {
     "file": "console-api-subscription-fields.png",
-    "title": "API — plans: the metadata fields of the subscriptions of every plan, asked in the request form and put on their keys"
+    "title": "API — plans: the metadata fields of the subscriptions of every plan, asked in the request form and put on their keys",
+    "chapter": "console-plans"
   },
   {
     "file": "console-plan-flow.png",
-    "title": "Plan editor — the flow a plan adds on top of the route, for its consumers only"
+    "title": "Plan editor — the flow a plan adds on top of the route, for its consumers only",
+    "chapter": "console-plans"
   },
   {
     "file": "console-plan-subscription-fields.png",
-    "title": "Plan editor — the metadata of its subscriptions: the workspace’s and the API’s above, its own below — a value written in hard on its keys"
+    "title": "Plan editor — the metadata of its subscriptions: the workspace’s and the API’s above, its own below — a value written in hard on its keys",
+    "chapter": "console-plans"
   },
   {
     "file": "console-api-plans.png",
-    "title": "API — plans: the policy lives here"
+    "title": "API — plans: the policy lives here",
+    "chapter": "console-plans"
   },
   {
     "file": "console-plan-general.png",
-    "title": "Plan editor — general"
+    "title": "Plan editor — general",
+    "chapter": "console-plans"
   },
   {
     "file": "console-plan-access.png",
-    "title": "Plan editor — access: auth mechanism, selection"
+    "title": "Plan editor — access: auth mechanism, selection",
+    "chapter": "console-plans"
   },
   {
     "file": "console-plan-limits.png",
-    "title": "Plan editor — limits: rate, quotas, resources, failure strategies"
+    "title": "Plan editor — limits: rate, quotas, resources, failure strategies",
+    "chapter": "console-plans"
   },
   {
     "file": "console-plan-threats.png",
-    "title": "Plan editor — threat protection: the Threat Protection Suite on the calls of the plan, its policies referenced"
+    "title": "Plan editor — threat protection: the Threat Protection Suite on the calls of the plan, its policies referenced",
+    "chapter": "console-plans"
   },
   {
     "file": "console-plan-catalogue.png",
-    "title": "Plan editor — catalogue and approval: never projected"
+    "title": "Plan editor — catalogue and approval: never projected",
+    "chapter": "console-plans"
   },
   {
     "file": "console-plan-pricing.png",
-    "title": "Plan editor — pricing"
+    "title": "Plan editor — pricing",
+    "chapter": "console-plans"
   },
   {
     "file": "console-plan-trust-ca.png",
-    "title": "Trusting a CA in an mtls plan — read by the product, with the DN Otoroshi will compare"
+    "title": "Trusting a CA in an mtls plan — read by the product, with the DN Otoroshi will compare",
+    "chapter": "console-plans"
   },
   {
     "file": "console-plan-mtls.png",
-    "title": "An mtls plan — its trusted CAs, derived as certificates of the gateway"
+    "title": "An mtls plan — its trusted CAs, derived as certificates of the gateway",
+    "chapter": "console-plans"
   },
   {
     "file": "console-plan-oauth2-remote.png",
-    "title": "An oauth2-remote plan — the authorization server described, its auth module derived"
+    "title": "An oauth2-remote plan — the authorization server described, its auth module derived",
+    "chapter": "console-plans"
   },
   {
     "file": "console-api-docs.png",
-    "title": "API — multilingual documentation pages, in Markdown in a code editor"
+    "title": "API — multilingual documentation pages, in Markdown in a code editor",
+    "chapter": "console-documentation"
   },
   {
     "file": "console-api-openapi.png",
-    "title": "API — OpenAPI specification, in a code editor"
+    "title": "API — OpenAPI specification, in a code editor",
+    "chapter": "console-documentation"
   },
   {
     "file": "console-api-asyncapi.png",
-    "title": "API — AsyncAPI specification of an event-driven api, and its channels"
+    "title": "API — AsyncAPI specification of an event-driven api, and its channels",
+    "chapter": "console-documentation"
   },
   {
     "file": "console-api-asyncapi-events.png",
-    "title": "API — the AsyncAPI of an event broker api: the events of its channels, from the AsyncAPI of the stream of its broker, matched to the channels of the gateway"
+    "title": "API — the AsyncAPI of an event broker api: the events of its channels, from the AsyncAPI of the stream of its broker, matched to the channels of the gateway",
+    "chapter": "console-documentation"
   },
   {
     "file": "console-api-mcp-descriptor.png",
-    "title": "API — the MCP descriptor of an MCP server: what its server lists (tools/list), listed by the deployed server, for the reference of the portal"
+    "title": "API — the MCP descriptor of an MCP server: what its server lists (tools/list), listed by the deployed server, for the reference of the portal",
+    "chapter": "console-documentation"
   },
   {
     "file": "console-api-catalogue.png",
-    "title": "API — its place in the catalogue of the portal (categories, featured), and the reviews of its consumers"
+    "title": "API — its place in the catalogue of the portal (categories, featured), and the reviews of its consumers",
+    "chapter": "console-documentation"
   },
   {
     "file": "console-api-announcements.png",
-    "title": "API — its announcements, like a blog on its page in the portal, its subscribers told"
+    "title": "API — its announcements, like a blog on its page in the portal, its subscribers told",
+    "chapter": "console-documentation"
   },
   {
     "file": "console-api-announcement.png",
-    "title": "API — an announcement on its page, written in Markdown — Edit, Preview —"
+    "title": "API — an announcement on its page, written in Markdown — Edit, Preview —",
+    "chapter": "console-documentation"
   },
   {
     "file": "console-api-subscriptions.png",
-    "title": "API — its subscriptions"
+    "title": "API — its subscriptions",
+    "chapter": "console-api-subscriptions"
   },
   {
     "file": "console-subscription-drawer.png",
-    "title": "Subscription — request, credentials, lifecycle, transfer"
+    "title": "Subscription — request, credentials, lifecycle, transfer",
+    "chapter": "console-api-subscriptions"
   },
   {
     "file": "console-subscription-metadata.png",
-    "title": "Subscription — its metadata: its fields, the ones given by hand on its keys, what its keys carry"
+    "title": "Subscription — its metadata: its fields, the ones given by hand on its keys, what its keys carry",
+    "chapter": "console-api-subscriptions"
   },
   {
     "file": "console-grant.png",
-    "title": "Subscribe an application — granted by a producer, for themselves or on behalf of a user of the console or of the portal: the validation skipped or not, a paid plan offered or paid by the consumer"
+    "title": "Subscribe an application — granted by a producer, for themselves or on behalf of a user of the console or of the portal: the validation skipped or not, a paid plan offered or paid by the consumer",
+    "chapter": "console-api-subscriptions"
   },
   {
     "file": "console-api-deployment.png",
-    "title": "API — deployed state, gateway drift, snapshots (rollback), history"
+    "title": "API — deployed state, gateway drift, snapshots (rollback), history",
+    "chapter": "console-deployment"
   },
   {
     "file": "console-snapshot.png",
-    "title": "A snapshot on its page — immutable, read only, exported, deployed or rolled back to"
+    "title": "A snapshot on its page — immutable, read only, exported, deployed or rolled back to",
+    "chapter": "console-deployment"
   },
   {
     "file": "console-deploy-dry-run.png",
-    "title": "Deploy — the diff is always shown first"
+    "title": "Deploy — the diff is always shown first",
+    "chapter": "console-deployment"
   },
   {
     "file": "console-api-out-of-sync.png",
-    "title": "The gap between the draft and what runs is always shown"
+    "title": "The gap between the draft and what runs is always shown",
+    "chapter": "console-deployment"
   },
   {
     "file": "console-publish.png",
-    "title": "Publish — changes since the last snapshot, validation"
+    "title": "Publish — changes since the last snapshot, validation",
+    "chapter": "console-deployment"
   },
   {
     "file": "console-api-test.png",
-    "title": "Test — a request tried through the gateway, with the credentials of a subscription and the trace of the policies"
+    "title": "Test — a request tried through the gateway, with the credentials of a subscription and the trace of the policies",
+    "chapter": "console-deployment"
   },
   {
     "file": "console-api-analytics.png",
-    "title": "API — analytics, in the catalogue vocabulary"
+    "title": "API — analytics, in the catalogue vocabulary",
+    "chapter": "console-deployment"
   },
   {
     "file": "console-api-settings.png",
-    "title": "API — settings, versions, technical details (the escape hatch), danger zone"
+    "title": "API — settings, versions, technical details (the escape hatch), danger zone",
+    "chapter": "console-deployment"
   },
   {
     "file": "console-ai-api.png",
-    "title": "An AI inference API — its OpenAI-compatible endpoints under its base URL, its plans"
+    "title": "An AI inference API — its OpenAI-compatible endpoints under its base URL, its plans",
+    "chapter": "console-typed"
   },
   {
     "file": "console-ai-backend.png",
-    "title": "AI inference API — its backend: the providers and the models of the gateway it serves, its presets"
+    "title": "AI inference API — its backend: the providers and the models of the gateway it serves, its presets",
+    "chapter": "console-typed"
   },
   {
     "file": "console-backend-new-entity.png",
-    "title": "AI inference API — a provider created from its backend: a shared entity of the workspace, from the template of the gateway, published at once and chosen"
+    "title": "AI inference API — a provider created from its backend: a shared entity of the workspace, from the template of the gateway, published at once and chosen",
+    "chapter": "console-typed"
   },
   {
     "file": "console-api-public.png",
-    "title": "API — its public endpoints: what is called without a credential (GET /models of an AI inference API), and the limits of their callers"
+    "title": "API — its public endpoints: what is called without a credential (GET /models of an AI inference API), and the limits of their callers",
+    "chapter": "console-typed"
   },
   {
     "file": "console-resource-public.png",
-    "title": "A resource — called without a credential, or some endpoints of the plugin of its backend: GET /models of an AI inference API"
+    "title": "A resource — called without a credential, or some endpoints of the plugin of its backend: GET /models of an AI inference API",
+    "chapter": "console-typed"
   },
   {
     "file": "console-plan-models.png",
-    "title": "A plan of an AI inference API — the models its keys may call: all, selected, or rules allowed and blocked"
+    "title": "A plan of an AI inference API — the models its keys may call: all, selected, or rules allowed and blocked",
+    "chapter": "console-typed"
   },
   {
     "file": "console-subscription-own.png",
-    "title": "A subscription with its own access and limits — the models its keys may call and its AI budget, instead of its plan’s"
+    "title": "A subscription with its own access and limits — the models its keys may call and its AI budget, instead of its plan’s",
+    "chapter": "console-typed"
   },
   {
     "file": "console-plan-ai-budget.png",
-    "title": "Plan editor — the AI budget of each subscription: tokens and dollars over a period, blocking or alerting — described, or a budget of the gateway"
+    "title": "Plan editor — the AI budget of each subscription: tokens and dollars over a period, blocking or alerting — described, or a budget of the gateway",
+    "chapter": "console-typed"
   },
   {
     "file": "console-subscription-budget.png",
-    "title": "The AI budget of a subscription — its period, what it spent and has left, its top-ups, its calls by model; its consumption reset, a top-up given"
+    "title": "The AI budget of a subscription — its period, what it spent and has left, its top-ups, its calls by model; its consumption reset, a top-up given",
+    "chapter": "console-typed"
   },
   {
     "file": "console-ai-analytics.png",
-    "title": "AI inference API — its overview: spend, completions, tokens (in, out, reasoning, from the cache), latency and failures against the period before; its models over time; the subscriptions closest to their budget"
+    "title": "AI inference API — its overview: spend, completions, tokens (in, out, reasoning, from the cache), latency and failures against the period before; its models over time; the subscriptions closest to their budget",
+    "chapter": "console-typed"
   },
   {
     "file": "console-ai-models.png",
-    "title": "AI inference API — its models (calls, tokens, spend, cache, p95, failures), what was called, its subscriptions, what moved most against the period before"
+    "title": "AI inference API — its models (calls, tokens, spend, cache, p95, failures), what was called, its subscriptions, what moved most against the period before",
+    "chapter": "console-typed"
   },
   {
     "file": "console-ai-performance.png",
-    "title": "AI inference API — its performance: the percentiles of a completion, its failures, the answers cut by a filter or the length, its most frequent errors"
+    "title": "AI inference API — its performance: the percentiles of a completion, its failures, the answers cut by a filter or the length, its most frequent errors",
+    "chapter": "console-typed"
   },
   {
     "file": "console-ai-footprint.png",
-    "title": "AI inference API — its environmental footprint, as the LLM extension estimates it: emissions (and making the hardware), energy, water, by model"
+    "title": "AI inference API — its environmental footprint, as the LLM extension estimates it: emissions (and making the hardware), energy, water, by model",
+    "chapter": "console-typed"
   },
   {
     "file": "console-mcp-backend.png",
-    "title": "MCP server — its backend: an MCP virtual server of the gateway, its tools and connectors its own"
+    "title": "MCP server — its backend: an MCP virtual server of the gateway, its tools and connectors its own",
+    "chapter": "console-typed"
   },
   {
     "file": "console-plan-tools.png",
-    "title": "A plan of an MCP server — the tools its keys see and call, and the scopes they carry"
+    "title": "A plan of an MCP server — the tools its keys see and call, and the scopes they carry",
+    "chapter": "console-typed"
   },
   {
     "file": "console-plan-tool-calls.png",
-    "title": "Plan editor — the quotas of tool calls of each subscription: a minute, a day, a month"
+    "title": "Plan editor — the quotas of tool calls of each subscription: a minute, a day, a month",
+    "chapter": "console-typed"
   },
   {
     "file": "console-mcp-analytics.png",
-    "title": "MCP server — its overview: its messages, tool calls, failures, p95 and clients against the period before; its tool calls by tool over time; the most called, failing and slowest tools"
+    "title": "MCP server — its overview: its messages, tool calls, failures, p95 and clients against the period before; its tool calls by tool over time; the most called, failing and slowest tools",
+    "chapter": "console-typed"
   },
   {
     "file": "console-mcp-tools.png",
-    "title": "MCP server — its tools: their errors (the protocol’s or the tool’s), their percentiles, the failure rate over time, the most frequent errors"
+    "title": "MCP server — its tools: their errors (the protocol’s or the tool’s), their percentiles, the failure rate over time, the most frequent errors",
+    "chapter": "console-typed"
   },
   {
     "file": "console-mcp-clients.png",
-    "title": "MCP server — its clients (Claude, ChatGPT, Cursor…), the methods of the protocol, its subscriptions"
+    "title": "MCP server — its clients (Claude, ChatGPT, Cursor…), the methods of the protocol, its subscriptions",
+    "chapter": "console-typed"
   },
   {
     "file": "console-events-backend.png",
-    "title": "Event broker proxy — its backend: its channels, their operations, their broker connection and their options"
+    "title": "Event broker proxy — its backend: its channels, their operations, their broker connection and their options",
+    "chapter": "console-typed"
   },
   {
     "file": "console-plan-channels.png",
-    "title": "A plan of an event broker proxy — the channels and the operations its keys may do"
+    "title": "A plan of an event broker proxy — the channels and the operations its keys may do",
+    "chapter": "console-typed"
   },
   {
     "file": "console-plan-events-quotas.png",
-    "title": "Plan editor — the quotas of the events each subscription publishes and consumes: a minute, a day, a month"
+    "title": "Plan editor — the quotas of the events each subscription publishes and consumes: a minute, a day, a month",
+    "chapter": "console-typed"
   },
   {
     "file": "console-events-analytics.png",
-    "title": "Event broker proxy — its overview: events published, consumed, refused, publish latency, subscriptions open against the period before; the busiest channels, topics, subscriptions"
+    "title": "Event broker proxy — its overview: events published, consumed, refused, publish latency, subscriptions open against the period before; the busiest channels, topics, subscriptions",
+    "chapter": "console-typed"
   },
   {
     "file": "console-events-brokers.png",
-    "title": "Event broker proxy — its brokers, their kinds, the gateway nodes, the changes of state of the connections (their outages)"
+    "title": "Event broker proxy — its brokers, their kinds, the gateway nodes, the changes of state of the connections (their outages)",
+    "chapter": "console-typed"
   },
   {
     "file": "console-events-types.png",
-    "title": "Event broker proxy — its events by type, content type and topic"
+    "title": "Event broker proxy — its events by type, content type and topic",
+    "chapter": "console-typed"
   },
   {
     "file": "console-policy-groups.png",
-    "title": "Shared policy groups"
+    "title": "Shared policy groups",
+    "chapter": "console-shared"
   },
   {
     "file": "console-policy-group.png",
-    "title": "A policy group — draft, versions, the apis that use it and lag behind"
+    "title": "A policy group — draft, versions, the apis that use it and lag behind",
+    "chapter": "console-shared"
   },
   {
     "file": "console-shared-resources.png",
-    "title": "Shared resources — an authorization server described once, pinned by the plans"
+    "title": "Shared resources — an authorization server described once, pinned by the plans",
+    "chapter": "console-shared"
   },
   {
     "file": "console-shared-resource.png",
-    "title": "A shared resource — its draft, its versions, the plans that pin it"
+    "title": "A shared resource — its draft, its versions, the plans that pin it",
+    "chapter": "console-shared"
   },
   {
     "file": "console-shared-entity.png",
-    "title": "A shared entity — an auth module the workspace owns: its YAML, written to the gateway when published, what references it, its versions"
+    "title": "A shared entity — an auth module the workspace owns: its YAML, written to the gateway when published, what references it, its versions",
+    "chapter": "console-shared"
   },
   {
     "file": "console-dictionaries.png",
-    "title": "Dictionaries — named values given to the expression language of the gateway"
+    "title": "Dictionaries — named values given to the expression language of the gateway",
+    "chapter": "console-shared"
   },
   {
     "file": "console-dictionary.png",
-    "title": "A dictionary — its values, and the expression that reads each of them"
+    "title": "A dictionary — its values, and the expression that reads each of them",
+    "chapter": "console-shared"
   },
   {
     "file": "console-applications.png",
-    "title": "Applications"
+    "title": "Applications",
+    "chapter": "console-consumers"
   },
   {
     "file": "console-application.png",
-    "title": "An application and its subscriptions"
+    "title": "An application and its subscriptions",
+    "chapter": "console-consumers"
   },
   {
     "file": "console-application-identity.png",
-    "title": "An application — expected client_id, one API key for every API, certificates, metadata"
+    "title": "An application — expected client_id, one API key for every API, certificates, metadata",
+    "chapter": "console-consumers"
   },
   {
     "file": "console-subscriptions.png",
-    "title": "Subscriptions waiting for review"
+    "title": "Subscriptions waiting for review",
+    "chapter": "console-consumers"
   },
   {
     "file": "console-review.png",
-    "title": "Reviewing a request: usage statement, request form, terms"
+    "title": "Reviewing a request: usage statement, request form, terms",
+    "chapter": "console-consumers"
   },
   {
     "file": "console-messages.png",
-    "title": "Messages — the conversations of the people of the portal, routed to the team that answers"
+    "title": "Messages — the conversations of the people of the portal, routed to the team that answers",
+    "chapter": "console-consumers"
   },
   {
     "file": "console-conversation.png",
-    "title": "A conversation — its messages, an answer, closed or reopened"
+    "title": "A conversation — its messages, an answer, closed or reopened",
+    "chapter": "console-consumers"
   },
   {
     "file": "console-observability.png",
-    "title": "Observability — the figures, responses and latency over time, hits by application and api"
+    "title": "Observability — the figures, responses and latency over time, hits by application and api",
+    "chapter": "console-observability"
   },
   {
     "file": "console-observability-tops.png",
-    "title": "Observability — the tops: failed and slow apis, applications, plans, hosts, paths"
+    "title": "Observability — the tops: failed and slow apis, applications, plans, hosts, paths",
+    "chapter": "console-observability"
   },
   {
     "file": "console-observability-ai.png",
-    "title": "Observability — the AI inference APIs of the workspace together: their spend and tokens, by API, by model, by subscription, their footprint"
+    "title": "Observability — the AI inference APIs of the workspace together: their spend and tokens, by API, by model, by subscription, their footprint",
+    "chapter": "console-observability"
   },
   {
     "file": "console-observability-mcp.png",
-    "title": "Observability — the MCP servers of the workspace together: their tool calls, by API, by tool, by subscription"
+    "title": "Observability — the MCP servers of the workspace together: their tool calls, by API, by tool, by subscription",
+    "chapter": "console-observability"
   },
   {
     "file": "console-observability-events.png",
-    "title": "Observability — the event broker proxies of the workspace together: their events, by API, by channel, by access mode, by subscription"
+    "title": "Observability — the event broker proxies of the workspace together: their events, by API, by channel, by access mode, by subscription",
+    "chapter": "console-observability"
   },
   {
     "file": "console-logs.png",
-    "title": "Observability — the request log, filtered like the dashboards, exported as CSV"
+    "title": "Observability — the request log, filtered like the dashboards, exported as CSV",
+    "chapter": "console-observability"
   },
   {
     "file": "console-log-call.png",
-    "title": "A call of the request log — where its time went"
+    "title": "A call of the request log — where its time went",
+    "chapter": "console-observability"
   },
   {
     "file": "console-security.png",
-    "title": "Observability — the security events of the Threat Protection Suite, by category, action and plan"
+    "title": "Observability — the security events of the Threat Protection Suite, by category, action and plan",
+    "chapter": "console-observability"
   },
   {
     "file": "console-reports.png",
-    "title": "Reports — the usage of a period, grouped, compared with the period before, downloaded as a spreadsheet or CSV"
+    "title": "Reports — the usage of a period, grouped, compared with the period before, downloaded as a spreadsheet or CSV",
+    "chapter": "console-reports"
   },
   {
     "file": "console-reports-split.png",
-    "title": "Reports — week by week; a row leads to its dashboards over the period"
+    "title": "Reports — week by week; a row leads to its dashboards over the period",
+    "chapter": "console-reports"
   },
   {
     "file": "console-reports-extensions.png",
-    "title": "Reports — the spend and the emissions of the AI APIs, the tool calls and the events, by application, beside the calls"
+    "title": "Reports — the spend and the emissions of the AI APIs, the tool calls and the events, by application, beside the calls",
+    "chapter": "console-reports"
   },
   {
     "file": "console-audit.png",
-    "title": "Audit — writes, and reads of credentials and request logs"
+    "title": "Audit — writes, and reads of credentials and request logs",
+    "chapter": "console-audit"
   },
   {
     "file": "console-audit-event.png",
-    "title": "An audit event, read-only"
+    "title": "An audit event, read-only",
+    "chapter": "console-audit"
   },
   {
     "file": "console-audit-export.png",
-    "title": "Audit — the subscriptions of the last 7 days, exported as the list shows them: CSV, a spreadsheet, JSON"
+    "title": "Audit — the subscriptions of the last 7 days, exported as the list shows them: CSV, a spreadsheet, JSON",
+    "chapter": "console-audit"
   },
   {
     "file": "console-ws-general.png",
-    "title": "Workspace settings — general, and where its entities land on the gateway: a tenant and its teams"
+    "title": "Workspace settings — general, and where its entities land on the gateway: a tenant and its teams",
+    "chapter": "console-settings"
   },
   {
     "file": "console-ws-members.png",
-    "title": "Workspace settings — the members of the console: administrators, producers, viewers"
+    "title": "Workspace settings — the members of the console: administrators, producers, viewers",
+    "chapter": "console-settings"
   },
   {
     "file": "console-ws-teams.png",
-    "title": "Workspace settings — the teams of the console"
+    "title": "Workspace settings — the teams of the console",
+    "chapter": "console-settings"
   },
   {
     "file": "console-ws-metadata.png",
-    "title": "Workspace settings — typed metadata fields"
+    "title": "Workspace settings — typed metadata fields",
+    "chapter": "console-settings"
   },
   {
     "file": "console-ws-entities.png",
-    "title": "Workspace settings — the entities of the gateway its flows and plans may reference: the auth modules of the gateway, one made usable; the kinds of shared entities it may create"
+    "title": "Workspace settings — the entities of the gateway its flows and plans may reference: the auth modules of the gateway, one made usable; the kinds of shared entities it may create",
+    "chapter": "console-settings"
   },
   {
     "file": "console-ws-entities-ai.png",
-    "title": "Workspace settings — the AI providers of the gateway, made usable by the AI inference APIs of the workspace"
+    "title": "Workspace settings — the AI providers of the gateway, made usable by the AI inference APIs of the workspace",
+    "chapter": "console-settings"
   },
   {
     "file": "console-ws-payments.png",
-    "title": "Workspace settings — payments: the Stripe account the paid plans are sold with, and what Stripe said"
+    "title": "Workspace settings — payments: the Stripe account the paid plans are sold with, and what Stripe said",
+    "chapter": "console-settings"
   },
   {
     "file": "console-ws-email.png",
-    "title": "Workspace settings — email: the notifications sent by email, to the people of the portal and to the producers, kind by kind"
+    "title": "Workspace settings — email: the notifications sent by email, to the people of the portal and to the producers, kind by kind",
+    "chapter": "console-settings"
   },
   {
     "file": "console-ws-webhooks.png",
-    "title": "Workspace settings — webhooks: the events of the workspace sent to endpoints, signed, retried"
+    "title": "Workspace settings — webhooks: the events of the workspace sent to endpoints, signed, retried",
+    "chapter": "console-settings"
   },
   {
     "file": "console-ws-export.png",
-    "title": "Workspace settings — export and import"
+    "title": "Workspace settings — export and import",
+    "chapter": "console-settings"
   },
   {
     "file": "console-ws-team.png",
-    "title": "A team — its members, owners or members, and the APIs and applications it owns"
+    "title": "A team — its members, owners or members, and the APIs and applications it owns",
+    "chapter": "console-settings"
   },
   {
     "file": "console-ws-webhook.png",
-    "title": "A webhook — its page: its secret, a test, its deliveries, replayed one by one or since a date"
+    "title": "A webhook — its page: its secret, a test, its deliveries, replayed one by one or since a date",
+    "chapter": "console-settings"
   },
   {
     "file": "console-portal-overview.png",
-    "title": "Developer portal — the published design, the changes of the draft, publish and preview"
+    "title": "Developer portal — the published design, the changes of the draft, publish and preview",
+    "chapter": "console-portal"
   },
   {
     "file": "console-portal-users.png",
-    "title": "Developer portal — its users: the consumers of the workspace, beside the requests to join it"
+    "title": "Developer portal — its users: the consumers of the workspace, beside the requests to join it",
+    "chapter": "console-portal"
   },
   {
     "file": "console-portal-teams.png",
-    "title": "Developer portal — the teams of its users: the personal team of each one, and the teams they share"
+    "title": "Developer portal — the teams of its users: the personal team of each one, and the teams they share",
+    "chapter": "console-portal"
   },
   {
     "file": "console-portal-settings.png",
-    "title": "Developer portal — its settings: languages, signup, new members (approval, questions), identity provider, categories"
+    "title": "Developer portal — its settings: languages, signup, new members (approval, questions), identity provider, categories",
+    "chapter": "console-portal"
   },
   {
     "file": "console-portal-design.png",
-    "title": "Developer portal — its design: the mode (default, themed, templates), the texts, the theme"
+    "title": "Developer portal — its design: the mode (default, themed, templates), the texts, the theme",
+    "chapter": "console-portal"
   },
   {
     "file": "console-portal-home.png",
-    "title": "Developer portal — the home written as a template (Markdoc), the tags of the portal beside it"
+    "title": "Developer portal — the home written as a template (Markdoc), the tags of the portal beside it",
+    "chapter": "console-portal"
   },
   {
     "file": "console-portal-templates.png",
-    "title": "Developer portal — the template of an api, its variables"
+    "title": "Developer portal — the template of an api, its variables",
+    "chapter": "console-portal"
   },
   {
     "file": "console-portal-navigation.png",
-    "title": "Developer portal — the links of its header and its footer"
+    "title": "Developer portal — the links of its header and its footer",
+    "chapter": "console-portal"
   },
   {
     "file": "console-portal-styles.png",
-    "title": "Developer portal — its style sheet and its script, scripts off by default"
+    "title": "Developer portal — its style sheet and its script, scripts off by default",
+    "chapter": "console-portal"
   },
   {
     "file": "console-portal-assets.png",
-    "title": "Developer portal — its assets: images, fonts, style sheets"
+    "title": "Developer portal — its assets: images, fonts, style sheets",
+    "chapter": "console-portal"
   },
   {
     "file": "console-portal-versions.png",
-    "title": "Developer portal — the versions of its design, restored into the draft"
+    "title": "Developer portal — the versions of its design, restored into the draft",
+    "chapter": "console-portal"
   },
   {
     "file": "console-portal-sync.png",
-    "title": "Developer portal — a folder synchronised with the cli, or a remote catalog"
+    "title": "Developer portal — a folder synchronised with the cli, or a remote catalog",
+    "chapter": "console-portal"
   },
   {
     "file": "console-portal-chat-llm.png",
-    "title": "Developer portal — the LLM of its chat (an OpenAI-compatible endpoint, its key sealed and never given to the portal), and whether the consumers see what their AI calls cost"
+    "title": "Developer portal — the LLM of its chat (an OpenAI-compatible endpoint, its key sealed and never given to the portal), and whether the consumers see what their AI calls cost",
+    "chapter": "console-portal"
   },
   {
     "file": "console-portal-version.png",
-    "title": "Developer portal — a version of its design on its page, restored into the draft from there"
+    "title": "Developer portal — a version of its design on its page, restored into the draft from there",
+    "chapter": "console-portal"
   },
   {
     "file": "console-portal-scripts.png",
-    "title": "Allowing scripts on a portal — the warning, to acknowledge"
+    "title": "Allowing scripts on a portal — the warning, to acknowledge",
+    "chapter": "console-portal"
   },
   {
     "file": "console-membership-requests.png",
-    "title": "Developer portal — the requests to join the portal, beside its users"
+    "title": "Developer portal — the requests to join the portal, beside its users",
+    "chapter": "console-portal"
   },
   {
     "file": "console-membership-request.png",
-    "title": "A request to join — the answers and the motivation, accepted or rejected with a message"
+    "title": "A request to join — the answers and the motivation, accepted or rejected with a message",
+    "chapter": "console-portal"
   },
   {
     "file": "console-plan-term.png",
-    "title": "Plan editor — a term: its subscriptions expire 14 days after they start, the consumer told before the end"
+    "title": "Plan editor — a term: its subscriptions expire 14 days after they start, the consumer told before the end",
+    "chapter": "console-terms"
   },
   {
     "file": "console-plan-renewal.png",
-    "title": "Plan editor — a term renewable from the portal: from 30 days before its end to 15 days after it"
+    "title": "Plan editor — a term renewable from the portal: from 30 days before its end to 15 days after it",
+    "chapter": "console-terms"
   },
   {
     "file": "console-subscription-renewal.png",
-    "title": "A subscription renewable from the portal — its window, and a renewal by a producer at once"
+    "title": "A subscription renewable from the portal — its window, and a renewal by a producer at once",
+    "chapter": "console-terms"
   },
   {
     "file": "console-subscription-term.png",
-    "title": "A subscription to a plan with a term — its end, from the term of its plan, moved by hand if need be"
+    "title": "A subscription to a plan with a term — its end, from the term of its plan, moved by hand if need be",
+    "chapter": "console-terms"
   },
   {
     "file": "console-ws-catalogs.png",
-    "title": "Workspace settings — remote catalogs"
+    "title": "Workspace settings — remote catalogs",
+    "chapter": "console-gitops"
   },
   {
     "file": "console-catalog.png",
-    "title": "A remote catalog on its page — its settings, its last sync, the APIs it manages"
+    "title": "A remote catalog on its page — its settings, its last sync, the APIs it manages",
+    "chapter": "console-gitops"
   },
   {
     "file": "console-catalog-preview.png",
-    "title": "A catalog sync, previewed as a dry run, on the page of the catalog"
+    "title": "A catalog sync, previewed as a dry run, on the page of the catalog",
+    "chapter": "console-gitops"
   },
   {
     "file": "console-managed-api.png",
-    "title": "An api managed by a catalog: edited at its source, operable here"
+    "title": "An api managed by a catalog: edited at its source, operable here",
+    "chapter": "console-gitops"
   },
   {
     "file": "console-gateway-status.png",
-    "title": "Gateway — health, projection queue, ingestion"
+    "title": "Gateway — health, projection queue, ingestion",
+    "chapter": "console-gateway"
   },
   {
     "file": "console-gateway-drift.png",
-    "title": "Gateway — drift reports"
+    "title": "Gateway — drift reports",
+    "chapter": "console-gateway"
   },
   {
     "file": "console-gateway-connection.png",
-    "title": "Gateway — connection and data exporter"
+    "title": "Gateway — connection and data exporter",
+    "chapter": "console-gateway"
   },
   {
     "file": "console-gateway-ingestion.png",
-    "title": "Gateway — ingestion: the sampling of the raw path, the pseudonymisation of personal data, the retention of each path"
+    "title": "Gateway — ingestion: the sampling of the raw path, the pseudonymisation of personal data, the retention of each path",
+    "chapter": "console-gateway"
   },
   {
     "file": "console-global-workspaces.png",
-    "title": "Global settings — workspaces, portal exposure"
+    "title": "Global settings — workspaces, portal exposure",
+    "chapter": "console-gateway"
   },
   {
     "file": "console-global-accounts.png",
-    "title": "Global settings — accounts: one per person, where each reaches — the console of a workspace, its portal"
+    "title": "Global settings — accounts: one per person, where each reaches — the console of a workspace, its portal",
+    "chapter": "console-gateway"
   },
   {
     "file": "console-global-auth.png",
-    "title": "Global settings — authentication"
+    "title": "Global settings — authentication",
+    "chapter": "console-gateway"
   },
   {
     "file": "console-global-email.png",
-    "title": "Global settings — email: the transport of the installation, a test, the emails sent"
+    "title": "Global settings — email: the transport of the installation, a test, the emails sent",
+    "chapter": "console-gateway"
   },
   {
     "file": "console-global-audit-export.png",
-    "title": "Global settings — audit trail exporters"
+    "title": "Global settings — audit trail exporters",
+    "chapter": "console-gateway"
   },
   {
     "file": "console-global-tokens.png",
-    "title": "Global settings — api tokens for the cli and ci"
+    "title": "Global settings — api tokens for the cli and ci",
+    "chapter": "console-gateway"
   },
   {
     "file": "console-gateway-setup.png",
-    "title": "Gateway — setup: what the product needs on the gateway, a dry run first"
+    "title": "Gateway — setup: what the product needs on the gateway, a dry run first",
+    "chapter": "console-gateway"
   },
   {
     "file": "console-dark-home.png",
-    "title": "Dark theme — home"
+    "title": "Dark theme — home",
+    "chapter": "console-dark-french"
   },
   {
     "file": "console-dark-plan.png",
-    "title": "Dark theme — plan editor"
+    "title": "Dark theme — plan editor",
+    "chapter": "console-dark-french"
   },
   {
     "file": "console-dark-plugin-edit.png",
-    "title": "Dark theme — the plugin editor, its code editor following the theme"
+    "title": "Dark theme — the plugin editor, its code editor following the theme",
+    "chapter": "console-dark-french"
   },
   {
     "file": "console-french.png",
-    "title": "The console in French — the language of the browser, or the one chosen in the user menu"
+    "title": "The console in French — the language of the browser, or the one chosen in the user menu",
+    "chapter": "console-dark-french"
   },
   {
     "file": "console-viewer.png",
-    "title": "A viewer — someone of the business: the dashboards of usage and the reports of its workspaces, nothing else"
+    "title": "A viewer — someone of the business: the dashboards of usage and the reports of its workspaces, nothing else",
+    "chapter": "console-viewer"
   },
   {
     "file": "console-viewer-search.png",
-    "title": "The search of a viewer — an API, a plan, an application leads to its dashboards"
+    "title": "The search of a viewer — an API, a plan, an application leads to its dashboards",
+    "chapter": "console-viewer"
   },
   {
     "file": "console-consumer.png",
-    "title": "A consumer signed in to the console: its place is the developer portal"
+    "title": "A consumer signed in to the console: its place is the developer portal",
+    "chapter": "console-viewer"
   },
   {
     "file": "portal-home.png",
-    "title": "Portal — home of a workspace portal (anonymous visitor)"
+    "title": "Portal — home of a workspace portal (anonymous visitor)",
+    "chapter": "portal-public"
   },
   {
     "file": "portal-catalogue.png",
-    "title": "Portal — catalogue: categories, featured apis, ratings, usage"
+    "title": "Portal — catalogue: categories, featured apis, ratings, usage",
+    "chapter": "portal-public"
   },
   {
     "file": "portal-api.png",
-    "title": "Portal — an api: base url, quickstart, resources"
+    "title": "Portal — an api: base url, quickstart, resources",
+    "chapter": "portal-public"
   },
   {
     "file": "portal-docs.png",
-    "title": "Portal — documentation, in the languages of the api"
+    "title": "Portal — documentation, in the languages of the api",
+    "chapter": "portal-public"
   },
   {
     "file": "portal-reference.png",
-    "title": "Portal — API reference, and testing from it (Scalar)"
+    "title": "Portal — API reference, and testing from it (Scalar)",
+    "chapter": "portal-public"
   },
   {
     "file": "portal-plans.png",
-    "title": "Portal — plans: what really applies, per credential"
+    "title": "Portal — plans: what really applies, per credential",
+    "chapter": "portal-public"
   },
   {
     "file": "portal-reviews.png",
-    "title": "Portal — the reviews of the consumers who subscribed"
+    "title": "Portal — the reviews of the consumers who subscribed",
+    "chapter": "portal-public"
   },
   {
     "file": "portal-announcements.png",
-    "title": "Portal — the announcements of an api, each one its first lines"
+    "title": "Portal — the announcements of an api, each one its first lines",
+    "chapter": "portal-public"
   },
   {
     "file": "portal-announcement.png",
-    "title": "Portal — an announcement, opened"
+    "title": "Portal — an announcement, opened",
+    "chapter": "portal-public"
   },
   {
     "file": "portal-events.png",
-    "title": "Portal — the reference of an event-driven api: its AsyncAPI specification, rendered by Scalar"
+    "title": "Portal — the reference of an event-driven api: its AsyncAPI specification, rendered by Scalar",
+    "chapter": "portal-public"
   },
   {
     "file": "portal-signin.png",
-    "title": "Portal — sign in, with the IdP of the workspace"
+    "title": "Portal — sign in, with the IdP of the workspace",
+    "chapter": "portal-public"
   },
   {
     "file": "portal-signup.png",
-    "title": "Portal — self signup"
+    "title": "Portal — self signup",
+    "chapter": "portal-public"
   },
   {
     "file": "portal-join-signup.png",
-    "title": "Portal — signing up where new members wait for approval: the questions of the workspace, a motivation"
+    "title": "Portal — signing up where new members wait for approval: the questions of the workspace, a motivation",
+    "chapter": "portal-join"
   },
   {
     "file": "portal-join-waiting.png",
-    "title": "Portal — a request waiting: signed in, the public APIs only, told where one stands"
+    "title": "Portal — a request waiting: signed in, the public APIs only, told where one stands",
+    "chapter": "portal-join"
   },
   {
     "file": "portal-join-pending.png",
-    "title": "Portal — the request to join, its answers, waiting for an administrator"
+    "title": "Portal — the request to join, its answers, waiting for an administrator",
+    "chapter": "portal-join"
   },
   {
     "file": "portal-renewal.png",
-    "title": "Portal — a subscription that ends soon, renewed from the portal for another term, the same keys"
+    "title": "Portal — a subscription that ends soon, renewed from the portal for another term, the same keys",
+    "chapter": "portal-renewal"
   },
   {
     "file": "portal-subscribe.png",
-    "title": "Portal — subscribing: application, usage statement, request form, terms"
+    "title": "Portal — subscribing: application, usage statement, request form, terms",
+    "chapter": "portal-apps"
   },
   {
     "file": "portal-apps.png",
-    "title": "Portal — my applications"
+    "title": "Portal — my applications",
+    "chapter": "portal-apps"
   },
   {
     "file": "portal-app.png",
-    "title": "Portal — an application: credentials, live quotas, transfer consent, one API key for every API"
+    "title": "Portal — an application: credentials, live quotas, transfer consent, one API key for every API",
+    "chapter": "portal-apps"
   },
   {
     "file": "portal-change-plan.png",
-    "title": "Portal — asking to move to an equivalent plan"
+    "title": "Portal — asking to move to an equivalent plan",
+    "chapter": "portal-apps"
   },
   {
     "file": "portal-ai-api.png",
-    "title": "Portal — an AI inference API: its base URL and the OpenAI SDKs, filled with a subscription of the visitor"
+    "title": "Portal — an AI inference API: its base URL and the OpenAI SDKs, filled with a subscription of the visitor",
+    "chapter": "portal-extensions"
   },
   {
     "file": "portal-ai-reference.png",
-    "title": "Portal — the whole OpenAI-compatible API of an AI inference API, grouped as the AI Studio groups it, tried in Scalar"
+    "title": "Portal — the whole OpenAI-compatible API of an AI inference API, grouped as the AI Studio groups it, tried in Scalar",
+    "chapter": "portal-extensions"
   },
   {
     "file": "portal-ai-chat.png",
-    "title": "Portal — the chat of an AI inference API: its models, a system prompt, the conversation kept in the browser only"
+    "title": "Portal — the chat of an AI inference API: its models, a system prompt, the conversation kept in the browser only",
+    "chapter": "portal-extensions"
   },
   {
     "file": "portal-plans-ai.png",
-    "title": "Portal — the plans of an AI inference API: the budget of each subscription, in tokens and in dollars"
+    "title": "Portal — the plans of an AI inference API: the budget of each subscription, in tokens and in dollars",
+    "chapter": "portal-extensions"
   },
   {
     "file": "portal-mcp-api.png",
-    "title": "Portal — an MCP server: its endpoint, and the configuration of an MCP client — its JSON, claude mcp add, an initialize with curl"
+    "title": "Portal — an MCP server: its endpoint, and the configuration of an MCP client — its JSON, claude mcp add, an initialize with curl",
+    "chapter": "portal-extensions"
   },
   {
     "file": "portal-mcp-reference.png",
-    "title": "Portal — the reference of an MCP server, as Scalar shows an OpenAPI: its tools and resources, their arguments, how to call them (JSON-RPC, curl, TypeScript, Python), from its MCP descriptor"
+    "title": "Portal — the reference of an MCP server, as Scalar shows an OpenAPI: its tools and resources, their arguments, how to call them (JSON-RPC, curl, TypeScript, Python), from its MCP descriptor",
+    "chapter": "portal-extensions"
   },
   {
     "file": "portal-mcp-test.png",
-    "title": "Portal — an MCP server tried in a modal over its reference: a subscription chosen, a tool called with its arguments, its result shown in its app (MCP Apps)"
+    "title": "Portal — an MCP server tried in a modal over its reference: a subscription chosen, a tool called with its arguments, its result shown in its app (MCP Apps)",
+    "chapter": "portal-extensions"
   },
   {
     "file": "portal-mcp-chat.png",
-    "title": "Portal — the chat of an MCP server: the LLM of the portal asks for a tool, the browser calls it on the server with the subscription, the app of the tool shows its result (MCP Apps), the LLM answers"
+    "title": "Portal — the chat of an MCP server: the LLM of the portal asks for a tool, the browser calls it on the server with the subscription, the app of the tool shows its result (MCP Apps), the LLM answers",
+    "chapter": "portal-extensions"
   },
   {
     "file": "portal-events-api.png",
-    "title": "Portal — an event broker proxy: its channels, published and consumed over HTTP, ndjson, Server-Sent Events and websockets"
+    "title": "Portal — an event broker proxy: its channels, published and consumed over HTTP, ndjson, Server-Sent Events and websockets",
+    "chapter": "portal-extensions"
   },
   {
     "file": "portal-events-reference.png",
-    "title": "Portal — the AsyncAPI of an event broker proxy, rendered by Scalar: its channels, their operations, their CloudEvents"
+    "title": "Portal — the AsyncAPI of an event broker proxy, rendered by Scalar: its channels, their operations, their CloudEvents",
+    "chapter": "portal-extensions"
   },
   {
     "file": "portal-events-try.png",
-    "title": "Portal — the Test tab of an event broker proxy: the channel listened to, an event published meanwhile"
+    "title": "Portal — the Test tab of an event broker proxy: the channel listened to, an event published meanwhile",
+    "chapter": "portal-extensions"
   },
   {
     "file": "portal-app-budget.png",
-    "title": "Portal — an application: what each subscription of an AI inference API spent of its budget, beside its quotas"
+    "title": "Portal — an application: what each subscription of an AI inference API spent of its budget, beside its quotas",
+    "chapter": "portal-extensions"
   },
   {
     "file": "portal-app-own.png",
-    "title": "Portal — a subscription with its own limits and what its keys may use, instead of its plan’s"
+    "title": "Portal — a subscription with its own limits and what its keys may use, instead of its plan’s",
+    "chapter": "portal-extensions"
   },
   {
     "file": "portal-usage.png",
-    "title": "Portal — the analytics of my applications"
+    "title": "Portal — the analytics of my applications",
+    "chapter": "portal-usage"
   },
   {
     "file": "portal-usage-ai.png",
-    "title": "Portal — the usage of an AI inference API by my subscriptions: its spend, its completions and tokens, its environmental footprint"
+    "title": "Portal — the usage of an AI inference API by my subscriptions: its spend, its completions and tokens, its environmental footprint",
+    "chapter": "portal-usage"
   },
   {
     "file": "portal-usage-mcp.png",
-    "title": "Portal — the usage of an MCP server by my subscriptions: its tool calls, their failures and their time, by tool"
+    "title": "Portal — the usage of an MCP server by my subscriptions: its tool calls, their failures and their time, by tool",
+    "chapter": "portal-usage"
   },
   {
     "file": "portal-logs.png",
-    "title": "Portal — the request log of my applications, exported as CSV"
+    "title": "Portal — the request log of my applications, exported as CSV",
+    "chapter": "portal-usage"
   },
   {
     "file": "portal-teams.png",
-    "title": "Portal — my teams"
+    "title": "Portal — my teams",
+    "chapter": "portal-usage"
   },
   {
     "file": "portal-messages.png",
-    "title": "Portal — messages: the conversations of a person with the workspace"
+    "title": "Portal — messages: the conversations of a person with the workspace",
+    "chapter": "portal-usage"
   },
   {
     "file": "portal-conversation.png",
-    "title": "Portal — a conversation, about an API, answered"
+    "title": "Portal — a conversation, about an API, answered",
+    "chapter": "portal-usage"
   },
   {
     "file": "portal-conversation-new.png",
-    "title": "Portal — a new conversation, about an API: what routes it"
+    "title": "Portal — a new conversation, about an API: what routes it",
+    "chapter": "portal-usage"
   },
   {
     "file": "portal-notifications.png",
-    "title": "Portal — notifications"
+    "title": "Portal — notifications",
+    "chapter": "portal-usage"
   },
   {
     "file": "portal-french.png",
-    "title": "Portal — in French"
+    "title": "Portal — in French",
+    "chapter": "portal-usage"
   },
   {
     "file": "portal-themed-home.png",
-    "title": "A themed portal — its colors, font, radius and logo, its links, a home made of blocks"
+    "title": "A themed portal — its colors, font, radius and logo, its links, a home made of blocks",
+    "chapter": "portal-themed"
   },
   {
     "file": "portal-themed-catalogue.png",
-    "title": "A themed portal — its catalogue, themed"
+    "title": "A themed portal — its catalogue, themed",
+    "chapter": "portal-themed"
   },
   {
     "file": "portal-themed-page.png",
-    "title": "A themed portal — a page of its own, linked from its header"
+    "title": "A themed portal — a page of its own, linked from its header",
+    "chapter": "portal-themed"
   },
   {
     "file": "portal-plans-term.png",
-    "title": "Portal — a plan with a term: 14 days, then it expires"
+    "title": "Portal — a plan with a term: 14 days, then it expires",
+    "chapter": "portal-themed"
   },
   {
     "file": "portal-templates-home.png",
-    "title": "A portal written as templates (Markdoc) — its home, previewed before it is published"
+    "title": "A portal written as templates (Markdoc) — its home, previewed before it is published",
+    "chapter": "portal-themed"
   },
   {
     "file": "portal-templates-api.png",
-    "title": "A portal written as templates — the overview of an api, its variables and its reference as tags"
+    "title": "A portal written as templates — the overview of an api, its variables and its reference as tags",
+    "chapter": "portal-themed"
   },
   {
     "file": "portal-themed-dark.png",
-    "title": "A themed portal — its colors for the dark theme"
+    "title": "A themed portal — its colors for the dark theme",
+    "chapter": "portal-dark"
   },
   {
     "file": "portal-dark-home.png",
-    "title": "Portal — dark theme"
+    "title": "Portal — dark theme",
+    "chapter": "portal-dark"
   },
   {
     "file": "portal-dark-reference.png",
-    "title": "Portal — dark theme, API reference"
+    "title": "Portal — dark theme, API reference",
+    "chapter": "portal-dark"
   }
 ]

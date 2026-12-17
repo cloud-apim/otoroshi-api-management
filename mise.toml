@@ -204,7 +204,7 @@ dir = "documentation"
 run = "npm run serve"
 
 [tasks.screenshots]
-description = "Capture every screen of the console and the portal and regenerate the screens tour page (needs the stack with demo data, and chromium)"
+description = "Capture the screens of the console and the portal — every chapter, or the ones named (mise run screenshots console-audit; --list) — and regenerate the screens tour page; a screen that did not change keeps its file (needs the stack with demo data, and chromium)"
 run = "bun run screenshots"
 
 # ─── Release ─────────────────────────────────────────────────────────
