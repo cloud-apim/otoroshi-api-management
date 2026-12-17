@@ -861,6 +861,13 @@ chapter('console-portal', async (page) => {
     if (edit) await editors(page);
     await shot(page, name, title, { full: section !== 'home' && section !== 'templates' });
   }
+  // a team of the portal on its page (scripts/demo-activity.js): its owners manage it on the portal, an
+  // administrator here too
+  const shared = ((await api(page, `/backoffice/api/workspaces/${WS}/teams?side=portal`)) || []).find?.((t) => t.name === 'Shop developers');
+  if (shared) {
+    await go(page, `${W}/portal/teams/${shared.id}`);
+    await shot(page, 'console-portal-team', 'Developer portal — a team of the portal: its members and their roles, who sees its secrets, an invitation waiting; an administrator does what its owners do', { full: false });
+  }
   // the LLM of the chat of the portal, for the MCP servers: the default workspace's
   if (typed.mcp) {
     await go(page, `${W}/portal/settings`);
@@ -1211,7 +1218,7 @@ chapter('portal-usage', async (page) => {
   await go(page, `${P}/usage?view=logs&range=24h`);
   await shot(page, 'portal-logs', 'Portal — the request log of my applications, exported as CSV', { full: false });
   await go(page, `${P}/teams`);
-  await shot(page, 'portal-teams', 'Portal — my teams');
+  await shot(page, 'portal-teams', 'Portal — my teams: a personal one, and a team I own — its members and their roles, who sees its secrets, an invitation waiting');
   await go(page, `${P}/messages`);
   await shot(page, 'portal-messages', 'Portal — messages: the conversations of a person with the workspace');
   const mine = await api(page, `${P}/front/api/conversations`);

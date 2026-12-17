@@ -211,6 +211,28 @@ if (login.ok && cookie) {
     console.log('default   a review of books by its consumer');
   }
 }
+// a team of the portal that shares applications: Carol owns it, Dan joined it from his invitation, an
+// address without an account is invited; its secrets are seen by its owners only — once
+if (login.ok && cookie) {
+  const portal = async (method, path, body, as = cookie) => {
+    const res = await fetch(`${URL}/default/front/api${path}`, { method, headers: { cookie: as, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+    return res.json().catch(() => null);
+  };
+  const teams = await portal('GET', '/teams');
+  if (Array.isArray(teams) && !teams.some((t) => t.name === 'Shop developers')) {
+    const DAN = { email: 'dan@shop.test', password: 'dan-password', name: 'Dan' };
+    await call('POST', `${W}/members`, { ...DAN, role: 'consumer' }).catch(() => null);
+    const team = await portal('POST', '/teams', { name: 'Shop developers' });
+    await portal('POST', `/teams/${team.id}/invitations`, { email: DAN.email });
+    const dan = (await fetch(`${URL}/default/front/api/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(DAN) })).headers.get('set-cookie')?.split(';')[0];
+    const [invitation] = (dan && (await portal('GET', '/teams/invitations', null, dan))) || [];
+    if (invitation) await portal('POST', `/teams/invitations/${invitation.id}/accept`, null, dan);
+    await portal('POST', `/teams/${team.id}/invitations`, { email: 'erin@shop.test' });
+    await portal('PUT', `/teams/${team.id}`, { secrets: 'owners' });
+    await portal('POST', '/applications', { name: 'Shop back office', team_id: team.id });
+    console.log('default   a team of the portal: Carol, Dan who joined from his invitation, an address invited; its secrets seen by its owners');
+  }
+}
 // the notifications of the default workspace by email too — in the development stack, written to the
 // log of the product (APIM_EMAIL_TRANSPORT=log)
 const mail = await call('GET', `${W}/email`).catch(() => null);

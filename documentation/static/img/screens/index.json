@@ -665,6 +665,11 @@
     "chapter": "console-portal"
   },
   {
+    "file": "console-portal-team.png",
+    "title": "Developer portal — a team of the portal: its members and their roles, who sees its secrets, an invitation waiting; an administrator does what its owners do",
+    "chapter": "console-portal"
+  },
+  {
     "file": "console-portal-chat-llm.png",
     "title": "Developer portal — the LLM of its chat (an OpenAI-compatible endpoint, its key sealed and never given to the portal), and whether the consumers see what their AI calls cost",
     "chapter": "console-portal"
@@ -1006,7 +1011,7 @@
   },
   {
     "file": "portal-teams.png",
-    "title": "Portal — my teams",
+    "title": "Portal — my teams: a personal one, and a team I own — its members and their roles, who sees its secrets, an invitation waiting",
     "chapter": "portal-usage"
   },
   {
