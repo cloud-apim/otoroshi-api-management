@@ -13,6 +13,7 @@ import { migrateAll } from './db/index.js';
 import { errorResponse, json, parseCookies, readJson, HttpError } from './http/router.js';
 import * as identity from './domain/identity.js';
 import * as joining from './domain/joining.js';
+import * as accounts from './domain/accounts.js';
 import { adminRouter } from './roles/admin-api.js';
 import * as portalDesign from './domain/portal-design.js';
 import { portalRouter, testProxy } from './roles/portal-api.js';
@@ -24,7 +25,7 @@ import { consoleAuth, portalAuth, publicAuthConfig } from './auth/settings.js';
 import { authorizeUrl, completeLogin } from './auth/oidc.js';
 import { verifyOtoroshiClaim } from './auth/otoroshi.js';
 import { metricsByToken } from './metrics/index.js';
-import { observeBatch, observeRequest, watchInstance, worker } from './metrics/instance.js';
+import { observeBatch, observeRequest, observeSignin, watchInstance, worker } from './metrics/instance.js';
 import { checkConfig, currentForm, isBareDomain, match, portalHistory, portalUrl, recordPortalForm, redirectFrom } from './portal-exposure.js';
 
 const BO_COOKIE = 'apim_bo';
@@ -252,12 +253,24 @@ async function handleBackofficeApi(req, path, server) {
   }
   if (path === '/auth/login' && req.method === 'POST') {
     const body = await readJson(req);
-    const user = await identity.checkPassword(body.email, body.password);
+    // slowed down after failures, on the account and on the caller (D-45)
+    const user = await accounts.signIn({ email: body.email, password: body.password, ip: clientIp(req, server), face: 'console', via: 'backoffice' }, identity.checkPassword, (o) => observeSignin('console', o));
     if (!user) return json({ error: 'invalid credentials' }, 401);
     // with the IdP as the norm, the local form stays open to bootstrap administrators only
     if (!publicAuthConfig(auth).local && !config.bootstrap.admins.map((x) => x.toLowerCase()).includes(user.email)) return json({ error: 'sign in with the identity provider' }, 403);
     const s = await identity.createSession(user.id, 'backoffice');
     return json({ user: identity.publicUser(user) }, 200, { 'set-cookie': cookie(BO_COOKIE, s.id, { path: '/backoffice', maxAge: config.sessionTtlMs / 1000 }) });
+  }
+  // a forgotten password: a link by email, then a new password — where the console offers its local
+  // sign-in; the answer is the same whether the account exists or not
+  if (path === '/auth/password/forgot' && req.method === 'POST') {
+    if (!publicAuthConfig(auth).local) return json({ error: 'sign in with the identity provider' }, 403);
+    const body = await readJson(req);
+    return json(await accounts.requestReset({ via: 'backoffice', ip: clientIp(req, server) }, { email: body.email, lang: body.lang }));
+  }
+  if (path === '/auth/password/reset' && req.method === 'POST') {
+    const body = await readJson(req);
+    return json(await accounts.resetPassword({ via: 'backoffice', ip: clientIp(req, server) }, { token: body.token, password: body.password }));
   }
   if (path === '/auth/logout' && req.method === 'POST') {
     await identity.deleteSession(cookies[BO_COOKIE]);
@@ -369,7 +382,8 @@ async function handlePortal(req, url, server) {
     if (path === '/auth/login' && req.method === 'POST') {
       if (!pauth.localLogin) return json({ error: 'sign in with the identity provider of this portal' }, 403);
       const body = await readJson(req);
-      const u = await identity.checkPassword(body.email, body.password);
+      // slowed down after failures, on the account and on the caller (D-45)
+      const u = await accounts.signIn({ email: body.email, password: body.password, ip: ctx.ip, face: 'portal', via: 'portal' }, identity.checkPassword, (o) => observeSignin('portal', o));
       if (!u) return json({ error: 'invalid credentials' }, 401);
       if (u.is_admin || (await identity.membership(ws.id, u.id))) return signedIn(u, { joining: { status: 'member' } })();
       // not a member yet: a request of theirs, waiting or refused, is shown to them
@@ -380,15 +394,33 @@ async function handlePortal(req, url, server) {
       if (!(await joining.asksForm(ws))) return signedIn(u, { joining: await joining.join({ via: 'portal' }, ws, u, { via: 'portal' }, { checked: true }) })();
       return signedIn(u, { joining: state })();
     }
+    // a sign-up: its email verified before the account exists (D-45) — a link sent to the address, the
+    // account made from it; the answer is the same whether the address has an account or not
     if (path === '/auth/signup' && req.method === 'POST') {
       if (!ws.portal?.selfSignup || !pauth.localLogin) return json({ error: 'self signup is disabled on this portal' }, 403);
       const body = await readJson(req);
-      if (!body.password || body.password.length < 8) return json({ error: 'the password must have at least 8 characters' }, 400);
-      // the answers checked before the account exists: a refused form leaves nothing behind
+      accounts.checkNewPassword(body.password);
+      // the answers checked before anything is kept: a refused form leaves nothing behind
       const given = await joining.checkAnswers(ws, { answers: body.answers, motivation: body.motivation });
-      const u = await identity.createUser({ email: body.email, name: body.name, password: body.password });
+      return json(await accounts.requestSignup(ctx, ws, { email: body.email, name: body.name, password: body.password, given, next: body.next, lang: body.lang }));
+    }
+    // the link of a sign-up opened: the account made, signed in, and the portal joined — or asked to
+    if (path === '/auth/verify' && req.method === 'POST') {
+      if (!ws.portal?.selfSignup || !pauth.localLogin) return json({ error: 'self signup is disabled on this portal' }, 403);
+      const body = await readJson(req);
+      const { user: u, given, next } = await accounts.verifySignup(ctx, ws, body.token, identity.createUser);
       const state = await joining.join({ via: 'portal' }, ws, u, { via: 'portal', ...given }, { checked: true });
-      return signedIn(u, { joining: state })();
+      return signedIn(u, { joining: state, next })();
+    }
+    // a forgotten password: a link by email, then a new password
+    if (path === '/auth/password/forgot' && req.method === 'POST') {
+      if (!pauth.localLogin) return json({ error: 'sign in with the identity provider of this portal' }, 403);
+      const body = await readJson(req);
+      return json(await accounts.requestReset(ctx, { email: body.email, ws, lang: body.lang }));
+    }
+    if (path === '/auth/password/reset' && req.method === 'POST') {
+      const body = await readJson(req);
+      return json(await accounts.resetPassword(ctx, { token: body.token, password: body.password, ws }));
     }
     if (path === '/auth/logout' && req.method === 'POST') {
       await identity.deleteSession(cookies[PORTAL_COOKIE]);
@@ -505,6 +537,8 @@ async function start() {
     // the payments: the grace of an unpaid subscription every minute, Stripe read again every hour
     const billing = await import('./payments/billing.js');
     worker('payment_grace', 60000, billing.graceSweep);
+    // the links of the accounts expired, the failed sign-ins forgotten, what the emails said wiped
+    worker('accounts', 600000, accounts.sweep, { firstMs: 20000 });
     // the subscriptions whose end date passed expire
     const subsMod = await import('./domain/subscriptions.js');
     worker('subscription_expiry', 60000, subsMod.expirySweep);

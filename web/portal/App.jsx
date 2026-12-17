@@ -11,7 +11,7 @@ import { PRODUCT_NAME, PRODUCT_URL } from '../shared/links.js';
 import { Home } from './pages/Home.jsx';
 import { Catalogue } from './pages/Catalogue.jsx';
 import { ApiPage } from './pages/ApiPage.jsx';
-import { SignIn, SignUp } from './pages/Auth.jsx';
+import { ForgotPassword, ResetPassword, SignIn, SignUp, VerifyEmail } from './pages/Auth.jsx';
 import { Join, JoinBanner } from './pages/Join.jsx';
 import { Apps, AppDetail } from './pages/Apps.jsx';
 import { Messages } from './pages/Messages.jsx';
@@ -343,6 +343,9 @@ function Shell() {
             ['/apis/:api/chat', (p) => <ApiPage id={p.api} tab="chat" />],
             ['/signin', () => <SignIn />],
             ['/signup', () => <SignUp />],
+            ['/verify-email', () => <VerifyEmail />],
+            ['/forgot-password', () => <ForgotPassword />],
+            ['/reset-password', () => <ResetPassword />],
             ['/join', () => <Join />],
             ['/apps', () => <Apps />],
             ['/messages', () => <Messages />],

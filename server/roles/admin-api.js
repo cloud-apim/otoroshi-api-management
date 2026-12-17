@@ -203,14 +203,25 @@ r.post('/settings/email/test', async ({ ctx, body }) => {
   const to = String(body?.to || ctx.user?.email || '').trim();
   if (!email.parseAddress(to)) throw badRequest('to: an email address');
   const out = await email.sendTestEmail(to);
-  await audit(ctx, { action: 'settings.email.test', entityKind: 'settings', entityId: 'email', summary: `test email to ${to}: ${out.sent ? 'sent' : `not sent, ${out.error}`}` });
+  await audit(ctx, { action: 'settings.email.test', entityKind: 'settings', entityId: 'email', summary: `test email to ${to}: ${out.sent ? 'sent' : out.kept ? 'kept, no transport' : `not sent, ${out.error}`}` });
   return out;
 });
 
-// the emails sent, and the ones that failed: searched, paged
+// the emails sent, the ones that failed, the ones kept without a transport: searched, paged
 r.get('/settings/email/deliveries', async ({ ctx, query }) => {
   identity.requireAdmin(ctx);
   return email.listDeliveries({ ...pageParams(query, { defaultLimit: 50, max: 200 }), status: query.get('status') || null });
+});
+
+// what an email says, while it is kept: a link in it may sign someone in or reset a password — read by
+// an installation administrator only, and written in the audit trail
+r.get('/settings/email/deliveries/:id', async ({ ctx, params }) => {
+  identity.requireAdmin(ctx);
+  const d = await email.readDelivery(params.id);
+  if (!d) throw notFound('no such email');
+  if (d.text !== null || d.html !== null)
+    await audit(ctx, { action: 'email.read', entityKind: 'email', entityId: d.id, summary: `email to ${d.address} read: ${d.subject}`, data: { kind: d.kind, status: d.status } });
+  return d;
 });
 
 // rolls the computed path up and applies the retention now, instead of at the next run

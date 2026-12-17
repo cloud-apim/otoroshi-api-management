@@ -254,3 +254,26 @@ describe('the notifications of a workspace by email', () => {
     expect((trail.items || trail)[0].summary).toBe('email to the people of the portal on, 1 kind(s) off, to the producers on');
   });
 });
+
+describe('without a transport', () => {
+  test('the emails are kept instead of being sent, with what they say, for the administrators to read', async () => {
+    await settings({ transport: 'none' });
+    await ok('PUT', `/workspaces/${WS}/email`, { portal: { enabled: true, kinds: {} } });
+    provider.requests.length = 0;
+    const id = await notify({ workspaceId: ids.ws, teamId: ids.users, face: 'portal', kind: 'api.deprecated', title: `Atlas 1.0.0 is deprecated ${RUN}`, body: 'Move to 2.0.0.', link: '/apis/atlas' });
+    expect(await deliver(id, async () => (await db`select count(*)::int as n from email_deliveries where notification_id = ${id} and status = 'kept'`)[0].n === 2)).toBe(true);
+    expect(provider.requests).toHaveLength(0);
+    // kept once, whatever the retries
+    for (const t of await db`select id from tasks where kind = 'email_notification' and payload->>'notification_id' = ${id}`) await runTask(t.id);
+    expect((await db`select count(*)::int as n from email_deliveries where notification_id = ${id}`)[0].n).toBe(2);
+    const [listed] = (await ok('GET', `/settings/email/deliveries?q=${encodeURIComponent(email('alice'))}&status=kept`)).items;
+    expect(listed).toMatchObject({ status: 'kept', kind: 'api.deprecated', has_content: true });
+    const mail = await ok('GET', `/settings/email/deliveries/${listed.id}`);
+    expect(mail.subject).toBe(`Atlas 1.0.0 is deprecated ${RUN}`);
+    expect(mail.text).toContain(`/${WS}/apis/atlas`);
+    expect(mail.html).toContain('Move to 2.0.0.');
+    // a test email is kept too, and said so
+    const test = await ok('POST', '/settings/email/test', { to: email('alice') });
+    expect(test).toMatchObject({ sent: false, kept: true, error: null });
+  });
+});

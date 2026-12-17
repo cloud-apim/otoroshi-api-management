@@ -29,7 +29,7 @@ import { ConversationPage, MessagesPage } from './pages/Messages.jsx';
 import { PolicyGroupsPage, PolicyGroupPage } from './pages/PolicyGroups.jsx';
 import { DictionariesPage, DictionaryPage } from './pages/Dictionaries.jsx';
 import { SharedResourcesPage, SharedResourcePage } from './pages/SharedResources.jsx';
-import { tr, Tr } from '../shared/i18n.jsx';
+import { language, tr, Tr } from '../shared/i18n.jsx';
 import brandIcon from '../shared/brand/icon.png';
 
 initTheme();
@@ -87,11 +87,146 @@ function PortalsOnly({ user, portals, onSignedOut }) {
   );
 }
 
+// what a sign-in answers, said: slowed down after failures (D-45), wrong credentials
+function signinError(err) {
+  if (err?.status === 429) return tr('Too many failed attempts: try again in {0} seconds.', [err.details?.retry_after ?? '…']);
+  if (err?.status === 401) return tr('Wrong email or password.');
+  return errorMessage(err);
+}
+
+// the card of the sign-in pages of the console: its brand, a title, what goes in it
+function LoginCard({ title, onSubmit, children }) {
+  return (
+    <div className="login">
+      <div className="login-theme">
+        <ThemeSwitch />
+      </div>
+      <form className="card" onSubmit={onSubmit || ((e) => e.preventDefault())}>
+        <div className="card-body col gap-16">
+          <div className="brand" style={{ padding: 0 }}>
+            <img className="brand-mark" src={brandIcon} alt="" />
+            <div>
+              <div className="brand-name">{tr('API Management')}</div>
+              <div className="brand-sub">{tr('for Otoroshi')}</div>
+            </div>
+          </div>
+          <h1>{title}</h1>
+          {children}
+        </div>
+      </form>
+    </div>
+  );
+}
+
+// a forgotten password: a link sent to the address, the same answer whether it has an account or not
+function ForgotPassword({ initial, onBack }) {
+  const [email, setEmail] = useState(initial || '');
+  const [sent, setSent] = useState(false);
+  const [error, setError] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const submit = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await api.post('/auth/password/forgot', { email, lang: language() });
+      setSent(true);
+    } catch (err) {
+      setError(signinError(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <LoginCard title={tr('Reset your password')} onSubmit={submit}>
+      {sent ? (
+        <div className="callout info">{tr('If an account exists for {0}, a link to reset its password was sent to it. It works once, for 30 minutes.', [email])}</div>
+      ) : (
+        <>
+          <p className="muted small" style={{ margin: 0 }}>{tr('Give the email of your account: we send it a link to choose a new password.')}</p>
+          <Field label={tr('Email')}>
+            <Input type="email" autoComplete="username" value={email} onChange={setEmail} autoFocus required />
+          </Field>
+          <button className="btn primary" disabled={busy} type="submit">
+            {busy ? tr('Sending…') : tr('Send the link')}
+          </button>
+        </>
+      )}
+      {error && <div className="callout negative">{error}</div>}
+      <button type="button" className="btn ghost" onClick={onBack}>
+        {tr('Back to the sign-in')}
+      </button>
+    </LoginCard>
+  );
+}
+
+// the link of a password reset, opened: a new password, every other session ended
+function ResetPassword() {
+  const { navigate } = useRouter();
+  const [token] = useState(() => new URLSearchParams(window.location.search).get('token'));
+  const [password, setPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [done, setDone] = useState(false);
+  const [error, setError] = useState(token ? null : tr('This link is not valid any more: it was used, or it expired.'));
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    // the token is not left in the history
+    if (token) window.history.replaceState({}, '', '/backoffice/reset-password');
+  }, [token]);
+  const submit = async (e) => {
+    e.preventDefault();
+    if (password !== confirm) return setError(tr('The two passwords differ.'));
+    setBusy(true);
+    setError(null);
+    try {
+      await api.post('/auth/password/reset', { token, password });
+      setDone(true);
+    } catch (err) {
+      setError(err?.status === 404 ? tr('This link is not valid any more: it was used, or it expired.') : errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const toSignIn = () => navigate('/', { replace: true });
+  if (done)
+    return (
+      <LoginCard title={tr('Choose a new password')}>
+        <div className="callout positive">{tr('Your password is changed: sign in with it.')}</div>
+        <button type="button" className="btn primary" onClick={toSignIn}>
+          {tr('Sign in')}
+        </button>
+      </LoginCard>
+    );
+  return (
+    <LoginCard title={tr('Choose a new password')} onSubmit={submit}>
+      {token && (
+        <>
+          <p className="muted small" style={{ margin: 0 }}>{tr('You will be signed out everywhere else.')}</p>
+          <Field label={tr('New password')} hint={tr('At least 8 characters')}>
+            <Input type="password" autoComplete="new-password" value={password} onChange={setPassword} minLength={8} autoFocus required />
+          </Field>
+          <Field label={tr('New password, again')}>
+            <Input type="password" autoComplete="new-password" value={confirm} onChange={setConfirm} minLength={8} required />
+          </Field>
+          <button className="btn primary" disabled={busy} type="submit">
+            {busy ? tr('Saving…') : tr('Set the password')}
+          </button>
+        </>
+      )}
+      {error && <div className="callout negative">{error}</div>}
+      <button type="button" className="btn ghost" onClick={toSignIn}>
+        {tr('Back to the sign-in')}
+      </button>
+    </LoginCard>
+  );
+}
+
 function Login({ onLogged }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState(() => new URLSearchParams(window.location.search).get('error'));
   const [busy, setBusy] = useState(false);
+  const [forgot, setForgot] = useState(false);
   const [auth, setAuth] = useState({ local: true, oidc: null, mode: 'local' });
   useEffect(() => {
     api.get('/auth/config').then(setAuth).catch(() => {});
@@ -104,11 +239,12 @@ function Login({ onLogged }) {
       await api.post('/auth/login', { email, password });
       onLogged();
     } catch (err) {
-      setError(errorMessage(err));
+      setError(signinError(err));
     } finally {
       setBusy(false);
     }
   };
+  if (forgot) return <ForgotPassword initial={email} onBack={() => setForgot(false)} />;
   return (
     <div className="login">
       <div className="login-theme">
@@ -141,6 +277,11 @@ function Login({ onLogged }) {
           <Field label={tr('Password')}>
             <Input type="password" autoComplete="current-password" value={password} onChange={setPassword} required />
           </Field>
+          <div className="small">
+            <button type="button" className="plain-button link" style={{ width: 'auto' }} onClick={() => setForgot(true)}>
+              {tr('Forgot your password?')}
+            </button>
+          </div>
           <button className={`btn ${auth.oidc ? '' : 'primary'}`} disabled={busy} type="submit">
             {busy ? tr('Signing in…') : tr('Sign in')}
           </button>
@@ -174,6 +315,8 @@ function App() {
   useEffect(() => {
     load();
   }, []);
+  // the link of a password reset, whoever is signed in
+  if (path === '/reset-password') return <ResetPassword />;
   if (me === undefined) return <Loading />;
   if (me === null) return <Login onLogged={load} />;
 

@@ -254,6 +254,13 @@ async function consumer(page, { apiId }) {
   await page.type('input[type=password]', CONSUMER.password);
   await shot(page, 'portal-sign-up');
   await page.evaluate(() => document.querySelector('form button[type=submit]').click());
+  // the email is verified before the account exists: a link sent to it — without an email transport,
+  // kept in Global settings › Email, where an installation administrator reads it
+  await until(page, () => document.body.innerText.includes('Check your mailbox'));
+  const [mail] = (await call('GET', `/settings/email/deliveries?q=${encodeURIComponent(CONSUMER.email)}`)).items;
+  const { text } = await call('GET', `/settings/email/deliveries/${mail.id}`);
+  const link = /https?:\/\/\S+\/verify-email\?token=[\w-]+/.exec(text)[0];
+  await page.goto(link.replace(/^https?:\/\/[^/]+/, BASE), { waitUntil: 'domcontentloaded' });
   // back on the plans, the subscription asked for
   await page.waitForSelector('.modal', { timeout: 20000 });
   await until(page, () => document.querySelector('.modal')?.innerText.includes('Intended usage'));

@@ -30,6 +30,8 @@ const ingestEvents = new Counter('apim_ingest_events_total', 'Events received in
 const ingestUnattributed = new Counter('apim_ingest_unattributed_calls_total', 'Calls ingested that name no api the product knows');
 const ingestDelay = new Histogram('apim_ingest_delay_seconds', 'Time between a call on the gateway and its ingestion', [], [1, 2.5, 5, 10, 30, 60, 300, 900, 3600]);
 
+const signins = new Counter('apim_signins_total', 'Sign-ins with a password on this instance, by face: ok, failed (a wrong password or an unknown email), throttled (refused before the password was checked, the caller slowed down)', ['face', 'outcome']);
+
 const deliveries = new Counter('apim_deliveries_total', 'What this instance sent out of the product: attempts of webhooks, emails, batches of the audit export', ['channel', 'outcome']);
 
 const workerRuns = new Counter('apim_worker_runs_total', 'Runs of the background workers of this instance: ok, error, or skipped (another instance was running it)', ['worker', 'outcome']);
@@ -45,11 +47,13 @@ export const instanceMetrics = [
   taskRuns, taskDuration,
   ingestBatches, ingestEvents, ingestUnattributed, ingestDelay,
   deliveries,
+  signins,
   workerRuns, workerInterval, workerLastSuccess, workerLastDuration, workerRunning,
 ];
 
 const OK_ERROR = ['ok', 'error'];
 deliveries.init(...['webhook', 'email', 'audit'].flatMap((channel) => OK_ERROR.map((outcome) => ({ channel, outcome }))));
+signins.init(...['console', 'portal'].flatMap((face) => ['ok', 'failed', 'throttled'].map((outcome) => ({ face, outcome }))));
 gatewayRequests.init(...['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].flatMap((method) => ['ok', 'refused', 'error', 'unreachable'].map((outcome) => ({ method, outcome }))));
 
 // ---------------------------------------------------------------- http
@@ -114,6 +118,7 @@ export function observeEvents({ received, calls, ai, security }, now = Date.now(
 }
 
 export const observeDelivery = (channel, ok) => deliveries.inc({ channel, outcome: ok ? 'ok' : 'error' });
+export const observeSignin = (face, outcome) => signins.inc({ face, outcome });
 
 // ---------------------------------------------------------------- background workers
 

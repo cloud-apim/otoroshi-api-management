@@ -918,6 +918,40 @@ alter table subscriptions add column overrides jsonb not null default '{}'::json
 alter table subscriptions add column own_metadata jsonb not null default '{}'::jsonb;
 `,
   },
+  {
+    version: '0038_accounts',
+    sql: `
+-- what an email says, kept for the installation administrators to read — sealed, wiped past content_until,
+-- the row staying —; an email written while the installation has no transport is kept here, never sent
+-- (status kept). The emails of an account (verifying a sign-up, resetting a password) have no notification
+alter table email_deliveries add column content text, add column content_until timestamptz;
+create index email_deliveries_content_until on email_deliveries (content_until) where content is not null;
+-- the links sent to a person for their account: a sign-up of a portal waiting for its email to be
+-- verified — the account does not exist until then —, a password to reset. Kept by the hash of their
+-- token, single use, until they expire
+create table account_links (
+  id text primary key,
+  kind text not null,
+  token_hash text not null unique,
+  email text not null,
+  user_id text references users(id) on delete cascade,
+  workspace_id text references workspaces(id) on delete cascade,
+  data jsonb not null default '{}'::jsonb,
+  expires_at timestamptz not null,
+  used_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create index account_links_email on account_links (kind, lower(email));
+create index account_links_expires on account_links (expires_at);
+-- the failed sign-ins and the requests of an account, by account and by caller: counted here, so that the
+-- instances of an installation slow down the same attempts
+create table signin_failures (
+  key text primary key,
+  count integer not null default 0,
+  last_at timestamptz not null default now()
+);
+`,
+  },
 ];
 
 export const analyticsMigrations = [

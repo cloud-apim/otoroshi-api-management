@@ -5,10 +5,15 @@
 //
 // Never in the request path: a notification queues its emails (a task), and each person's email of
 // a notification is sent once, whatever the retries.
+//
+// Every email the product writes is kept with what it says, for the installation administrators to
+// read in Global settings › Email: sealed, wiped after CONTENT_DAYS. Without a transport it is kept
+// there instead of being sent (status `kept`): a proof of concept without SMTP still reads the links
+// of its emails — verifying a sign-up, resetting a password.
 
 import { config } from '../config.js';
 import { db, newId } from '../db/index.js';
-import { open } from './secrets.js';
+import { open, seal } from './secrets.js';
 import { managed } from './declared.js';
 import { registerTaskHandler } from './tasks.js';
 import { portalUrl } from '../portal-exposure.js';
@@ -91,6 +96,37 @@ export function completeEmail(stored = {}) {
 
 export function invalidateEmailSettings() {
   cached = null;
+}
+
+// how long what an email says is kept: its row stays, its content is wiped
+export const CONTENT_DAYS = 7;
+const sealContent = (text, html) => seal(JSON.stringify({ text, html: html || null }));
+const contentUntil = () => new Date(Date.now() + CONTENT_DAYS * 86400000);
+
+// one email written by the product, outside a notification — the test, the emails of an account —:
+// sent through the transport, or kept when the installation has none (or one that is not ready); its
+// content kept either way. Its status: sent, failed (its error), or kept
+export async function deliver({ to, subject, text, html, kind, workspaceId = null, userId = null }, s = null) {
+  s ??= await emailSettings();
+  let status = 'kept';
+  let error = null;
+  let id = null;
+  if (emailReady(s)) {
+    try {
+      id = (await sendEmail({ to, subject, text, html }, s))?.id || null;
+      status = 'sent';
+    } catch (e) {
+      status = 'failed';
+      error = String(e.message || e).slice(0, 500);
+    }
+    observeDelivery('email', status === 'sent');
+  } else if (s.transport !== 'none') {
+    error = `not sent: ${emailProblems(s).join('; ')}`.slice(0, 500);
+  }
+  const rowId = newId('mail');
+  await db`insert into email_deliveries (id, user_id, workspace_id, kind, address, subject, status, error, content, content_until)
+    values (${rowId}, ${userId}, ${workspaceId}, ${kind}, ${to}, ${subject}, ${status}, ${error}, ${sealContent(text, html)}, ${contentUntil()})`;
+  return { status, error, id, delivery: rowId };
 }
 
 // "API portal <no-reply@example.com>", or the address alone
@@ -237,59 +273,85 @@ registerTaskHandler('email_notification', async ({ notification_id }) => {
   const ws = (await db`select id, slug, name, email from workspaces where id = ${n.workspace_id}`)[0];
   if (!ws || !wantsEmail(ws.email, n.face, n.kind)) return { skipped: 'not sent by email in this workspace' };
   const s = await emailSettings();
-  if (!emailReady(s)) return { skipped: 'no email transport for this installation' };
+  // without a transport — or one that is not ready —, each email is kept for the administrators to read
+  const ready = emailReady(s);
+  const keptError = ready || s.transport === 'none' ? null : `not sent: ${emailProblems(s).join('; ')}`.slice(0, 500);
   const people = n.user_id
     ? await db`select id, email from users where id = ${n.user_id}`
     : await db`select u.id, u.email from team_members tm join users u on u.id = tm.user_id where tm.team_id = ${n.team_id}`;
-  const sent = new Set((await db`select user_id from email_deliveries where notification_id = ${n.id} and status = 'sent'`).map((r) => r.user_id));
+  const sent = new Set((await db`select user_id from email_deliveries where notification_id = ${n.id} and status in ('sent', 'kept')`).map((r) => r.user_id));
   const message = renderNotification(ws, n);
   let done = 0;
   const errors = [];
   for (const p of people) {
     if (!p.email || sent.has(p.id)) continue;
-    let error = null;
-    try {
-      await sendEmail({ to: p.email, ...message }, s);
-      done++;
-    } catch (e) {
-      error = String(e.message || e).slice(0, 500);
-      errors.push(error);
+    let error = keptError;
+    let status = 'kept';
+    if (ready) {
+      try {
+        await sendEmail({ to: p.email, ...message }, s);
+        status = 'sent';
+        done++;
+      } catch (e) {
+        error = String(e.message || e).slice(0, 500);
+        status = 'failed';
+        errors.push(error);
+      }
+      observeDelivery('email', status === 'sent');
     }
-    observeDelivery('email', !error);
-    await db`insert into email_deliveries (id, notification_id, user_id, workspace_id, kind, address, subject, status, error)
-      values (${newId('mail')}, ${n.id}, ${p.id}, ${ws.id}, ${n.kind}, ${p.email}, ${message.subject}, ${error ? 'failed' : 'sent'}, ${error})
+    await db`insert into email_deliveries (id, notification_id, user_id, workspace_id, kind, address, subject, status, error, content, content_until)
+      values (${newId('mail')}, ${n.id}, ${p.id}, ${ws.id}, ${n.kind}, ${p.email}, ${message.subject}, ${status}, ${error}, ${sealContent(message.text, message.html)}, ${contentUntil()})
       on conflict (notification_id, user_id) where notification_id is not null
-      do update set status = excluded.status, error = excluded.error, updated_at = now()`;
+      do update set status = excluded.status, error = excluded.error, content = excluded.content, content_until = excluded.content_until, updated_at = now()`;
   }
   if (errors.length) throw new Error(`${errors.length} email(s) not sent: ${errors[0]}`);
-  return { sent: done };
+  return ready ? { sent: done } : { kept: people.filter((p) => p.email && !sent.has(p.id)).length };
 });
 
 // a test from the settings: to an address, recorded beside the others
 export async function sendTestEmail(to, s = null) {
+  s ??= await emailSettings();
   const subject = 'A test email from Otoroshi API Management';
   const text = `This email says that the transport of this installation sends: ${config.publicUrl}.`;
-  let error = null;
-  let result = null;
-  try {
-    result = await sendEmail({ to, subject, text, html: `<p>${escapeHtml(text)}</p>` }, s);
-  } catch (e) {
-    error = String(e.message || e).slice(0, 500);
-  }
-  observeDelivery('email', !error);
-  await db`insert into email_deliveries (id, address, subject, kind, status, error) values (${newId('mail')}, ${to}, ${subject}, ${'test'}, ${error ? 'failed' : 'sent'}, ${error})`;
-  return { sent: !error, error, id: result?.id || null };
+  const out = await deliver({ to, subject, text, html: `<p>${escapeHtml(text)}</p>`, kind: 'test' }, s);
+  return { sent: out.status === 'sent', kept: out.status === 'kept', error: out.error, id: out.id, delivery: out.delivery };
 }
 
-// the emails sent and the ones that failed, the most recent first: searched by address, subject, kind
+// the emails sent, failed or kept, the most recent first: searched by address, subject, kind
 export async function listDeliveries({ q = '', status = null, limit = 50, offset = 0 } = {}) {
   const pattern = q ? likePattern(q) : null;
   const where = () => db`(${pattern}::text is null or d.address ilike ${pattern} or d.subject ilike ${pattern} or d.kind ilike ${pattern} or w.slug ilike ${pattern})
     and (${status}::text is null or d.status = ${status})`;
   const [items, [{ total }]] = await Promise.all([
-    db`select d.id, d.address, d.subject, d.kind, d.status, d.error, d.created_at, d.updated_at, w.slug as workspace
+    db`select d.id, d.address, d.subject, d.kind, d.status, d.error, d.created_at, d.updated_at, w.slug as workspace,
+        d.content is not null as has_content, d.content_until
       from email_deliveries d left join workspaces w on w.id = d.workspace_id where ${where()} order by d.created_at desc limit ${limit} offset ${offset}`,
     db`select count(*)::int as total from email_deliveries d left join workspaces w on w.id = d.workspace_id where ${where()}`,
   ]);
   return { items, total, limit, offset };
+}
+
+// one email, with what it says while it is kept: its text and its html
+export async function readDelivery(id) {
+  const d = (await db`select d.*, w.slug as workspace from email_deliveries d left join workspaces w on w.id = d.workspace_id where d.id = ${id}`)[0];
+  if (!d) return null;
+  let content = null;
+  if (d.content) {
+    try {
+      content = JSON.parse(open(d.content));
+    } catch {
+      content = null;
+    }
+  }
+  return {
+    id: d.id, address: d.address, subject: d.subject, kind: d.kind, status: d.status, error: d.error, workspace: d.workspace,
+    created_at: d.created_at, updated_at: d.updated_at, content_until: d.content_until,
+    text: content?.text ?? null, html: content?.html ?? null,
+  };
+}
+
+// what the emails said, wiped once kept long enough: their rows stay
+export async function wipeContent() {
+  const wiped = await db`update email_deliveries set content = null where content is not null and content_until < now() returning id`;
+  return { wiped: wiped.length };
 }

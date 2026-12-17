@@ -27,11 +27,13 @@ export async function findUser(id) {
   return rows[0] || null;
 }
 
-export async function createUser({ email, name, password, isAdmin = false, tags = [] }) {
+// a password in clear, or the hash of one (a sign-up of a portal keeps the hash until its email is
+// verified)
+export async function createUser({ email, name, password, passwordHash = null, isAdmin = false, tags = [] }) {
   if (!email || !/^[^@\s]+@[^@\s]+$/.test(email)) throw badRequest('a valid email is required');
   if (await findUserByEmail(email)) throw conflict('a user with this email already exists');
   const id = newId('usr');
-  const hash = password ? await Bun.password.hash(password) : null;
+  const hash = password ? await Bun.password.hash(password) : passwordHash || null;
   const allTags = Array.from(new Set([`user:${email.toLowerCase()}`, ...(isAdmin ? ['role:admin'] : []), ...tags]));
   const rows = await db`insert into users (id, email, name, password_hash, is_admin, tags)
     values (${id}, ${email.toLowerCase()}, ${name || email.split('@')[0]}, ${hash}, ${isAdmin}, ${allTags}) returning *`;

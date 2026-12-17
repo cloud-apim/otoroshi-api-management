@@ -176,7 +176,7 @@ answer; a **failed** one was given up, and waits for an operator in **Gateway �
 | `apim_webhook_deliveries` | `status` | Deliveries of webhooks kept: pending (waiting for their next attempt) or failed (attempts spent, kept 30 days) |
 | `apim_webhook_overdue_seconds` | — | For how long the oldest delivery due has been waiting to be sent, 0 when none is |
 | `apim_webhook_endpoints` | `state` | Webhooks: ok, failing, stopped (turned off by the product), off (turned off by hand) |
-| `apim_emails_last_day` | `status` | Emails of the last 24 hours |
+| `apim_emails_last_day` | `status` | Emails of the last 24 hours: sent, failed, or kept without a transport |
 | `apim_audit_exporter_up` | `exporter`, `name` | 1 when the last delivery of the audit exporter succeeded |
 | `apim_audit_exporter_lag_events` | `exporter`, `name` | Events of the audit trail the exporter has not read yet |
 | `apim_catalogs` | `state` | Remote catalogs by their last sync: ok, failed, never, off |
@@ -238,11 +238,13 @@ the portal's *try it*, as long as the API tried) or `static` (the pages and file
 | `apim_ingest_unattributed_calls_total` | — | Calls ingested that name no api the product knows |
 | `apim_ingest_delay_seconds` | — | Time between a call on the gateway and its ingestion (histogram) |
 | `apim_deliveries_total` | `channel`, `outcome` | What this instance sent out of the product: attempts of webhooks, emails, batches of the audit export |
+| `apim_signins_total` | `face`, `outcome` | Sign-ins with a password on this instance, by face: ok, failed (a wrong password or an unknown email), throttled (refused before the password was checked, the caller slowed down) |
 
 ### Its background workers
 
 `worker` is `projection` (the queue), `drift`, `catalogs`, `dictionaries`, `subscription_expiry`,
-`payment_grace`, `payment_reconciliation`, `audit_export`, `webhooks` — on the instances with the role
+`payment_grace`, `payment_reconciliation`, `audit_export`, `webhooks`, `accounts` (the links of the
+accounts expired, the failed sign-ins forgotten, what the emails said past its keeping) — on the instances with the role
 `api` or `backoffice` —, `retention` (the rollups, the retention and the usage to bill, on an
 `ingester`) or `controller` (the Kubernetes resources). An instance with
 `APIM_WORKERS_ENABLED=false` runs the last one only.

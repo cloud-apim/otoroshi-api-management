@@ -192,6 +192,9 @@ the members already there are not affected:
 | **Identity provider** — *its people join at once, as before* | the provider vouches for who a person is, not for their access: by default its people answer the questions and wait like the others; this switch lets them in as before, without the questions or the review |
 | **Questions** | the **member** [metadata fields](./concepts/metadata.mdx) marked *portal* — typed, required or not, translated —, and a **motivation**, required or not, with its question in each language of the portal |
 
+A sign-up joins once its email is verified: the portal sends a link to the address, and the account
+is made when it is opened ([local accounts](./authentication.mdx#local-accounts)).
+
 The questions are asked at sign-up, or on the page **Join** of the portal for a person already signed
 in; they are asked whether new members wait or not. The answers belong to the **membership** — this
 person in this workspace, not the person, who may join several —: kept on the request with the

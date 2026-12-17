@@ -40,7 +40,8 @@ The same commands, three ways:
 | `webhooks deliveries\|redeliver\|recover <ws> <id> …` | its deliveries (`--status`, `--q`), one replayed (`<delivery>`), the failed since a date (`--since`) |
 | `messages list\|show\|reply\|close\|reopen <ws> [<id>]` | the [conversations](../messages.mdx) of the portal one answers; `list --status open`, `reply --text t` or `-f text.md` |
 | `email test [<address>]` | an email through the transport of the installation (default: to you) |
-| `email deliveries [--q text] [--status sent\|failed]` | the emails sent, and the ones that failed with what the transport answered |
+| `email deliveries [--q text] [--status sent\|failed\|kept]` | the emails sent, the ones that failed with what the transport answered, the ones kept without a transport |
+| `email show <id>` | what an email says while it is kept — 7 days —, its links with it; the read audited |
 | `users delete <email\|id>` | a person [deleted](../concepts/workspaces-teams-users.mdx#deleting-a-person): their personal applications closed and deleted, their access gone |
 | `gateway status` | gateway health, projection queue, last drift run, ingestion |
 | `metrics` | the [metrics](../monitoring.mdx) of the instance that answers, as Prometheus reads them |

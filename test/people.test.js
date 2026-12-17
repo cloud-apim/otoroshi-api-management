@@ -72,7 +72,11 @@ beforeAll(async () => {
   ids.plan = api.draft.plans[0].id;
   await ok('POST', `/workspaces/${WS}/apis/${api.id}/publish`, { comment: 'people', deploy: true });
   // Dana signs up on the portal, makes an application of her own and subscribes: self-service
-  const signed = await portal('POST', '/auth/signup', DANA);
+  // her email verified from the link of the email she is sent (D-45)
+  await portal('POST', '/auth/signup', DANA);
+  const [mail] = (await ok('GET', `/settings/email/deliveries?q=${encodeURIComponent(DANA.email)}`)).items;
+  const { text } = await ok('GET', `/settings/email/deliveries/${mail.id}`);
+  const signed = await portal('POST', '/auth/verify', { token: /[?&]token=([\w-]+)/.exec(text)[1] });
   ids.dana = (await ok('GET', `/users?q=${encodeURIComponent(DANA.email)}`)).items[0].id;
   const app = await portal('POST', '/applications', { name: 'Parcel tracker' }, signed.cookie);
   ids.app = app.body.id;

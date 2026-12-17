@@ -432,9 +432,10 @@ default.
 ### Email
 
 How the installation sends the notifications a workspace sends by email, when its administrators
-turn them on ([email](./concepts/applications-and-subscriptions.mdx#by-email)). **Global settings ›
-Email** sets it — its secrets sealed at rest —, the variables give the values it does not set. Off by
-default: nothing is sent.
+turn them on ([email](./concepts/applications-and-subscriptions.mdx#by-email)), and the emails of the
+accounts — verifying a sign-up, resetting a password ([local accounts](./authentication.mdx#local-accounts)).
+**Global settings › Email** sets it — its secrets sealed at rest —, the variables give the values it
+does not set. Off by default: nothing is sent, every email is **kept** instead.
 
 Two variables for every transport:
 
@@ -513,8 +514,16 @@ SendGrid. The passwords and keys are secrets: in a Kubernetes installation they 
 
 The transport can also be declared by the installation, [below](#global-settings-declared-by-the-installation).
 
-**Send a test email** checks the transport; the emails sent, and the ones that failed with what the
-transport answered, are listed beside it.
+**Send a test email** checks the transport; the emails are listed beside it — sent, failed with what
+the transport answered, or **kept** without a transport.
+
+**What an email says is kept 7 days**, sealed with the key of the installation, then wiped — its
+address, subject and status stay. An installation administrator opens it from the list, its links
+clickable (`GET /api/settings/email/deliveries/<id>`, `otoroshi-apim email show <id>`), and the read is
+written in the audit trail (`email.read`): a link in it may create an account or reset a password.
+Without a transport — or with one that is not ready —, the emails are **kept** there instead of being
+sent: a proof of concept without SMTP still signs people up on its portal, an administrator handing
+them the link.
 
 ### Global settings declared by the installation
 

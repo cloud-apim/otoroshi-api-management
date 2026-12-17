@@ -16,6 +16,39 @@ The notes of each release: the section of a version is the body of its GitHub re
 - Its extensions, optional: the releases built for Otoroshi 18.2 or later — the **Threat Protection
   Suite 1.2.0**, the **LLM extension 0.0.92**, the **Event Brokers extension 1.2.0**.
 
+### What changes
+
+- **The email of a sign-up verified before the account exists** (#13). Signing up on a portal made
+  the account at once, under the email typed, and the product trusts that email: the visibility
+  restricted to `user:<email>`, the invitations to a team of the portal. Whoever signed up first with
+  someone's address saw the APIs restricted to them and joined the teams that invited them, with their
+  keys. A sign-up now sends a link to the address — valid 24 hours, once —, and the account is made,
+  signed in and joins the portal when it is opened; nothing is reserved meanwhile, and the portal
+  answers the same whether the address has an account or not (that one is told so by email).
+- **A forgotten password reset by a link** (#14), on the sign-in pages of the portal and of the
+  console: valid 30 minutes, once; the new password ends every session of the person. An account of
+  an identity provider or of Otoroshi gets no password this way.
+- **The failed sign-ins slowed down** (#15), on the account and on the caller — a delay that doubles
+  past 5 failures on an account, or 30 from one address, up to 15 minutes, answered `429` with
+  `Retry-After` —, never a lock-out; the sign-ups and the reset requests too. Audited, and counted in
+  `apim_signins_total`.
+- **The emails kept, and read in Global settings › Email** (#12): what every email says — sealed,
+  kept 7 days —, opened from the list by an installation administrator, its links clickable, the read
+  in the audit trail (`email.read`); `GET /api/settings/email/deliveries/<id>`, `otoroshi-apim email
+  show <id>`. Without a transport, the emails are **kept** there instead of being sent: a proof of
+  concept without SMTP signs people up, an administrator handing them their link.
+
+### Upgrades
+
+- **A sign-up on a portal no longer signs in at once**: a link is sent to its email first. Without an
+  email transport, the link is in **Global settings › Email**. A script that signed people up through
+  `POST …/front/api/auth/signup` follows the link: `POST …/front/api/auth/verify` with its `token`. The
+  accounts made before are taken as they are.
+- **Without a transport, the notifications a workspace sends by email are kept** in Global settings ›
+  Email, no longer skipped.
+- A migration of the database: the content of the emails, the links of the accounts, the failed
+  sign-ins.
+
 ## 0.5.0 — beta
 
 Calling an API and trying it, made simpler: the API key of an apikey plan, one value to call with;

@@ -25,6 +25,36 @@ The emails of `APIM_BOOTSTRAP_ADMINS` are installation administrators, created a
 `APIM_BOOTSTRAP_PASSWORD`. They depend on nothing, and keep their entry even when the provider is
 down. Other accounts are created in **Global settings → Accounts**, or by self signup on a portal.
 
+The product does not manage the life of accounts — an identity provider does —, but the local
+accounts it offers get the minimum:
+
+- **The email of a sign-up is verified before the account exists.** Signing up on a portal sends a
+  link to the address, valid 24 hours and once; the account is made, signed in and joins the portal
+  when the link is opened. Nothing is reserved meanwhile: signing up again sends a new link, the
+  first one opened wins, the others stop working. An address that has an account is told so by email
+  — with a link to sign in and one to reset its password —, and the portal answers the same either
+  way: it never tells whether an email has an account. The product trusts that email: the restricted
+  visibility of an API (`user:<email>`) and the invitations to a team of the portal go by it.
+- **A forgotten password is reset by a link**, on the sign-in page of the portal and of the console
+  (*Forgot your password?*): valid 30 minutes and once, a new request replacing the link before.
+  Setting the new password ends every session of the person. An account of an identity provider, or
+  of Otoroshi, has no password and gets none this way. A link of a portal works on that portal only,
+  a link of the console in the console.
+- **The failed sign-ins are slowed down**, on the account and on the caller: past 5 failures on an
+  account — 30 from one address, whatever the accounts tried —, each attempt waits a delay that
+  doubles, 2 seconds, then 4, 8…, up to 15 minutes, answered `429` with `Retry-After`; the failures
+  are forgotten an hour after the last one, and a success forgets those of the account. Never a
+  lock-out: the right password goes through once the delay has passed. The sign-ups and the reset
+  requests are slowed down too, past 3 on an address or 20 from one caller. The caller is the address of the request, or the first one
+  of `X-Forwarded-For`: behind the gateway or a load balancer, the one it gives.
+
+Two-factor authentication, the rules of a password beyond its 8 characters, and the recovery of an
+account beyond its email stay the identity provider's. Without an email transport, the emails of the
+accounts are kept for the installation administrators in **Global settings › Email**, their links
+with them ([Email](./install.mdx#email)). The accounts made before this verification are taken as
+they are. Audited: `user.signup.request`, `user.signup`, `user.signup.existing`,
+`user.password.reset.request`, `user.password.reset`, `user.signin.throttled`.
+
 ## Console: OpenID Connect
 
 **Global settings → Authentication** (or the `APIM_OIDC_*` variables): issuer, client id and secret,

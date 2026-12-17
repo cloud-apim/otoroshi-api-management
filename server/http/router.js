@@ -2,10 +2,11 @@
 // Patterns use `:name` params and a trailing `*` wildcard.
 
 export class HttpError extends Error {
-  constructor(status, message, details) {
+  constructor(status, message, details, headers) {
     super(message);
     this.status = status;
     this.details = details;
+    this.headers = headers;
   }
 }
 
@@ -14,6 +15,8 @@ export const unauthorized = (msg = 'unauthorized') => new HttpError(401, msg);
 export const forbidden = (msg = 'forbidden') => new HttpError(403, msg);
 export const notFound = (msg = 'not found') => new HttpError(404, msg);
 export const conflict = (msg, details) => new HttpError(409, msg, details);
+// too many attempts: the seconds to wait, in the answer and in Retry-After
+export const tooMany = (msg, seconds) => new HttpError(429, msg, { retry_after: seconds }, { 'retry-after': String(seconds) });
 
 function compile(pattern) {
   const keys = [];
@@ -85,7 +88,7 @@ export function json(data, status = 200, headers = {}) {
 
 export function errorResponse(err) {
   if (err instanceof HttpError) {
-    return json({ error: err.message, details: err.details }, err.status);
+    return json({ error: err.message, details: err.details }, err.status, err.headers || {});
   }
   console.error('[apim] unexpected error', err);
   return json({ error: 'internal error', details: String(err?.message || err) }, 500);

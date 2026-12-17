@@ -129,7 +129,7 @@ const PARTS = {
       ...filled(hooks, ['pending', 'failed'], 'status').map(([l, v]) => ['apim_webhook_deliveries', l, v]),
       ['apim_webhook_overdue_seconds', {}, Math.max(0, Number(overdue || 0))],
       ...filled(endpoints, ['ok', 'failing', 'stopped', 'off'], 'state').map(([l, v]) => ['apim_webhook_endpoints', l, v]),
-      ...filled(emails, ['sent', 'failed'], 'status').map(([l, v]) => ['apim_emails_last_day', l, v]),
+      ...filled(emails, ['sent', 'failed', 'kept'], 'status').map(([l, v]) => ['apim_emails_last_day', l, v]),
       ...exporters.flatMap((e) => [
         ['apim_audit_exporter_up', { exporter: e.id, name: e.name }, e.last_error ? 0 : 1],
         ['apim_audit_exporter_lag_events', { exporter: e.id, name: e.name }, Number(e.lag)],

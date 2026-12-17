@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Badge, Callout, Empty, Input, Loader, NumberInput, Select, Setting, Switch, errorMessage, useLoad, useToast } from '../../shared/ui.jsx';
+import { Badge, Callout, Drawer, Empty, Input, Loader, NumberInput, Seg, Select, Setting, Switch, errorMessage, useLoad, useToast } from '../../shared/ui.jsx';
 import { ListToolbar, Pager, usePaging } from '../../shared/lists.jsx';
 import { fmtDate } from '../../shared/lib.js';
 import { api, useSession, useWs } from '../context.jsx';
@@ -51,7 +51,76 @@ export const KIND_LABELS = () => ({
   'membership.request': tr('a person who asks to join the portal'),
   'membership.accept': tr('a request to join accepted'),
   'membership.reject': tr('a request to join declined'),
+  'account.verify': tr('a sign-up to verify: the link that creates the account'),
+  'account.exists': tr('a sign-up with the email of an account'),
+  'account.reset': tr('a password to reset: the link that sets a new one'),
 });
+
+const STATUS_BADGE = { sent: 'positive', failed: 'negative', kept: 'info' };
+
+// a text with its addresses as links
+function Linked({ text }) {
+  const parts = String(text || '').split(/(https?:\/\/[^\s<>"]+)/g);
+  return (
+    <pre className="mono small" style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', margin: 0 }}>
+      {parts.map((p, i) =>
+        i % 2 ? (
+          <a key={i} className="link" href={p} target="_blank" rel="noopener noreferrer">
+            {p}
+          </a>
+        ) : (
+          p
+        ),
+      )}
+    </pre>
+  );
+}
+
+// one email: what it said while it is kept — its links clickable —, or that it is no longer kept. Reading
+// it is written in the audit trail
+function EmailDrawer({ id, onClose }) {
+  const st = useLoad(() => api.get(`/settings/email/deliveries/${id}`), [id]);
+  const [view, setView] = useState('text');
+  return (
+    <Drawer title={st.data?.subject || tr('Email')} subtitle={st.data ? `${st.data.address} · ${fmtDate(st.data.updated_at || st.data.created_at)}` : null} onClose={onClose}>
+      <Loader state={st}>
+        {(d) => (
+          <div className="col gap-12">
+            <div className="row wrap gap-8">
+              <Badge kind={STATUS_BADGE[d.status] || ''}>{tr(d.status)}</Badge>
+              <span className="small muted">{d.kind === 'test' ? tr('test') : KIND_LABELS()[d.kind] || d.kind}</span>
+              {d.workspace && <span className="faint small">{d.workspace}</span>}
+            </div>
+            {d.status === 'kept' && <Callout kind="info">{tr('Not sent: the installation had no email transport. Its links work as if it had been received.')}</Callout>}
+            {d.error && <Callout kind={d.status === 'failed' ? 'negative' : 'warning'}>{d.error}</Callout>}
+            {d.text === null && d.html === null ? (
+              <Empty title={tr('What this email said is no longer kept')} icon="inbox">
+                {tr('An email is kept 7 days, then only its address, subject and status stay.')}
+              </Empty>
+            ) : (
+              <>
+                <div className="row gap-8">
+                  <Seg value={view} onChange={setView} options={[{ value: 'text', label: tr('Text') }, ...(d.html ? [{ value: 'html', label: tr('As sent') }] : [])]} />
+                  <span className="spacer" />
+                  {d.content_until && <span className="faint tiny">{tr('kept until {0}', [fmtDate(d.content_until)])}</span>}
+                </div>
+                {view === 'html' && d.html ? (
+                  <iframe title={tr('The email as sent')} sandbox="" srcDoc={d.html} style={{ width: '100%', minHeight: 420, border: '1px solid var(--border)', borderRadius: 6, background: '#fff' }} />
+                ) : (
+                  <div className="card">
+                    <div className="card-body">
+                      <Linked text={d.text} />
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        )}
+      </Loader>
+    </Drawer>
+  );
+}
 
 // ---------------------------------------------------------------- the transport of the installation
 
@@ -64,6 +133,7 @@ export function EmailTransport() {
   const [testing, setTesting] = useState(false);
   const page = usePaging({ prefix: 'mails', size: 25 });
   const [status, setStatus] = useState('');
+  const [open, setOpen] = useState(null);
   const log = useLoad(() => api.get(`/settings/email/deliveries?${page.query}${status ? `&status=${status}` : ''}`), [page.key, status]);
   const save = async (f) => {
     const { problems, ready, ...value } = f;
@@ -187,10 +257,15 @@ export function EmailTransport() {
                 </div>
               </div>
             )}
+            {!form && !s.email.ready && (
+              <Callout kind="info" title={s.email.transport === 'none' ? tr('No transport: the emails are kept here') : tr('The transport is not ready: the emails are kept here')}>
+                {tr('Every email the product writes — a sign-up to verify, a password to reset, the notifications a workspace sends by email — is kept below instead of being sent: open one to read it and follow its links. Enough for a proof of concept; set a transport to send them.')}
+              </Callout>
+            )}
             <div className="card">
               <div className="card-head">
                 <h3>{tr('Emails')}</h3>
-                <span className="faint small">{tr('sent, or not, the most recent first')}</span>
+                <span className="faint small">{tr('sent, failed or kept, the most recent first; what they say is kept 7 days')}</span>
               </div>
               <div className="card-body col gap-8">
                 <ListToolbar paging={page} placeholder={tr('search addresses, subjects, kinds, workspaces')} onReload={log.reload} loading={log.loading}>
@@ -201,6 +276,7 @@ export function EmailTransport() {
                       { value: '', label: tr('All statuses') },
                       { value: 'sent', label: tr('sent') },
                       { value: 'failed', label: tr('failed') },
+                      { value: 'kept', label: tr('kept') },
                     ]}
                     style={{ width: 160 }}
                     aria-label={tr('filter by status')}
@@ -227,12 +303,14 @@ export function EmailTransport() {
                                   <td className="small muted">{fmtDate(d.updated_at || d.created_at)}</td>
                                   <td className="mono small">{d.address}</td>
                                   <td>
-                                    {d.subject}
+                                    <button className="plain-button link" style={{ width: 'auto', textAlign: 'left' }} onClick={() => setOpen(d.id)}>
+                                      {d.subject}
+                                    </button>
                                     {d.workspace && <div className="faint tiny">{d.workspace}</div>}
                                   </td>
                                   <td className="small">{d.kind === 'test' ? tr('test') : KIND_LABELS()[d.kind] || d.kind}</td>
                                   <td>
-                                    <Badge kind={d.status === 'sent' ? 'positive' : 'negative'}>{tr(d.status)}</Badge>
+                                    <Badge kind={STATUS_BADGE[d.status] || ''}>{tr(d.status)}</Badge>
                                     {d.error && <div className="faint tiny" style={{ maxWidth: 320 }}>{d.error}</div>}
                                   </td>
                                 </tr>
@@ -249,6 +327,7 @@ export function EmailTransport() {
                 </Loader>
               </div>
             </div>
+            {open && <EmailDrawer id={open} onClose={() => setOpen(null)} />}
           </div>
         );
       }}
@@ -286,7 +365,7 @@ export function WorkspaceEmail() {
           </p>
           {!s.transport.ready && (
             <Callout kind="warning" title={tr('No email can be sent yet')}>
-              {tr('The installation has no email transport ready: an installation administrator sets it in Global settings › Email.')}
+              {tr('The installation has no email transport ready: an installation administrator sets it in Global settings › Email, where the emails are kept meanwhile.')}
             </Callout>
           )}
           {FACES().map((face) => {

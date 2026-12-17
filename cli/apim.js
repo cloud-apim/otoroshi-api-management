@@ -32,7 +32,8 @@ Commands:
                                        where they reach: the console of a workspace, its portal — or both
   users delete <email|id>              a person deleted: their personal applications closed and deleted, their access gone
   email test [<address>]               an email through the transport of the installation (default: to you)
-  email deliveries [--q text] [--status sent|failed]   the emails sent, and the ones that failed
+  email deliveries [--q text] [--status sent|failed|kept]   the emails sent, failed, or kept without a transport
+  email show <id>                                     what an email says, its links with it, while it is kept
   webhooks list <ws>                   the webhooks of a workspace: their events, their state
   webhooks add <ws> --url u [--name n] [--types a,b]   a webhook (default: every write); its secret printed once
   webhooks test|delete|secret|rotate <ws> <id>
@@ -853,14 +854,21 @@ async function main() {
       if (sub === 'test') {
         const r = await call('POST', '/settings/email/test', a1 ? { to: a1 } : {});
         if (OUTPUT !== 'table') return print(r);
-        return console.log(r.sent ? 'sent' : `not sent: ${r.error}`);
+        return console.log(r.sent ? 'sent' : r.kept ? 'kept: the installation has no transport (email show <id>)' : `not sent: ${r.error}`);
       }
       if (sub === 'deliveries') {
         const q = new URLSearchParams({ limit: flags.limit || '50', ...(flags.q ? { q: flags.q } : {}), ...(flags.status ? { status: flags.status } : {}) });
         const r = await call('GET', `/settings/email/deliveries?${q}`);
-        return print(r.items, [['when', (d) => new Date(d.updated_at || d.created_at).toISOString().slice(0, 16).replace('T', ' ')], ['to', 'address'], ['subject', 'subject'], ['kind', 'kind'], ['status', 'status'], ['error', (d) => d.error || '']]);
+        return print(r.items, [['when', (d) => new Date(d.updated_at || d.created_at).toISOString().slice(0, 16).replace('T', ' ')], ['to', 'address'], ['subject', 'subject'], ['kind', 'kind'], ['status', 'status'], ['error', (d) => d.error || ''], ['id', 'id']]);
       }
-      throw new Error('email test|deliveries');
+      // what an email says while it is kept — its links with it; the read is in the audit trail
+      if (sub === 'show') {
+        const d = await call('GET', `/settings/email/deliveries/${need(a1, '<id>')}`);
+        if (OUTPUT !== 'table') return print(d);
+        console.log(`To:      ${d.address}\nSubject: ${d.subject}\nStatus:  ${d.status}${d.error ? ` (${d.error})` : ''}\n`);
+        return console.log(d.text ?? '(what this email said is no longer kept)');
+      }
+      throw new Error('email test|deliveries|show');
     }
     case 'announcements': {
       const base = `${ws(a1)}/apis/${need(a2, '<api>')}/announcements`;

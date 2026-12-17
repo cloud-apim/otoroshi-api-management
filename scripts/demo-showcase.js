@@ -155,7 +155,14 @@ if (!(await call('GET', `/users?q=${encodeURIComponent(NINA)}`)).items.length) {
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ email: NINA, name: 'Nina', password: 'nina-password', answers: { organisation: 'Bookworms', country: 'France' }, motivation: 'A reading app for the libraries of Lyon: the weather of the day on the home of each library.' }),
   });
-  console.log(res.ok ? 'showcase  nina@bookworms.test asks to join the portal' : `showcase  the request of nina: ${res.status}`);
+  // her email verified from the link she is sent, read in the emails of the installation
+  let verified = null;
+  if (res.ok) {
+    const [mail] = (await call('GET', `/settings/email/deliveries?q=${encodeURIComponent(NINA)}`)).items;
+    const token = /[?&]token=([\w-]+)/.exec((await call('GET', `/settings/email/deliveries/${mail.id}`)).text || '')?.[1];
+    verified = token ? await fetch(`${URL}/showcase/front/api/auth/verify`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token }) }) : null;
+  }
+  console.log(verified?.ok ? 'showcase  nina@bookworms.test asks to join the portal' : `showcase  the request of nina: ${verified?.status || res.status}`);
 }
 
 // an application of the team trying Pro: its subscription ends with the term of the trial
