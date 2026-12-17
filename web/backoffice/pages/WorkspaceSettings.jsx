@@ -14,6 +14,7 @@ import { GatewayEntities, SharedEntityKinds } from './GatewayEntities.jsx';
 import { FieldFlags } from './api/SubscriptionFields.jsx';
 import { WorkspaceEmail } from './Email.jsx';
 import { WebhooksSettings } from './Webhooks.jsx';
+import { DecisionEndpoints } from './DecisionEndpoints.jsx';
 
 // what a producer may read but not change: disabled, with the reason
 function ReadOnly({ when, children }) {
@@ -1350,7 +1351,12 @@ export function WorkspaceSettingsPage({ tab }) {
       {tab === 'entities' && <WorkspaceGatewayEntities />}
       {tab === 'payments' && <PaymentsSettings />}
       {tab === 'email' && allowed && <WorkspaceEmail />}
-      {tab === 'webhooks' && allowed && <WebhooksSettings />}
+      {tab === 'webhooks' && allowed && (
+        <div className="col gap-24">
+          <WebhooksSettings />
+          <DecisionEndpoints />
+        </div>
+      )}
       {tab === 'catalogs' && allowed && <Catalogs />}
       {tab === 'export' && allowed && <Exchange />}
       {!allowed && <Callout kind="info">{tr('The administrators of the workspace manage its email, its webhooks, its remote catalogs and its export.')}</Callout>}

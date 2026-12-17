@@ -10,6 +10,7 @@ import { ListToolbar, Pager, useLocalPaging, usePaging } from '../../shared/list
 import { tr, Tr } from '../../shared/i18n.jsx';
 import { GrantDialog } from './Grant.jsx';
 import { AccessRequests } from './AccessRequests.jsx';
+import { ProcessSteps, stepName } from './ProcessSteps.jsx';
 import { termText } from './api/Plans.jsx';
 import { OtoroshiLink } from '../otoroshi.jsx';
 import { ACCESS_PARTS, SubscriptionAccess } from './api/Access.jsx';
@@ -686,9 +687,13 @@ export function SubscriptionDrawer({ id, onClose, onChanged }) {
               </div>
             )}
 
+            {s.process && <ProcessSteps sub={s} busy={busy} onRetry={() => act('step/retry', {}, tr('Step run again'))} />}
             {s.status === 'pending' && (
               <div className="card flat">
                 <div className="card-body col">
+                  {s.process && s.process.steps[s.process.at]?.kind !== 'review' && (
+                    <div className="faint small">{tr('Deciding here decides the step {0} in its place: it is recorded as yours.', [stepName(s.process.steps[s.process.at])])}</div>
+                  )}
                   <Field label={tr('Message to the requester')} hint={tr('optional, sent with the decision')}>
                     <TextArea value={message} onChange={setMessage} rows={2} />
                   </Field>

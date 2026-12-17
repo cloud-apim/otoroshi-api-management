@@ -12,6 +12,7 @@ import { planText, resourceText } from './tabs.jsx';
 import { EndpointChecklist, usePluginEndpoints } from './public.jsx';
 import { AccessEditor, accessTabLabel, channelsOf, useAccessOptions } from './Access.jsx';
 import { TopUpsEditor } from './TopUps.jsx';
+import { StepsEditor } from './Steps.jsx';
 import { ListToolbar, Pager, useLocalPaging } from '../../../shared/lists.jsx';
 import { tr, Tr } from '../../../shared/i18n.jsx';
 
@@ -815,8 +816,23 @@ function PlanEditor({ value, draft, api, section: openedAt, onSave, onClose }) {
           <Setting label={tr('Subscribable')} help={tr('an internal tier can be visible but not subscribable')}>
             <Switch checked={p.subscribable} onChange={(v) => set({ subscribable: v })} />
           </Setting>
-          <Setting label={tr('Approval')} help={tr('automatic: the key is issued at once · manual: a producer reviews the request')}>
-            <Select value={p.validation} onChange={(v) => set({ validation: v })} options={[{ value: 'auto', label: tr('Automatic') }, { value: 'manual', label: tr('Manual review') }]} />
+          <Setting label={tr('Approval')} help={tr('automatic: the key is issued at once · manual: a producer reviews the request · in steps: the team, external validators by email, third-party systems over HTTP, in order')}>
+            <Select
+              value={p.validation}
+              onChange={(v) => set({ validation: v, ...(v === 'steps' && !(p.steps || []).length ? { steps: [{ id: `step_${Date.now().toString(36)}`, kind: 'review', name: '' }] } : {}) })}
+              options={[
+                { value: 'auto', label: tr('Automatic') },
+                { value: 'manual', label: tr('Manual review') },
+                { value: 'steps', label: tr('In steps') },
+              ]}
+            />
+            {p.validation === 'steps' && <StepsEditor steps={p.steps || []} onChange={(steps) => set({ steps })} />}
+            {p.validation !== 'auto' && (
+              <div className="row gap-8">
+                <NumberInput value={p.requestDays ?? 30} onChange={(v) => set({ requestDays: v })} min={1} max={365} style={{ width: 90 }} aria-label={tr('days before a request expires')} />
+                <span className="faint small">{tr('days: a request not decided by then expires')}</span>
+              </div>
+            )}
           </Setting>
           <PlanTerm term={p.term} paid={p.pricing.kind === 'paid'} onChange={(patch) => set({ term: { ...TERM_DEFAULTS, ...(p.term || {}), ...patch } })} />
           <Setting label={tr('Terms of use')} help={tr('the subscriber must accept them')}>

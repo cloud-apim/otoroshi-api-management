@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useRouter } from '../../shared/router.jsx';
+import { StepsState } from './Validate.jsx';
 import { Callout, Code, Empty, Field, Icon, Input, Loader, Modal, Select, Switch, TextArea, errorMessage, useConfirm, useLoad, useToast, Badge } from '../../shared/ui.jsx';
 import { fmtDate, fmtNumber } from '../../shared/lib.js';
 import { ListToolbar, Pager, useLocalPaging, usePaging } from '../../shared/lists.jsx';
@@ -825,7 +826,7 @@ function SubscriptionCard({ sub, app, onChange }) {
             {sub.review.message}
           </Callout>
         )}
-        {sub.status === 'pending' && <div className="muted small">{t('subs.noCreds.pending')}</div>}
+        {sub.status === 'pending' && (sub.process ? <StepsState process={sub.process} /> : <div className="muted small">{t('subs.noCreds.pending')}</div>)}
         {sub.own_limits && (
           <div className="col gap-6">
             <div className="small bold">{t('subs.ownLimits')}</div>

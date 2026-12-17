@@ -18,6 +18,7 @@ import { Messages } from './pages/Messages.jsx';
 import { Usage } from './pages/Usage.jsx';
 import { Teams } from './pages/Teams.jsx';
 import { Account } from './pages/Account.jsx';
+import { Validate } from './pages/Validate.jsx';
 import { Page } from './pages/Page.jsx';
 
 export function App() {
@@ -312,7 +313,8 @@ function Shell() {
   // under maintenance, its visitors read its message — but on the way to sign in; its administrators use it
   const maintenance = !!portal?.maintenance?.enabled;
   const administers = !!user && (user.is_admin || user.role === 'admin');
-  if (maintenance && !administers && !OPEN_UNDER_MAINTENANCE.includes(path)) return <Maintenance title={title} logo={logo} />;
+  // an external validator decides under maintenance too: the links and the deadlines run meanwhile
+  if (maintenance && !administers && !OPEN_UNDER_MAINTENANCE.includes(path) && !path.startsWith('/validate/')) return <Maintenance title={title} logo={logo} />;
   return (
     <div className="pt-app">
       <a href="#main" className="pt-skip">
@@ -393,6 +395,7 @@ function Shell() {
             ['/verify-email', () => <VerifyEmail />],
             ['/forgot-password', () => <ForgotPassword />],
             ['/reset-password', () => <ResetPassword />],
+            ['/validate/:token', (p) => <Validate token={p.token} />],
             ['/join', () => <Join />],
             ['/apps', () => <Apps />],
             ['/messages', () => <Messages />],
