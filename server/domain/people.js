@@ -6,7 +6,8 @@
 // calling in the name of someone who is gone —, their sessions and api tokens, their memberships of
 // workspaces and teams, their notifications, their reviews, the links sent for their account; the teams of
 // the portal they were the last member of, closed like their own. What stays: the teams they shared with
-// others (their other members keep them), and the audit trail, the record of what was done.
+// others (their other members keep them — the oldest one taking over a team they were the last owner of), and
+// the audit trail, the record of what was done.
 
 import { db } from '../db/index.js';
 import { config } from '../config.js';
@@ -14,7 +15,7 @@ import { audit } from './audit.js';
 import { badRequest } from '../http/router.js';
 import { OPEN_STATUSES, closeSubscription } from './subscriptions.js';
 import { deleteApplication } from './applications.js';
-import { closeTeam, teamsLeftEmpty } from './teams.js';
+import { closeTeam, handOver, successorsOf, teamsLeftEmpty } from './teams.js';
 
 export const isBootstrapAdmin = (user) => config.bootstrap.admins.some((e) => e.toLowerCase() === String(user.email || '').toLowerCase());
 
@@ -38,6 +39,7 @@ export async function deleteUser(ctx, user) {
   for (const app of apps) await deleteApplication(ctx, app);
   if (teams.length) await db`delete from teams where id in ${db(teams.map((t) => t.id))}`;
   for (const t of emptied) await closeTeam(ctx, t);
+  await handOver(ctx, user, await successorsOf(user.id));
   // sessions, api tokens, memberships, notifications, reviews and the links of the account go with the
   // record; the sign-ups still waiting under its email, and the failures counted on it, too
   await db`delete from users where id = ${user.id}`;

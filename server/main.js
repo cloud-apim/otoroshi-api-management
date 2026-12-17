@@ -327,7 +327,7 @@ async function handlePortal(req, url, server) {
   const role = user ? (user.is_admin ? 'admin' : await identity.membership(ws.id, user.id)) : null;
   // a person signed in who is not a member — waiting for approval, refused, or a member of another
   // portal — is known, and has no right here
-  const ctx = { user, workspace: ws, role, via: 'portal', ip: clientIp(req, server) };
+  const ctx = { user, workspace: ws, role, via: 'portal', ip: clientIp(req, server), sessionId: user ? cookies[PORTAL_COOKIE] : null };
   // a portal under maintenance shows its message to its visitors; only its administrators — and those of the
   // installation — sign in and use it meanwhile
   const maintenance = !!ws.portal?.maintenance?.enabled;

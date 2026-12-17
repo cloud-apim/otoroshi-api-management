@@ -68,6 +68,7 @@ const en = {
   'team.join': (v) => ({ title: `${v.person} joined the team ${v.team}`, body: v.email || '' }),
   'team.invite.decline': (v) => ({ title: `${v.person} declined the invitation to the team ${v.team}`, body: v.email || '' }),
   'team.member.remove': (v) => ({ title: `You are no longer a member of the team ${v.team}`, body: 'Its applications and their keys are not yours any more.' }),
+  'team.owner': (v) => ({ title: `You are an owner of the team ${v.team}`, body: `${v.person}, its last owner, left: you manage it now — its members, their roles, who sees its secrets.` }),
   'team.leave': (v) => ({ title: `${v.person} left the team ${v.team}`, body: v.email || '' }),
   'application.move': (v) => ({ title: v.here ? `${v.application} moved here from ${v.from}` : `${v.application} moved to ${v.to}`, body: `By ${v.by}: its subscriptions and their keys go with it.` }),
   // ---- access on request
@@ -131,6 +132,7 @@ const fr = {
   'team.join': (v) => ({ title: `${v.person} a rejoint l’équipe ${v.team}`, body: v.email || '' }),
   'team.invite.decline': (v) => ({ title: `${v.person} a refusé l’invitation dans l’équipe ${v.team}`, body: v.email || '' }),
   'team.member.remove': (v) => ({ title: `Vous n’êtes plus membre de l’équipe ${v.team}`, body: 'Ses applications et leurs clés ne sont plus les vôtres.' }),
+  'team.owner': (v) => ({ title: `Vous êtes propriétaire de l’équipe ${v.team}`, body: `${v.person}, son dernier propriétaire, est parti : vous la gérez désormais — ses membres, leurs rôles, qui voit ses secrets.` }),
   'team.leave': (v) => ({ title: `${v.person} a quitté l’équipe ${v.team}`, body: v.email || '' }),
   'application.move': (v) => ({ title: v.here ? `${v.application} est arrivée ici depuis ${v.from}` : `${v.application} est partie dans ${v.to}`, body: `Par ${v.by} : ses souscriptions et leurs clés la suivent.` }),
   'access.request': (v) => ({

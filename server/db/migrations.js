@@ -1052,6 +1052,13 @@ alter table apis add column testers jsonb not null default '{}'::jsonb;
 update workspaces set portal = portal - 'playground' where portal ? 'playground';
 `,
   },
+  {
+    version: '0046_team_members_joined',
+    sql: `
+-- when a person joined a team: its oldest member takes over a team of the portal its last owner leaves
+alter table team_members add column joined_at timestamptz not null default now();
+`,
+  },
 ];
 
 export const analyticsMigrations = [

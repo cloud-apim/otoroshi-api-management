@@ -59,6 +59,7 @@ export const EMAIL_KINDS = {
     'membership.accept',
     'membership.reject',
     'team.invite',
+    'team.owner',
     'application.move',
     'access.accept',
     'access.reject',

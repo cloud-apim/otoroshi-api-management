@@ -135,7 +135,7 @@ async function invitationFor(ws, user, id) {
 }
 
 // the owners of a team told of what changes in it, on the portal
-async function notifyOwners(ws, team, note, except = null) {
+export async function notifyOwners(ws, team, note, except = null) {
   const owners = await db`select user_id from team_members where team_id = ${team.id} and role = 'owner' and user_id <> ${except || ''}`;
   for (const o of owners) await notify({ ...note, workspaceId: ws.id, userId: o.user_id, face: 'portal', link: '/teams', data: { team_id: team.id } });
 }
@@ -275,6 +275,30 @@ export async function removeMember(ctx, team, userId, { rotate = false } = {}) {
 }
 
 // the shared teams of the portal a person is the last member of: closed when the person is deleted
+// The teams of the portal a person is the last owner of, with other members: the oldest of them — the first to
+// have joined, the oldest account between those who joined together — takes them over, and is told. A person
+// who leaves, or is deleted, is never held back by a team (of one workspace, or of all)
+export async function successorsOf(userId, workspaceId = null) {
+  const teams = await db`select t.* from teams t join team_members tm on tm.team_id = t.id
+    where tm.user_id = ${userId} and tm.role = 'owner' and t.side = 'portal' and not t.personal and (${workspaceId}::text is null or t.workspace_id = ${workspaceId})
+      and not exists (select 1 from team_members o where o.team_id = t.id and o.user_id <> ${userId} and o.role = 'owner')
+      and exists (select 1 from team_members o where o.team_id = t.id and o.user_id <> ${userId})`;
+  const out = [];
+  for (const team of teams) {
+    const [next] = await db`select u.id, u.email, u.name from team_members tm join users u on u.id = tm.user_id
+      where tm.team_id = ${team.id} and tm.user_id <> ${userId} order by tm.joined_at, u.created_at, u.email limit 1`;
+    out.push({ team, to: next });
+  }
+  return out;
+}
+export async function handOver(ctx, person, successors) {
+  for (const { team, to } of successors) {
+    await db`update team_members set role = 'owner' where team_id = ${team.id} and user_id = ${to.id}`;
+    await audit(ctx, { action: 'team.member.role', workspaceId: team.workspace_id, entityKind: 'team', entityId: team.id, summary: `${to.email} owner of ${team.name}: ${person.email}, its last owner, left`, data: { user_id: to.id, role: 'owner' } });
+    await notify({ workspaceId: team.workspace_id, userId: to.id, face: 'portal', kind: 'team.owner', values: { team: team.name, person: nameOf(person) }, link: '/teams', data: { team_id: team.id } });
+  }
+}
+
 export async function teamsLeftEmpty(userId) {
   return db`select t.* from teams t join team_members tm on tm.team_id = t.id
     where tm.user_id = ${userId} and t.side = 'portal' and not t.personal

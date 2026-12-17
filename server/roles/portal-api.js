@@ -38,6 +38,7 @@ import * as joining from '../domain/joining.js';
 import * as teams from '../domain/teams.js';
 import * as access from '../domain/access.js';
 import * as testers from '../domain/testers.js';
+import * as leaving from '../domain/leaving.js';
 import { followComputed } from '../domain/subscription-fields.js';
 import { changedPaths } from '../domain/field-rules.js';
 import { portalAuth } from '../auth/settings.js';
@@ -260,6 +261,17 @@ r.get('/me', async ({ ctx }) => {
   requireSignedIn(ctx);
   const teams = await identity.listTeams(ctx.workspace.id, ctx.user.id);
   return { user: identity.publicUser(ctx.user), role: ctx.role, teams };
+});
+
+// leaving this portal, the account with its last membership: what goes first, then done — the password asked
+// again (a recent sign-in for an account of an identity provider)
+r.get('/me/leave', async ({ ctx }) => {
+  requireSignedIn(ctx);
+  return leaving.planOf(ctx);
+});
+r.post('/me/leave', async ({ ctx, body }) => {
+  requireSignedIn(ctx);
+  return leaving.leavePortal(ctx, { password: body?.password });
 });
 
 // joining the portal: what it asks the people who join, whether they wait for an administrator, and
