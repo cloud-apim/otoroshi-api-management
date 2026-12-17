@@ -799,8 +799,18 @@ function PlanEditor({ value, draft, api, section: openedAt, onSave, onClose }) {
         <div>
           <Callout kind="info">{tr('Nothing in this section is projected on the gateway: it belongs to the portal.')}</Callout>
           <Setting label={tr('Visibility')} help={tr('who sees this plan on the portal')}>
-            <Select value={p.visibility} onChange={(v) => set({ visibility: v })} options={[{ value: 'public', label: tr('Public') }, { value: 'authenticated', label: tr('Authenticated') }, { value: 'restricted', label: tr('Restricted (ACL tags)') }]} />
-            {p.visibility === 'restricted' && <TagsInput value={p.acl} onChange={(v) => set({ acl: v })} placeholder={tr('user:…, team:…, role:…')} />}
+            <Select
+              value={p.visibility}
+              onChange={(v) => set({ visibility: v })}
+              options={[
+                { value: 'public', label: tr('Public') },
+                { value: 'authenticated', label: tr('Authenticated') },
+                { value: 'semi_public', label: tr('Listed, open on request') },
+                { value: 'restricted', label: tr('Restricted (ACL tags)') },
+              ]}
+            />
+            {['restricted', 'semi_public'].includes(p.visibility) && <TagsInput value={p.acl} onChange={(v) => set({ acl: v })} placeholder={tr('user:…, team:…, role:…')} />}
+            {p.visibility === 'semi_public' && <div className="faint small">{tr('Listed on the portal; its applications subscribe once their team asked for the access and obtained it — or its tags give it.')}</div>}
           </Setting>
           <Setting label={tr('Subscribable')} help={tr('an internal tier can be visible but not subscribable')}>
             <Switch checked={p.subscribable} onChange={(v) => set({ subscribable: v })} />

@@ -9,6 +9,7 @@ import { PageHead } from '../layout.jsx';
 import { ListToolbar, Pager, useLocalPaging, usePaging } from '../../shared/lists.jsx';
 import { tr, Tr } from '../../shared/i18n.jsx';
 import { GrantDialog } from './Grant.jsx';
+import { AccessRequests } from './AccessRequests.jsx';
 import { termText } from './api/Plans.jsx';
 import { OtoroshiLink } from '../otoroshi.jsx';
 import { ACCESS_PARTS, SubscriptionAccess } from './api/Access.jsx';
@@ -1027,10 +1028,24 @@ function TransferPanel({ sub, onDone, onCancel }) {
 }
 
 export function SubscriptionsPage() {
+  const { wapi, slug } = useWs();
+  const [params, setParams] = useQuery();
+  const view = params.get('view') === 'access' ? 'access' : 'subscriptions';
+  // the requests for access waiting, counted beside the subscriptions
+  const waiting = useLoad(() => wapi.get('/access-requests?status=pending&limit=1').catch(() => ({ total: 0 })), [slug, view]);
   return (
     <div className="page">
       <PageHead title={tr('Subscriptions')} sub={tr('Every request on the plans of this workspace. The approval workflow belongs to the product: Otoroshi only enforces what is accepted.')} />
-      <SubscriptionsTable grant={{}} />
+      <div className="tabs mb-16">
+        <button className={view === 'subscriptions' ? 'on' : ''} onClick={() => setParams({ view: null, request: null, status: null })}>
+          {tr('Subscriptions')}
+        </button>
+        <button className={view === 'access' ? 'on' : ''} onClick={() => setParams({ view: 'access', status: null })}>
+          {tr('Requests for access')}
+          {waiting.data?.total > 0 && <span className="count">{waiting.data.total}</span>}
+        </button>
+      </div>
+      {view === 'access' ? <AccessRequests /> : <SubscriptionsTable grant={{}} />}
     </div>
   );
 }

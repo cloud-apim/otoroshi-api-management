@@ -1,6 +1,6 @@
 import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { Link, useQuery, useRouter } from '../../shared/router.jsx';
-import { Badge, Callout, Code, CopyButton, Empty, ErrorBox, Icon, Loader, Loading, Markdown, Seg, Select, useLoad } from '../../shared/ui.jsx';
+import { Badge, Callout, Code, CopyButton, Empty, ErrorBox, Field, Icon, Loader, Loading, Markdown, Modal, Seg, Select, TextArea, errorMessage, useLoad, useToast } from '../../shared/ui.jsx';
 import { ListToolbar, Pager, useLocalPaging } from '../../shared/lists.jsx';
 import { api, usePortal } from '../context.jsx';
 import { pickLang, useI18n, usePortalText } from '../i18n.jsx';
@@ -553,9 +553,15 @@ function OpenApiReference({ a }) {
 
 // ---------------------------------------------------------------- plans
 
-export function PlanCard({ plan, onSubscribe, user }) {
+export function PlanCard({ plan, onSubscribe, user, access = null, onAsk = null }) {
   const { t, lang } = useI18n();
   const { person } = usePortal();
+  // listed on request (the API or the plan): subscribing needs the access one of the teams of the reader obtained;
+  // out of self-service: the plan is asked for
+  const info = access?.plans?.[plan.id];
+  const onRequest = !!(plan.on_request || access?.on_request);
+  const withAccess = (info?.teams || []).some((x) => x.has);
+  const asked = (kind) => (access?.requests || []).some((r) => r.status === 'pending' && r.kind === kind && (kind === 'subscription' ? r.plan_id === plan.id : (r.plan_id || null) === (plan.on_request ? plan.id : null)));
   return (
     <div className="card pt-plan">
       <div className="card-body col gap-16" style={{ height: '100%' }}>
@@ -643,11 +649,32 @@ export function PlanCard({ plan, onSubscribe, user }) {
             </a>
           )}
         </div>
+        {onRequest && plan.subscribable && user && <div className="muted small">{t(withAccess ? 'access.has' : 'access.listed')}</div>}
         <div className="spacer" />
-        {plan.subscribable ? (
+        {plan.subscribable && onRequest && user && onAsk && !withAccess ? (
+          asked('access') ? (
+            <button className="btn" disabled>
+              {t('access.asked')}
+            </button>
+          ) : (
+            <button className="btn primary" onClick={() => onAsk(plan, 'access')}>
+              {t('access.ask')}
+            </button>
+          )
+        ) : plan.subscribable ? (
           <button className="btn primary" onClick={() => onSubscribe(plan)}>
             {user ? t('api.subscribe') : person ? t('api.joinToSubscribe') : t('api.signinToSubscribe')}
           </button>
+        ) : user && onAsk && plan.status === 'published' ? (
+          asked('subscription') ? (
+            <button className="btn" disabled>
+              {t('access.asked')}
+            </button>
+          ) : (
+            <button className="btn" onClick={() => onAsk(plan, 'subscription')}>
+              {t('access.askPlan')}
+            </button>
+          )
         ) : (
           <button className="btn" disabled>
             {t('plan.closed')}
@@ -686,6 +713,69 @@ function PublicCard({ a, compact = false }) {
   );
 }
 
+// asking, on behalf of one of the teams of the reader: the access to an API or a plan listed on request, or a
+// plan out of self-service for one of the applications of the team — with a message to the team of the API
+function AskModal({ a, plan, kind, access, onClose, onDone }) {
+  const { t } = useI18n();
+  const toast = useToast();
+  const target = kind === 'access' && plan?.on_request ? plan : null;
+  const info = target ? access?.plans?.[target.id] : access;
+  // the teams that may ask: for a plan, every team of the reader; for the access, those without it, not asking already
+  const candidates = kind === 'subscription' ? access?.teams || [] : (info?.teams || []).filter((x) => !x.has && !x.pending);
+  const [team, setTeam] = useState(candidates[0]?.id || '');
+  const [app, setApp] = useState('');
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+  const apps = useLoad(() => (kind === 'subscription' ? api.get('/applications') : Promise.resolve([])), [kind]);
+  const ofTeam = (apps.data || []).filter((x) => x.team_id === team);
+  const send = async () => {
+    setBusy(true);
+    try {
+      await api.post(`/apis/${a.id}/access-requests`, { team_id: team, plan_id: kind === 'subscription' ? plan.id : target?.id || null, kind, application_id: kind === 'subscription' ? app : undefined, message });
+      toast(t('access.sent'));
+      onDone();
+    } catch (e) {
+      toast(errorMessage(e), 'error');
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal
+      title={kind === 'subscription' ? t('access.askPlan.title', { plan: plan.name }) : target ? t('access.ask.plan', { plan: plan.name }) : t('access.ask.api', { api: a.name })}
+      onClose={onClose}
+      footer={
+        <>
+          <button className="btn" onClick={onClose}>
+            {t('common.cancel')}
+          </button>
+          <button className="btn primary" disabled={busy || !team || (kind === 'subscription' && !app)} onClick={send}>
+            {t('access.send')}
+          </button>
+        </>
+      }
+    >
+      <div className="col gap-12">
+        <p className="muted small">{kind === 'subscription' ? t('access.askPlan.what') : t('access.ask.what')}</p>
+        {candidates.length ? (
+          <Field label={t('access.team')}>
+            <Select value={team} onChange={(v) => { setTeam(v); setApp(''); }} options={candidates.map((x) => ({ value: x.id, label: x.personal ? t('apps.team.personal') : x.name }))} aria-label={t('access.team')} />
+          </Field>
+        ) : (
+          <Callout kind="info">{t('access.noTeam')}</Callout>
+        )}
+        {kind === 'subscription' && (
+          <Field label={t('access.application')}>
+            <Select value={app} onChange={setApp} options={[{ value: '', label: ofTeam.length ? t('access.application.choose') : t('access.application.none') }, ...ofTeam.map((x) => ({ value: x.id, label: x.name }))]} aria-label={t('access.application')} />
+          </Field>
+        )}
+        <Field label={t('access.message')} hint={t('access.message.hint')}>
+          <TextArea value={message} onChange={setMessage} rows={4} aria-label={t('access.message')} />
+        </Field>
+      </div>
+    </Modal>
+  );
+}
+
 function Plans({ a }) {
   const { t } = useI18n();
   const { user, person } = usePortal();
@@ -694,6 +784,9 @@ function Plans({ a }) {
   const wanted = params.get('subscribe');
   const page = useLocalPaging(a.plans, { prefix: 'pl', size: 25, text: (p) => `${p.name} ${p.description || ''} ${authLabel(p.auth_kind)} ${priceLabel(t, p.pricing, p.term)}` });
   const [plan, setPlan] = useState(null);
+  const [asking, setAsking] = useState(null);
+  // listed on request, out of self-service: where the teams of the reader stand
+  const access = useLoad(() => (user ? api.get(`/apis/${a.id}/access`).catch(() => null) : Promise.resolve(null)), [a.id, user?.id]);
   useEffect(() => {
     if (wanted && user) {
       const p = a.plans.find((x) => x.id === wanted);
@@ -723,11 +816,12 @@ function Plans({ a }) {
           <PublicCard a={a} />
         </div>
       )}
+      {a.on_request && <Callout kind="info">{t('access.apiListed')}</Callout>}
       <ListToolbar paging={page} placeholder={t('plan.search')} />
       {page.items.length ? (
         <div className="pt-plans">
           {page.items.map((p) => (
-            <PlanCard key={p.id} plan={p} user={user} onSubscribe={onSubscribe} />
+            <PlanCard key={p.id} plan={p} user={user} onSubscribe={onSubscribe} access={access.data} onAsk={(pl, kind) => setAsking({ plan: pl, kind })} />
           ))}
         </div>
       ) : (
@@ -751,6 +845,19 @@ function Plans({ a }) {
           onClose={() => {
             setPlan(null);
             if (wanted) setParams({ subscribe: null });
+          }}
+        />
+      )}
+    {asking && (
+        <AskModal
+          a={a}
+          plan={asking.plan}
+          kind={asking.kind}
+          access={access.data}
+          onClose={() => setAsking(null)}
+          onDone={() => {
+            setAsking(null);
+            access.reload();
           }}
         />
       )}

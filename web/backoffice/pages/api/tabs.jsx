@@ -11,6 +11,7 @@ import { CodeEditor, CodeView } from '../../../shared/code-editor.jsx';
 import { PluginForm, formFields } from './PluginForm.jsx';
 import { ListToolbar, Pager, useLocalPaging } from '../../../shared/lists.jsx';
 import { tr, Tr } from '../../../shared/i18n.jsx';
+import { ApiAccess } from '../AccessRequests.jsx';
 import { KeptFromGateway } from './Kept.jsx';
 import { domainAllowed } from '../../../shared/domains.js';
 import { PublicAccessCard, PublicBadge, ResourcePublic, usePluginEndpoints } from './public.jsx';
@@ -1019,11 +1020,18 @@ export function SettingsTab({ api, draft, setDraft, identity, setIdent, readOnly
               options={[
                 { value: 'public', label: tr('Public — anyone, including anonymous visitors') },
                 { value: 'authenticated', label: tr('Authenticated — signed-in members of the portal') },
+                { value: 'semi_public', label: tr('Listed, open on request — subscribing needs the access a team asks for') },
                 { value: 'restricted', label: tr('Restricted — by ACL tags') },
               ]}
             />
-            {identity.visibility === 'restricted' && <TagsInput value={identity.acl} onChange={(v) => setIdent({ acl: v })} placeholder={tr('user:jane@corp.com, team:<id>, role:producer')} />}
+            {['restricted', 'semi_public'].includes(identity.visibility) && <TagsInput value={identity.acl} onChange={(v) => setIdent({ acl: v })} placeholder={tr('user:jane@corp.com, team:<id>, role:producer')} />}
+            {identity.visibility === 'semi_public' && <div className="faint small">{tr('Its tags give the access too, without asking.')}</div>}
           </Setting>
+          {(identity.visibility === 'semi_public' || (draft.plans || []).some((p) => p.visibility === 'semi_public')) && (
+            <Setting label={tr('Teams with the access')} help={tr('the teams of the portal that asked for the access and obtained it, or were given it: their applications subscribe. Kept on the API, applied at once — the published version is not touched. Requests: Subscriptions › Requests for access.')}>
+              <ApiAccess api={api} plans={(draft.plans || []).filter((p) => p.visibility === 'semi_public')} readOnly={readOnly} />
+            </Setting>
+          )}
           {metaFields.length > 0 && (
             <Setting label={tr('Metadata')} help={tr("typed fields declared for the workspace's apis — never projected on the gateway")}>
               <MetadataForm fields={metaFields} values={identity.metadata} onChange={(v) => setIdent({ metadata: v })} disabled={readOnly} />
