@@ -9,6 +9,7 @@
 //   mise run video:teaser              (needs the stack with the demo data, chromium and ffmpeg)
 //   bun scripts/video/teaser.js --no-capture    (the frames again, from the captures already made)
 //   bun scripts/video/teaser.js --clips-only    (the clips taken again — after a change of the LLM —, the screens kept)
+//   bun scripts/video/teaser.js --clips=mcp     (only the clips named — ai, mcp, events —, the others kept)
 //
 // The chats answer with the LLM the demo gives them: the fake server of the stack, unless a real model was
 // put behind them (scripts/video/llm.js) — a real one makes better clips.
@@ -32,7 +33,9 @@ const ADMIN = { email: process.env.APIM_ADMIN_EMAIL || 'admin@otoroshi.io', pass
 const CAROL = { email: 'carol@shop.test', password: 'carol-password' };
 const WS = 'default';
 const capture = !process.argv.includes('--no-capture');
-const clipsOnly = process.argv.includes('--clips-only');
+const named = process.argv.find((a) => a.startsWith('--clips='))?.slice(8).split(',');
+const clipsOnly = process.argv.includes('--clips-only') || !!named;
+const wanted = (name) => !named || named.includes(name);
 
 // the screens: a page of 1440 × 900 drawn at 1.5; the clips: a page of 1100 × 760 drawn at 1.6, so that
 // their text stays readable in the windows of the teaser
@@ -105,9 +108,8 @@ async function stills(browser) {
   await still(page, 'console-ai');
 
   await begin(page, { portal: true });
-  // the portal of a workspace in its brand (the demo's showcase)
-  await go(page, `${BASE}/showcase/`);
-  await still(page, 'portal-themed');
+  await go(page, `${BASE}/${WS}/`);
+  await still(page, 'portal-home');
   await go(page, `${BASE}/${WS}/apis`);
   await still(page, 'portal-catalogue');
   const apps = await api(page, `/${WS}/front/api/applications`);
@@ -185,12 +187,12 @@ async function chat(page, rec, path, question, done = answered) {
 
 async function clips(browser) {
   const out = {};
-  out.ai = await clip(browser, 'ai', (page, rec) => chat(page, rec, 'assistant', 'Write a two-line tagline for an API that tracks parcels.'));
-  out.mcp = await clip(browser, 'mcp', (page, rec) => chat(page, rec, 'platform-tools', 'What is the weather like in Lyon', () => {
+  if (wanted('ai')) out.ai = await clip(browser, 'ai', (page, rec) => chat(page, rec, 'assistant', 'Write a two-line tagline for an API that tracks parcels.'));
+  if (wanted('mcp')) out.mcp = await clip(browser, 'mcp', (page, rec) => chat(page, rec, 'platform-tools', 'What is the weather like in Lyon', () => {
       const box = document.querySelector('.pt-chat-messages');
       return !!box && !!box.querySelector('.pt-chat-msg.assistant') && !box.querySelector('.spinner') && !!document.querySelector('.pt-app-host iframe');
     }));
-  out.events = await clip(browser, 'events', async (page, rec) => {
+  if (wanted('events')) out.events = await clip(browser, 'events', async (page, rec) => {
     await go(page, `${BASE}/${WS}/apis/shop-events/try`);
     await withSubscription(page);
     await toTop(page, 'Try a channel');
@@ -224,8 +226,8 @@ try {
   if (capture) {
     console.log('captures');
     if (!clipsOnly) await stills(browser);
-    const lengths = await clips(browser);
-    await writeFile(join(ASSETS, 'clips.json'), JSON.stringify(lengths));
+    const before = existsSync(join(ASSETS, 'clips.json')) ? JSON.parse(readFileSync(join(ASSETS, 'clips.json'), 'utf8')) : {};
+    await writeFile(join(ASSETS, 'clips.json'), JSON.stringify({ ...before, ...(await clips(browser)) }));
   }
   // the clips, played within their scene: sped up when they are longer than it
   const lengths = JSON.parse(readFileSync(join(ASSETS, 'clips.json'), 'utf8'));
@@ -260,7 +262,7 @@ console.log('music and video');
 const music = join(WORK, 'teaser.wav');
 await writeFile(music, wav(compose()));
 const file = join(OUT, 'teaser.mp4');
-await ffmpeg(['-framerate', String(FPS), '-i', join(WORK, 'frames', '%05d.jpg'), '-i', music, '-c:v', 'libx264', '-preset', 'slow', '-crf', '21', '-pix_fmt', 'yuv420p', '-af', 'loudnorm=I=-16:TP=-1.5:LRA=7', '-c:a', 'aac', '-b:a', '160k', '-shortest', '-movflags', '+faststart', file]);
+await ffmpeg(['-framerate', String(FPS), '-i', join(WORK, 'frames', '%05d.jpg'), '-i', music, '-c:v', 'libx264', '-preset', 'slower', '-crf', '25', '-x264-params', 'aq-mode=3', '-pix_fmt', 'yuv420p', '-af', 'loudnorm=I=-16:TP=-1.5:LRA=7', '-c:a', 'aac', '-b:a', '160k', '-shortest', '-movflags', '+faststart', file]);
 // its poster: the logo
 await ffmpeg(['-ss', '3.4', '-i', file, '-frames:v', '1', '-q:v', '3', join(OUT, 'teaser.jpg')]);
 console.log(file);
