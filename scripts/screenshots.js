@@ -1300,6 +1300,45 @@ chapter('portal-dark', async (page) => {
   await page.evaluate(() => localStorage.setItem('apim.theme', 'light'));
 });
 
+// the two portals of examples/portals (scripts/demo-portals.js): as far as a design goes, themed and as templates.
+// Their motion stilled — the float of an illustration, the stars of a script —, so that a screen is the same twice
+chapter('portal-gallery', async (page) => {
+  await beginPortal(page);
+  await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+  const look = (theme, lang) =>
+    page.evaluate(
+      (theme, lang) => {
+        localStorage.setItem('apim.theme', theme);
+        localStorage.setItem('apim.portal.lang', lang);
+      },
+      theme,
+      lang
+    );
+  try {
+    await look('light', 'en');
+    await go(page, '/bramble/');
+    await shot(page, 'portal-gallery-bramble-home', 'Bramble & Bay, a themed portal — its fonts, its illustration, a home of blocks styled one by one');
+    await go(page, '/bramble/apis/products/plans');
+    await shot(page, 'portal-gallery-bramble-plans', 'Bramble & Bay — the plans of an API, the one most chosen drawn so, in the language of the page', { full: false });
+    await look('dark', 'fr');
+    await go(page, '/bramble/');
+    await shot(page, 'portal-gallery-bramble-dark', 'Bramble & Bay — its dark theme, in French', { full: false });
+    await go(page, '/kosmora/');
+    await shot(page, 'portal-gallery-kosmora-home', 'Kosmora, a portal written as templates — classes on its elements, columns as layouts, a script drawing its stars');
+    await go(page, '/kosmora/apis/imagery');
+    await shot(page, 'portal-gallery-kosmora-api', 'Kosmora — the overview of an API, one template that varies with the API it shows', { full: false });
+    await look('dark', 'en');
+    await go(page, '/kosmora/pages/pricing');
+    await shot(page, 'portal-gallery-kosmora-pricing', 'Kosmora — a page of pricing: the live plans of three APIs, a table, questions', { full: false });
+    await look('light', 'en');
+    await go(page, '/kosmora/pages/use-cases');
+    await shot(page, 'portal-gallery-kosmora-light', 'Kosmora — its light theme', { full: false });
+  } finally {
+    await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]);
+    await look('light', 'en');
+  }
+});
+
 // the documentation page listing every screen, generated with the screenshots so they never drift
 function galleryPage(list) {
   const section = (prefix) =>
@@ -1319,8 +1358,8 @@ description: Every screen of the console and of the developer portal, captured f
 
 Every screen of the console and of the developer portal, captured from a running installation with
 demo data (the Books, Petstore, Weather and Geocoding apis; an AI inference API, an MCP server and an
-event broker proxy served by the extensions of the gateway; and the Weather Co workspace for the design
-of a portal). Regenerate them with
+event broker proxy served by the extensions of the gateway; the Weather Co workspace for the design
+of a portal, and the two portals of the examples, Bramble & Bay and Kosmora). Regenerate them with
 \`bun run screenshots\` after a change of the interface — the chapters it shows only
 (\`bun run screenshots console-audit\`, \`bun run screenshots portal-mcp-*\`): a screen that did not change keeps
 its file.
