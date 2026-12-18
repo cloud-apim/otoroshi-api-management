@@ -296,12 +296,18 @@ The notes of each release: the section of a version is the body of its GitHub re
   request, the decision endpoints and the links of the validators; the hand-overs of the APIs; the
   conversations left with the former team of their API given to its team; the image of an API, its name and its
   description by language; the name of an announcement; the steps of a request to join a portal, and the links of
-  its validators; the time zone of a workspace, the monthly emails of its reports.
+  its validators; the time zone of a workspace, the monthly emails of its reports; what the consumers of a
+  subscription were told of its keys and of its quotas, the next secret of a key that rotates.
 - **A request to join a portal now expires** after the days of the portal (30 by default; Settings › New members),
   the review of its administrators included; the requests waiting at the upgrade keep no deadline. Accepting or
   rejecting a request in steps (`POST …/membership-requests/<id>/accept|reject`) decides the step it waits at: the
   request answers still `pending` while a step follows.
-- **`POST …/apply` answers a line a document, its `kind` said** (`Api`, `Workspace`, `Announcement`, `Portal`), the
+- **The consumers are told before it counts, from the upgrade on**: every plan warns at 80 and 100 % of its quotas
+  and budgets, and the plans whose keys expire 7 and 1 days before — by email too when the workspace sends these
+  kinds (`credential.expiring`, `credential.rotating`, `subscription.quota`). Empty the shares of a plan (**Tell as a
+  quota is spent**) to keep its consumers from being told.
+- **`POST …/apply` answers a line a document, its `kind` said** (`Api`, `Workspace`, `Dictionary`, `SharedResource`,
+  `PolicyGroup`, `Announcement`, `Portal`), the
   lines of the APIs as before. The preview of a remote catalog counts as ignored only the documents of a kind it does
   not take.
 - **The CRD `Api` takes a name and a description by language and an image** (`spec.name`, `spec.description`,
