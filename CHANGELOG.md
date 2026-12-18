@@ -136,12 +136,17 @@ The notes of each release: the section of a version is the body of its GitHub re
 - **The request examples of the API reference readable again**, in the light theme of the portal: Scalar
   draws them in a dark card, which a style of the portal painted white — the URL and the headers of the
   example all but invisible.
-- **An API given to another team takes its conversations with it.** The conversations about an API, and
-  about its subscriptions, stayed with the team it had when they were opened: the team that took it never saw
-  them, the one it left still did, and was told of their messages. They now follow the API — to the
-  administrators of the workspace when it is given to none —, both teams are told (`api.move`, by email when
-  the workspace sends it), and the audit trail records it (`api.move`). `otoroshi-apim apis team <ws> <api>
-  <team> | --none` gives an API to a team from the command line.
+- **The team of an API: changed, or handed over and accepted; every version with it.** A producer changes the
+  team of an API to one of their own teams only, an administrator to any — and taking its team away is the
+  administrators' only, every producer editing an API of no team. To give it to a team one is not in, one
+  **hands it over**: the owners of that team accept or decline it from the page of the API, which stays
+  where it is meanwhile (`POST …/apis/<api>/transfer`, `…/transfer/{accept,decline}`, `otoroshi-apim apis
+  transfer`). The versions of an API keep one team: a change takes them all, a new version takes theirs.
+  What the team answers for now goes with the API: the conversations about it and about its subscriptions
+  — they stayed with the team it had when they were opened, the team that took it never saw them —, and the
+  application of its test key. Both teams are told (`api.move`, `api.transfer.request`,
+  `api.transfer.decline`, by email when the workspace sends them), the audit trail records it.
+  `otoroshi-apim apis team <ws> <api> <team> | --none` changes it from the command line.
 - **The product on video**, in the documentation: the tutorial filmed and captioned, end to end — an API
   exposed from the console, subscribed to on the portal, called through the gateway, its traffic seen from
   both sides —, and a teaser of 30 seconds — the console, the portal, the AI APIs, the MCP servers and the
@@ -167,8 +172,14 @@ The notes of each release: the section of a version is the body of its GitHub re
   before say none of it); the expression of a field computed; the language of a person, the values of a
   notification; the teams that obtained the access to an API and the requests for access; the testers of
   an API; when a member joined a team (the members of before joined at the upgrade); the steps of a
-  request, the decision endpoints and the links of the validators; the conversations left with the former
-  team of their API given to its team.
+  request, the decision endpoints and the links of the validators; the hand-overs of the APIs; the
+  conversations left with the former team of their API given to its team.
+- **The versions of an API keep one team**: at the upgrade, the versions of an API that had different teams
+  take the team of the most recent one — audited (`api.move`, by `system`). A version created with another
+  team than the others is refused.
+- **A producer no longer gives an API to a team they are not in, nor to none** (`403`): they hand it over
+  (`POST …/apis/<api>/transfer`), or an administrator changes it. In the console, the owning team is no
+  longer saved with the draft: **Settings › Owning team** changes it at once.
 - **The custom resource `Api` takes `visibility: semi_public`**: apply its definition again — `kubectl
   apply -f deploy/helm/otoroshi-api-management/crds/` (Helm does not update a CRD it installed), or with
   `deploy/kubernetes`.

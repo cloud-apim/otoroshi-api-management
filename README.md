@@ -37,7 +37,8 @@ Two faces of one thing, plus the two services that carry them:
   or a studio wrote for them; HTTP APIs, and the APIs the extensions of the gateway serve: AI
   inference APIs, MCP servers, event broker APIs —;
   publish immutable snapshots and deploy them; review subscriptions — or validate them in ordered steps:
-  the team, external validators by email, third-party systems over HTTP —; announce what changes; watch
+  the team, external validators by email, third-party systems over HTTP —; announce what changes; hand an
+  API over to another team, which accepts it; watch
   usage, by API, plan, application or endpoint; a plan may be free or sold through Stripe, and give
   its subscriptions a term — a trial of 15 days, a year paid once, renewed from the portal;
 - **a developer portal** per workspace (`/<workspace>/`) — consumers browse the catalogue, read the

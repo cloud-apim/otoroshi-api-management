@@ -273,6 +273,7 @@ A version is a **new API**, pre-filled from the previous one: its own routes, pl
 documentation and lifecycle. No plan is shared between versions — the new version gets fresh plan
 ids, in `staging`. Subscriptions do not follow; they are [transferred](./applications-and-subscriptions.mdx#transfer)
 to an equivalent plan of the new version, keeping their key.
+Its team is the one of the others: the versions of an API keep [one team](./workspaces-teams-users.mdx#the-team-of-an-api).
 
 ```bash
 curl -X POST http://localhost:9000/api/workspaces/default/apis/books/versions \
