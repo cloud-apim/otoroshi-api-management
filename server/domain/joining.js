@@ -118,7 +118,8 @@ export async function joinState(ws, user, role) {
   if (!user) return null;
   if (role) return { status: 'member' };
   const last = await lastRequest(ws.id, user.id);
-  if (!last || last.status === 'accepted') return { status: 'none' };
+  // accepted (and no longer a member), or withdrawn: they may ask
+  if (!last || ['accepted', 'withdrawn'].includes(last.status)) return { status: 'none', ...(last?.status === 'withdrawn' ? { withdrawn_at: last.decided_at, request: { answers: last.answers, motivation: last.motivation } } : {}) };
   const out = { status: last.status, request: { id: last.id, created_at: last.created_at, answers: last.answers, motivation: last.motivation, process: last.status === 'pending' ? workflow.consumerProcess(last.process) : null } };
   if (last.status === 'rejected') Object.assign(out, { message: last.message, decided_at: last.decided_at, blocked: last.blocked, retry_at: last.blocked ? null : last.retry_at });
   return out;
@@ -171,9 +172,43 @@ export async function join(ctx, ws, user, { via = 'portal', recordedVia = null, 
   return joinState(ws, user, null);
 }
 
+// ---------------------------------------------------------------- the person, while their request waits
+
+async function waiting(ws, user) {
+  const last = await lastRequest(ws.id, user.id);
+  if (!last || last.status !== 'pending') throw badRequest('no request of yours to join this portal waits');
+  return last;
+}
+
+// withdrawn: not a refusal — they ask again when they want
+export async function withdrawRequest(ctx, ws, user) {
+  const r = await waiting(ws, user);
+  const [row] = await db`update membership_requests set status = 'withdrawn', decided_by = ${user.email}, decided_at = now(), retry_at = null
+    where id = ${r.id} and status = 'pending' returning id`;
+  if (!row) throw badRequest('this request was decided meanwhile');
+  if (r.process) await workflow.closeLinks(await workflow.loadRequest('membership', r.id));
+  await audit({ ...ctx, user }, { action: 'membership.withdraw', workspaceId: ws.id, entityKind: 'membership_request', entityId: r.id, summary: `${user.email} withdrew their request to join the portal` });
+  return joinState(ws, user, null);
+}
+
+// their answers changed, checked again: the decisions taken were on others — the review starts over at its first step,
+// the administrators told
+export async function changeAnswers(ctx, ws, user, { answers = {}, motivation = '' } = {}) {
+  const r = await waiting(ws, user);
+  const given = await checkAnswers(ws, { answers, motivation });
+  await db`update membership_requests set answers = ${given.answers}, motivation = ${given.motivation} where id = ${r.id} and status = 'pending'`;
+  const actx = { ...ctx, user };
+  await audit(actx, { action: 'membership.change', workspaceId: ws.id, entityKind: 'membership_request', entityId: r.id, summary: `${user.email} changed their answers` });
+  const req = await workflow.loadRequest('membership', r.id);
+  const restarted = req.process && !(req.process.at === 0 && req.process.states[0]?.status === 'queued');
+  if (restarted) await workflow.restart(actx, req, 'the answers changed');
+  await notifyAdmins(ws, { kind: 'membership.change', values: { person: user.name || user.email, email: user.email, restarted: !!restarted }, link: `/portal/users?view=requests&request=${r.id}`, data: { request_id: r.id } });
+  return joinState(ws, user, null);
+}
+
 // ---------------------------------------------------------------- the review, by an administrator
 
-const VIEWS = ['pending', 'accepted', 'rejected'];
+const VIEWS = ['pending', 'accepted', 'rejected', 'withdrawn'];
 
 const view = (r) => ({
   id: r.id,

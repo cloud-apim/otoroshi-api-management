@@ -346,7 +346,7 @@ function PortalTeamList() {
 
 // ---------------------------------------------------------------- the requests to join, a member
 
-const REQUEST_STATUS = { pending: 'pending', accepted: 'active', rejected: 'rejected' };
+const REQUEST_STATUS = { pending: 'pending', accepted: 'active', rejected: 'rejected', withdrawn: 'closed' };
 const requestBadge = (r) => <StatusBadge status={REQUEST_STATUS[r.status] || r.status} label={r.status === 'rejected' && r.blocked ? tr('rejected for good') : tr(r.status)} />;
 
 // the people who ask to join the portal: searched and paged on the server, the waiting ones first
@@ -367,6 +367,7 @@ function RequestList() {
             { value: 'pending', label: tr('Waiting') },
             { value: 'accepted', label: tr('Accepted') },
             { value: 'rejected', label: tr('Rejected') },
+            { value: 'withdrawn', label: tr('Withdrawn') },
             { value: '', label: tr('All requests') },
           ]}
           aria-label={tr('filter by status')}

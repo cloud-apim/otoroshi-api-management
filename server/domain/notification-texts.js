@@ -62,6 +62,7 @@ const en = {
   'membership.request': (v) => ({ title: `${v.person} asks to join the portal`, body: v.motivation || v.email || '' }),
   'membership.step': (v) => ({ title: `Your request to join ${v.workspace}: ${v.step} accepted`, body: `It now waits for ${v.next}.${v.message ? ` ${v.message}` : ''}` }),
   'membership.step.failed': (v) => ({ title: `${v.person} asks to join the portal: ${v.step} failed`, body: `${v.error}. Run the step again, or decide in its place.` }),
+  'membership.change': (v) => ({ title: `${v.person} changed the answers of their request to join`, body: v.restarted ? 'The review of their request starts over at its first step.' : 'Their request waits for the review, as before.' }),
   'membership.accept': (v) => ({ title: `Welcome to the portal of ${v.workspace}`, body: v.message || 'Your request to join was accepted: you can now create applications and subscribe to the APIs.' }),
   'membership.reject': (v) => ({
     title: `Your request to join the portal of ${v.workspace} was declined`,
@@ -142,6 +143,7 @@ const fr = {
   'membership.request': (v) => ({ title: `${v.person} demande à rejoindre le portail`, body: v.motivation || v.email || '' }),
   'membership.step': (v) => ({ title: `Votre demande pour rejoindre ${v.workspace} : ${v.step} a accepté`, body: `Elle attend maintenant ${v.next}.${v.message ? ` ${v.message}` : ''}` }),
   'membership.step.failed': (v) => ({ title: `${v.person} demande à rejoindre le portail : ${v.step} a échoué`, body: `${v.error}. Relancez l’étape, ou décidez à sa place.` }),
+  'membership.change': (v) => ({ title: `${v.person} a modifié les réponses de sa demande d’adhésion`, body: v.restarted ? 'La revue de sa demande reprend à sa première étape.' : 'Sa demande attend la revue, comme avant.' }),
   'membership.accept': (v) => ({ title: `Bienvenue sur le portail de ${v.workspace}`, body: v.message || 'Votre demande a été acceptée : vous pouvez créer des applications et souscrire aux API.' }),
   'membership.reject': (v) => ({
     title: `Votre demande pour rejoindre le portail de ${v.workspace} a été refusée`,

@@ -217,4 +217,44 @@ describe('joining a portal in steps', () => {
     expect(next.process.states[0].status).toBe('waiting');
     expect((await ok('GET', ws(`/membership-requests/${next.id}`))).process.steps).toHaveLength(1);
   });
+
+  test('the person changes their answers — the review starts over —, or withdraws the request and asks again', async () => {
+    await ok('PUT', ws(), { portal: { joining: { approval: true, motivation: { enabled: true }, steps: [{ kind: 'email', name: 'Partners', emails: [PARTNERS] }, { kind: 'review' }] } } });
+    await signup('fay');
+    await drain();
+    const first = tokenIn(await mailTo(PARTNERS));
+    await front(null, 'POST', `/validations/${first}`, { decision: 'accept' });
+    let r = await requestOf('fay');
+    expect([r.process.at, r.process.states[0].status]).toEqual([1, 'accepted']);
+    // new answers: what the partner accepted changed — the review starts over at its first step, the same deadline
+    const changed = await front('fay', 'PUT', '/join', { answers: { organisation: 'fay & sons' }, motivation: 'to build more' });
+    expect(changed.status).toBe(200);
+    expect(changed.body).toMatchObject({ status: 'pending', request: { answers: { organisation: 'fay & sons' }, motivation: 'to build more', process: { at: 0 } } });
+    const after = await requestOf('fay');
+    // (its first step starts again at once, or from the queue)
+    expect([after.id, after.process.at, after.process.states[1].status, after.process.expires_at]).toEqual([r.id, 0, 'queued', r.process.expires_at]);
+    expect(['queued', 'waiting']).toContain(after.process.states[0].status);
+    expect(after.process.history).toMatchObject([{ reason: 'the answers changed', was_at: 1, states: [{ status: 'accepted' }, { status: 'waiting' }] }]);
+    // answers checked as at the first time
+    expect((await front('fay', 'PUT', '/join', { answers: {} })).status).toBe(400);
+    // the partner asked again, with a new link
+    await drain();
+    const second = tokenIn(await mailTo(PARTNERS));
+    expect(second).not.toBe(first);
+    expect((await front(null, 'GET', `/validations/${second}`)).body.answers).toEqual([{ label: 'Organisation', value: 'fay & sons' }]);
+    const actions = (await db`select action from audit_events where workspace_id = ${ids.ws} and entity_id = ${r.id} order by at`).map((x) => x.action);
+    expect(actions).toContain('membership.change');
+    expect(actions).toContain('membership.step.restart');
+    // withdrawn: not a refusal — its links used up, a new request at once
+    const gone = await front('fay', 'DELETE', '/join');
+    expect(gone.body).toMatchObject({ status: 'none', withdrawn_at: expect.any(String) });
+    expect((await requestOf('fay')).status).toBe('withdrawn');
+    expect((await front(null, 'GET', `/validations/${second}`)).status).toBe(404);
+    expect((await front('fay', 'DELETE', '/join')).status).toBe(400);
+    expect((await front('fay', 'PUT', '/join', { answers: { organisation: 'x' } })).status).toBe(400);
+    expect((await ok('GET', ws('/membership-requests?status=withdrawn'))).items.map((x) => x.email)).toContain(email('fay'));
+    const again = await front('fay', 'POST', '/join', { answers: { organisation: 'fay & sons' }, motivation: 'again' });
+    expect(again.body.status).toBe('pending');
+    expect((await requestOf('fay')).id).not.toBe(r.id);
+  });
 });

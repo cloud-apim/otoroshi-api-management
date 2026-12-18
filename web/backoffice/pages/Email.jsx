@@ -58,6 +58,7 @@ export const KIND_LABELS = () => ({
   'validation.ask': tr('a request to decide, to an external validator'),
   'membership.step': tr('a step of the review of a request to join passed'),
   'membership.step.failed': tr('a step of the review of a request to join failed'),
+  'membership.change': tr('a person who changed the answers of their request to join'),
   'membership.ask': tr('a request to join to decide, to an external validator'),
   'application.move': tr('an application moved to another team'),
   'api.move': tr('an API given to another team, or to none'),

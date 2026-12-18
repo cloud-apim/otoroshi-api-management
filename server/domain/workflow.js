@@ -396,6 +396,24 @@ export async function retryStep(ctx, req) {
   return reload(req);
 }
 
+// the review started over at its first step — what it was decided on changed —: the same steps, the same deadline, the
+// links of the steps used up, what each step said kept in its history
+export async function restart(ctx, req, reason) {
+  if (req.status !== 'pending' || !req.process) return req;
+  const p = req.process;
+  if (p.at === 0 && p.states[0]?.status === 'queued') return req;
+  const next = { steps: p.steps, at: 0, states: p.steps.map(() => ({ status: 'queued' })), expires_at: p.expires_at, history: [...(p.history || []), { at: now(), reason, was_at: p.at, states: p.states }] };
+  const saved = await save(req, next);
+  if (!saved) throw conflict('the request moved on meanwhile: read it again');
+  await voidLinks(req);
+  await auditStep(ctx, req, 'restart', `the review starts over at its first step: ${reason}`);
+  await beginNow(saved);
+  return reload(req);
+}
+
+// a request closed by whoever made it: the links of its steps used up
+export const closeLinks = (req) => voidLinks(req);
+
 // ---------------------------------------------------------------- the links: an external validator, a call back
 
 async function linkOf(token, kind) {

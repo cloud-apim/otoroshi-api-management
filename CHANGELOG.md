@@ -188,6 +188,10 @@ The notes of each release: the section of a version is the body of its GitHub re
   title; a text of its own in the footer, Markdown per language, instead of the © line; in the mode templates, the
   footer written as a template (`templates.footer`, `{% $year %}`); and *Powered by* shown or not
   (`footer.poweredBy`). Console: Developer portal › Navigation, › Templates.
+- **A person withdraws their request to join a portal, or changes its answers**, from **Join**: withdrawn, it is
+  closed — not a refusal, they ask again whenever they want —; with new answers, checked again, the review starts
+  over at its first step when a step already decided, the same steps and deadline, the administrators told
+  (`DELETE`, `PUT …/front/api/join`; the console lists the withdrawn requests).
 - **One PostgreSQL database for both** (#27): the application and the analytics in two schemas of one database,
   for the platforms that give one database per application. `APIM_ANALYTICS_DATABASE_URL` is optional — without
   it, the analytics go to the schema `analytics` of the application database —, and `APIM_DATABASE_SCHEMA`,

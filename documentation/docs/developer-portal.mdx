@@ -251,7 +251,15 @@ page of the portal tells them where they stand, and **Join** shows their request
 The same goes for a person signed in who is not a member — a member of another portal of the
 installation, for instance.
 
-They cannot ask again while their request waits.
+They cannot ask again while their request waits — but they **change their answers**, or **withdraw** it, from
+**Join**:
+
+- **changed answers** are checked as at the first time; when a step of the review already decided, the review
+  **starts over at its first step** — the decisions were taken on other answers —, with the same steps and the same
+  deadline; what the steps said before is kept with the request, and the administrators are told
+  (`membership.change`);
+- **withdrawn**, the request is closed — not a refusal: they ask again whenever they want (`membership.withdraw`).
+  The administrators find it among the withdrawn requests.
 
 ### The review
 

@@ -2,7 +2,7 @@
 // motivation —, the request that waits for an administrator, the answer once given.
 import React, { useEffect, useState } from 'react';
 import { Link, useQuery, useRouter } from '../../shared/router.jsx';
-import { Callout, Field, Loading, TextArea, errorMessage } from '../../shared/ui.jsx';
+import { Callout, Field, Loading, TextArea, errorMessage, useConfirm } from '../../shared/ui.jsx';
 import { MetadataForm, MetadataView } from '../../shared/metadata.jsx';
 import { api, usePortal } from '../context.jsx';
 import { pickLang, useI18n } from '../i18n.jsx';
@@ -59,6 +59,9 @@ export function Join() {
   const [motivation, setMotivation] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
+  // the request that waits: its answers changed, or withdrawn
+  const [editing, setEditing] = useState(false);
+  const confirm = useConfirm();
   useEffect(() => {
     if (user) navigate(safeNext(next), { replace: true });
   }, [user]);
@@ -94,11 +97,34 @@ export function Join() {
 
   const retryAt = state?.status === 'rejected' && !state.blocked && state.retry_at ? new Date(state.retry_at) : null;
   const canAsk = !state || state.status === 'none' || (state.status === 'rejected' && !state.blocked && (!retryAt || retryAt <= new Date()));
+  const withdraw = async () => {
+    if (!(await confirm({ title: t('join.withdraw'), message: t('join.withdraw.confirm'), danger: true, confirmLabel: t('join.withdraw') }))) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await api.del('/join');
+      setEditing(false);
+      reloadForm();
+    } catch (err) {
+      setError(err);
+    } finally {
+      setBusy(false);
+    }
+  };
   const submit = async (e) => {
     e.preventDefault();
     setBusy(true);
     setError(null);
     try {
+      // the request that waits: its answers changed — the review starting over —; otherwise, a request
+      if (editing) {
+        await api.put('/join', { answers: values, motivation: text });
+        setEditing(false);
+        setAnswers(null);
+        setMotivation(null);
+        reloadForm();
+        return;
+      }
       const r = await api.post('/join', { answers: values, motivation: text });
       await reload();
       if (r.status === 'member') navigate(safeNext(next));
@@ -133,12 +159,42 @@ export function Join() {
                   </div>
                 )}
               </Callout>
-              <Answers form={form} request={state.request} />
-              <Link to="/apis" className="btn">
-                {t('home.browse')}
-              </Link>
+              {editing ? (
+                <form className="col gap-16" onSubmit={submit}>
+                  <JoinQuestions form={form} answers={values} setAnswers={setAnswers} motivation={text} setMotivation={setMotivation} />
+                  {state.request?.process && <p className="muted small" style={{ margin: 0 }}>{t('join.change.restart')}</p>}
+                  {error && <Callout kind="negative">{errorMessage(error)}</Callout>}
+                  <div className="row gap-6">
+                    <button className="btn primary" type="submit" disabled={busy || !answered(form, values, text)}>
+                      {busy ? <span className="spinner" /> : t('join.change.save')}
+                    </button>
+                    <button className="btn" type="button" onClick={() => (setEditing(false), setAnswers(null), setMotivation(null))}>
+                      {t('common.cancel')}
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <>
+                  <Answers form={form} request={state.request} />
+                  {error && <Callout kind="negative">{errorMessage(error)}</Callout>}
+                  <div className="row gap-6 wrap">
+                    {(form.fields.length > 0 || form.motivation?.enabled) && (
+                      <button className="btn" disabled={busy} onClick={() => setEditing(true)}>
+                        {t('join.change')}
+                      </button>
+                    )}
+                    <button className="btn danger" disabled={busy} onClick={withdraw}>
+                      {t('join.withdraw')}
+                    </button>
+                    <Link to="/apis" className="btn ghost">
+                      {t('home.browse')}
+                    </Link>
+                  </div>
+                </>
+              )}
             </>
           )}
+          {state?.status === 'none' && state.withdrawn_at && <Callout kind="info">{t('join.withdrawn', { date: day(state.withdrawn_at, lang) })}</Callout>}
           {state?.status === 'rejected' && (
             <Callout kind={state.blocked ? 'negative' : 'warning'} title={t('join.rejected.title')}>
               {state.message && <p style={{ whiteSpace: 'pre-wrap', margin: '0 0 6px' }}>{state.message}</p>}

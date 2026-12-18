@@ -313,6 +313,17 @@ r.post('/join', async ({ ctx, body }) => {
   return joining.join(ctx, ctx.workspace, ctx.user, { via: 'portal', recordedVia: idp ? 'oidc' : 'portal', answers: body?.answers, motivation: body?.motivation });
 });
 
+// the person whose request waits: they withdraw it — they ask again when they want —, or change their answers — the
+// review starting over at its first step
+r.delete('/join', async ({ ctx }) => {
+  requireSignedIn(ctx);
+  return joining.withdrawRequest(ctx, ctx.workspace, ctx.user);
+});
+r.put('/join', async ({ ctx, body }) => {
+  requireSignedIn(ctx);
+  return joining.changeAnswers(ctx, ctx.workspace, ctx.user, { answers: body?.answers, motivation: body?.motivation });
+});
+
 // the typed fields the portal asks: the request form of a subscription, the application fields
 // the typed fields the portal asks: the request form of a subscription, the application fields. Given
 // an api and a plan, the request form is the plan's: the fields of the workspace, of the api and of

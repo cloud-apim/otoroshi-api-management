@@ -51,6 +51,8 @@ export function ProcessSteps({ sub, busy, onRetry, kind = 'subscription' }) {
         })}
       </ol>
       {sub.status === 'pending' && p.expires_at && <div className="faint small">{tr('The request expires on {0} if it is not decided.', [fmtDate(p.expires_at)])}</div>}
+      {/* started over: what it was decided on changed — what the steps said before is kept */}
+      {p.history?.length > 0 && <div className="faint small">{tr('The review started over at its first step on {0}: {1}.', [fmtDate(p.history.at(-1).at), tr(p.history.at(-1).reason)])}</div>}
       {sub.status === 'pending' && current.kind !== 'review' && (
         <div className="row gap-8 wrap">
           <button className="btn sm" disabled={busy} onClick={onRetry}>
