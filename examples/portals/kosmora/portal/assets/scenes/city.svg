@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="480" height="300">
+  <title>A city seen from orbit, new buildings found</title>
+  <rect width="480" height="300" fill="#3a3f4a"/>
+  <g fill="#5a606d">
+    <rect x="12" y="12" width="70" height="50"/><rect x="92" y="12" width="56" height="50"/><rect x="158" y="12" width="80" height="50"/>
+    <rect x="12" y="72" width="70" height="60"/><rect x="92" y="72" width="56" height="60"/>
+    <rect x="12" y="142" width="136" height="46"/><rect x="12" y="198" width="60" height="90"/><rect x="82" y="198" width="66" height="40"/>
+    <rect x="300" y="12" width="70" height="50"/><rect x="380" y="12" width="88" height="50"/><rect x="300" y="72" width="168" height="40"/>
+    <rect x="300" y="122" width="80" height="66"/><rect x="390" y="122" width="78" height="66"/>
+    <rect x="300" y="198" width="60" height="90"/><rect x="370" y="198" width="98" height="90"/>
+  </g>
+  <g fill="#6d7482">
+    <rect x="20" y="20" width="24" height="16"/><rect x="100" y="20" width="18" height="22"/><rect x="170" y="22" width="30" height="16"/>
+    <rect x="310" y="20" width="22" height="20"/><rect x="392" y="22" width="40" height="14"/><rect x="310" y="132" width="26" height="22"/>
+  </g>
+  <rect x="158" y="72" width="80" height="116" fill="#4f7a48"/>
+  <g fill="#6a9a5e"><circle cx="180" cy="100" r="10"/><circle cx="214" cy="120" r="12"/><circle cx="190" cy="160" r="9"/></g>
+  <path d="M248 0 C 240 80, 268 140, 252 200 C 240 250, 262 280, 258 300 L 286 300 C 290 270, 268 240, 280 200 C 296 140, 268 80, 276 0 Z" fill="#2f6f9a"/>
+  <path d="M248 150 H286" stroke="#c9ccd3" stroke-width="5"/>
+  <g stroke="#c9ccd3" stroke-opacity=".5" stroke-width="2"><path d="M0 67 H248 M0 193 H248 M286 117 H480 M286 193 H480 M87 0 V300 M153 0 V300 M375 0 V300"/></g>
+  <g fill="#e2c37a"><rect x="96" y="204" width="20" height="14"/><rect x="122" y="208" width="18" height="12"/><rect x="104" y="222" width="22" height="12"/></g>
+  <rect x="88" y="198" width="60" height="42" fill="none" stroke="#f472b6" stroke-width="2"/>
+  <rect x="88" y="178" width="96" height="20" fill="#f472b6"/>
+  <text x="94" y="192" font-family="monospace" font-size="12" font-weight="700" fill="#3b0a24">+3 BUILDINGS</text>
+  <rect width="480" height="300" fill="none" stroke="#000" stroke-opacity=".2"/>
+</svg>

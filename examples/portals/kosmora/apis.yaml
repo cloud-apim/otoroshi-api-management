@@ -1,0 +1,392 @@
+# Kosmora — a fictional company of Earth observation, and the APIs of its developer portal.
+# Five API documents in one file: `otoroshi-apim apply kosmora -f apis.yaml --publish --deploy`.
+# Their backend is the echo server of the development stack (echo:8080): it answers every call with
+# what it received. On another installation, point the targets at a backend of yours.
+apiVersion: otoroshi-apim.io/v1
+kind: Api
+metadata:
+  name: imagery
+spec:
+  version: 2.0.0
+  name: Imagery
+  description: Fourteen years of scenes of the whole planet, down to 30 cm — searched by place and time, streamed as tiles.
+  team: Imagery team
+  tags: [archive, tiles, 30cm]
+  visibility: public
+  draft:
+    entrypoint: { domain: kosmora-imagery.oto.tools, contextPath: /v2 }
+    backends:
+      - { id: backend_echo, name: echo, targets: [{ hostname: echo, port: 8080, tls: false, weight: 1 }] }
+    flows:
+      - { id: flow_main, name: Main flow, plugins: [{ plugin: cp:otoroshi.next.plugins.OverrideHost }] }
+    resources:
+      - { id: res_scenes, name: Scenes, path: /scenes, methods: [GET, POST], backendId: backend_echo, flowId: flow_main }
+      - { id: res_tiles, name: Tiles, path: /tiles, methods: [GET], backendId: backend_echo, flowId: flow_main }
+    plans:
+      - id: plan_ko_imagery_explorer
+        name: Explorer
+        description: The archive at 3 m, a thousand tiles a day — to try, to teach, to tinker.
+        status: published
+        auth: { kind: apikey }
+        rateLimit: { enabled: true, calls: 5, windowMs: 1000 }
+        quota: { daily: 1000 }
+        validation: auto
+      - id: plan_ko_imagery_pro
+        name: Pro
+        description: The archive at 30 cm, streamed — for a product in production.
+        status: published
+        auth: { kind: apikey }
+        rateLimit: { enabled: true, calls: 50, windowMs: 1000 }
+        quota: { monthly: 2000000 }
+        validation: auto
+        pricing: { kind: paid, amount: 290, currency: EUR, interval: month }
+      - id: plan_ko_imagery_enterprise
+        name: Enterprise
+        description: Every sensor, bulk exports, a named engineer — reviewed with you.
+        status: published
+        auth: { kind: apikey }
+        rateLimit: { enabled: true, calls: 300, windowMs: 1000 }
+        validation: manual
+        usageStatement: { enabled: true, required: true, prompt: What will you build, over which places? }
+    openapi:
+      format: yaml
+      content: |
+        openapi: 3.0.3
+        info:
+          title: Imagery
+          version: 2.0.0
+          description: |
+            Every scene Kosmora took since 2012: search them by an area and a period, then stream them as map tiles
+            or download them whole. Resolutions from 3 m (Explorer) to 30 cm (Pro and Enterprise).
+        servers:
+          - url: http://kosmora-imagery.oto.tools:8080/v2
+        tags:
+          - { name: Scenes, description: An image of a place, at a moment, by a sensor. }
+          - { name: Tiles, description: The scenes as XYZ map tiles. }
+        paths:
+          /scenes:
+            get:
+              tags: [Scenes]
+              summary: Search the scenes
+              parameters:
+                - { name: bbox, in: query, required: true, schema: { type: string, example: '2.25,48.81,2.42,48.90' }, description: 'west,south,east,north in degrees.' }
+                - { name: from, in: query, schema: { type: string, format: date, example: '2026-06-01' } }
+                - { name: to, in: query, schema: { type: string, format: date, example: '2026-09-30' } }
+                - { name: max_cloud, in: query, schema: { type: integer, minimum: 0, maximum: 100, default: 20 }, description: The cloud cover allowed, in percent. }
+                - { name: resolution, in: query, schema: { type: number, enum: [0.3, 0.5, 1, 3] } }
+                - { name: sensor, in: query, schema: { type: string, enum: [optical, sar, multispectral] } }
+              responses:
+                '200':
+                  description: The scenes, the most recent first
+                  content:
+                    application/json:
+                      schema: { type: object, properties: { items: { type: array, items: { $ref: '#/components/schemas/Scene' } }, next: { type: string, nullable: true } } }
+          /scenes/{id}:
+            get:
+              tags: [Scenes]
+              summary: Get a scene
+              parameters: [{ name: id, in: path, required: true, schema: { type: string, example: sc_20260714_0931_KS4 } }]
+              responses:
+                '200': { description: The scene, content: { application/json: { schema: { $ref: '#/components/schemas/Scene' } } } }
+          /scenes/{id}/download:
+            post:
+              tags: [Scenes]
+              summary: Prepare the download of a scene
+              description: A signed link, valid an hour, to a Cloud Optimized GeoTIFF.
+              parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+              responses:
+                '202': { description: Being prepared, content: { application/json: { schema: { type: object, properties: { url: { type: string, format: uri }, expires_at: { type: string, format: date-time } } } } } }
+          /tiles/{scene}/{z}/{x}/{y}.png:
+            get:
+              tags: [Tiles]
+              summary: A tile of a scene
+              parameters:
+                - { name: scene, in: path, required: true, schema: { type: string } }
+                - { name: z, in: path, required: true, schema: { type: integer, minimum: 0, maximum: 21 } }
+                - { name: x, in: path, required: true, schema: { type: integer } }
+                - { name: y, in: path, required: true, schema: { type: integer } }
+                - { name: bands, in: query, schema: { type: string, enum: [rgb, nir, ndvi], default: rgb } }
+              responses:
+                '200': { description: A PNG of 256 pixels, content: { image/png: { schema: { type: string, format: binary } } } }
+        components:
+          schemas:
+            Scene:
+              type: object
+              properties:
+                id: { type: string, example: sc_20260714_0931_KS4 }
+                taken_at: { type: string, format: date-time }
+                satellite: { type: string, example: KS-4 }
+                sensor: { type: string, example: optical }
+                resolution_m: { type: number, example: 0.3 }
+                cloud_cover: { type: integer, example: 4 }
+                footprint: { type: object, description: A GeoJSON polygon. }
+                preview: { type: string, format: uri }
+    documentation: { languages: [en, fr], defaultLanguage: en }
+  pages:
+    - slug: concepts
+      title: { en: Scenes, tiles and bands, fr: Scènes, tuiles et bandes }
+      content:
+        en: { file: docs/imagery-concepts.en.md }
+        fr: { file: docs/imagery-concepts.fr.md }
+---
+apiVersion: otoroshi-apim.io/v1
+kind: Api
+metadata:
+  name: tasking
+spec:
+  version: 1.3.0
+  name: Tasking
+  description: Order a capture of any place on Earth — the next pass in under ninety minutes, the scene in your bucket.
+  team: Imagery team
+  tags: [tasking, on-demand]
+  visibility: public
+  draft:
+    entrypoint: { domain: kosmora-tasking.oto.tools, contextPath: /v1 }
+    backends:
+      - { id: backend_echo, name: echo, targets: [{ hostname: echo, port: 8080, tls: false, weight: 1 }] }
+    flows:
+      - { id: flow_main, name: Main flow, plugins: [{ plugin: cp:otoroshi.next.plugins.OverrideHost }] }
+    resources:
+      - { id: res_tasks, name: Tasks, path: /tasks, methods: [GET, POST, DELETE], backendId: backend_echo, flowId: flow_main }
+      - { id: res_passes, name: Passes, path: /passes, methods: [GET], backendId: backend_echo, flowId: flow_main }
+    plans:
+      - id: plan_ko_tasking_pro
+        name: Pro
+        description: Up to 40 captures a month, the next pass guaranteed within 24 hours.
+        status: published
+        auth: { kind: apikey }
+        rateLimit: { enabled: true, calls: 10, windowMs: 1000 }
+        validation: manual
+        pricing: { kind: paid, amount: 990, currency: EUR, interval: month }
+      - id: plan_ko_tasking_priority
+        name: Priority
+        description: The next pass whatever it is, emergencies first — for the services that protect people.
+        status: published
+        auth: { kind: apikey }
+        rateLimit: { enabled: true, calls: 50, windowMs: 1000 }
+        validation: manual
+        usageStatement: { enabled: true, required: true, prompt: Which emergencies do you answer, and where? }
+    openapi:
+      format: yaml
+      content: |
+        openapi: 3.0.3
+        info: { title: Tasking, version: 1.3.0, description: Order a capture of a place. }
+        servers: [{ url: 'http://kosmora-tasking.oto.tools:8080/v1' }]
+        paths:
+          /passes:
+            get:
+              summary: The next passes over a place
+              parameters:
+                - { name: lat, in: query, required: true, schema: { type: number, example: 47.218 } }
+                - { name: lon, in: query, required: true, schema: { type: number, example: -1.553 } }
+                - { name: hours, in: query, schema: { type: integer, default: 24 } }
+              responses:
+                '200':
+                  description: The passes
+                  content:
+                    application/json:
+                      schema:
+                        type: array
+                        items: { type: object, properties: { satellite: { type: string, example: KS-7 }, at: { type: string, format: date-time }, off_nadir: { type: number, example: 12.5 }, resolution_m: { type: number, example: 0.5 } } }
+          /tasks:
+            post:
+              summary: Task a capture
+              requestBody:
+                content:
+                  application/json:
+                    schema:
+                      type: object
+                      required: [area]
+                      properties:
+                        area: { type: object, description: A GeoJSON polygon, 25 km² at most. }
+                        window: { type: object, properties: { from: { type: string, format: date-time }, to: { type: string, format: date-time } } }
+                        max_cloud: { type: integer, default: 15 }
+                        deliver_to: { type: string, example: 's3://my-bucket/kosmora/' }
+              responses:
+                '201': { description: The task, accepted }
+            get:
+              summary: List the tasks
+              responses: { '200': { description: The tasks } }
+          /tasks/{id}:
+            delete:
+              summary: Cancel a task
+              description: Free until the satellite is assigned.
+              parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+              responses: { '204': { description: Cancelled } }
+    documentation: { languages: [en], defaultLanguage: en }
+---
+apiVersion: otoroshi-apim.io/v1
+kind: Api
+metadata:
+  name: change-detection
+spec:
+  version: 1.0.0
+  name: Change detection
+  description: Watch places, and be told when they change — new buildings, floods, felled forests — with the scenes that show it.
+  team: Insights team
+  tags: [alerts, webhooks, ai]
+  visibility: public
+  draft:
+    entrypoint: { domain: kosmora-changes.oto.tools, contextPath: /v1 }
+    backends:
+      - { id: backend_echo, name: echo, targets: [{ hostname: echo, port: 8080, tls: false, weight: 1 }] }
+    flows:
+      - { id: flow_main, name: Main flow, plugins: [{ plugin: cp:otoroshi.next.plugins.OverrideHost }] }
+    resources:
+      - { id: res_watches, name: Watches, path: /watches, methods: [GET, POST, DELETE], backendId: backend_echo, flowId: flow_main }
+      - { id: res_changes, name: Changes, path: /changes, methods: [GET], backendId: backend_echo, flowId: flow_main }
+    plans:
+      - id: plan_ko_changes_starter
+        name: Starter
+        description: Five places watched, every week.
+        status: published
+        auth: { kind: apikey }
+        rateLimit: { enabled: true, calls: 5, windowMs: 1000 }
+        quota: { daily: 500 }
+        validation: auto
+      - id: plan_ko_changes_scale
+        name: Scale
+        description: Five hundred places watched, every day, the changes pushed to you.
+        status: published
+        auth: { kind: apikey }
+        rateLimit: { enabled: true, calls: 30, windowMs: 1000 }
+        validation: auto
+        pricing: { kind: paid, amount: 490, currency: EUR, interval: month }
+    openapi:
+      format: yaml
+      content: |
+        openapi: 3.0.3
+        info: { title: Change detection, version: 1.0.0, description: Watch places, be told when they change. }
+        servers: [{ url: 'http://kosmora-changes.oto.tools:8080/v1' }]
+        paths:
+          /watches:
+            post:
+              summary: Watch a place
+              requestBody:
+                content:
+                  application/json:
+                    schema:
+                      type: object
+                      properties:
+                        area: { type: object, description: A GeoJSON polygon. }
+                        kinds: { type: array, items: { type: string, enum: [construction, flood, deforestation, fire] } }
+                        notify: { type: string, format: uri, description: A webhook, called at each change. }
+              responses: { '201': { description: The watch } }
+            get:
+              summary: List the watches
+              responses: { '200': { description: The watches } }
+          /changes:
+            get:
+              summary: The changes found
+              parameters:
+                - { name: watch, in: query, schema: { type: string } }
+                - { name: since, in: query, schema: { type: string, format: date-time } }
+              responses:
+                '200':
+                  description: The changes, each with its scenes before and after
+                  content:
+                    application/json:
+                      schema:
+                        type: array
+                        items: { type: object, properties: { kind: { type: string, example: construction }, confidence: { type: number, example: 0.93 }, before: { type: string }, after: { type: string }, area_m2: { type: number, example: 1840 } } }
+    documentation: { languages: [en], defaultLanguage: en }
+---
+apiVersion: otoroshi-apim.io/v1
+kind: Api
+metadata:
+  name: atmosphere
+spec:
+  version: 0.9.0
+  name: Atmosphere
+  description: Cloud cover, aerosols and air quality, from nine satellites, every hour — in beta.
+  team: Insights team
+  tags: [beta, air-quality]
+  visibility: public
+  draft:
+    entrypoint: { domain: kosmora-atmosphere.oto.tools, contextPath: /v0 }
+    backends:
+      - { id: backend_echo, name: echo, targets: [{ hostname: echo, port: 8080, tls: false, weight: 1 }] }
+    flows:
+      - { id: flow_main, name: Main flow, plugins: [{ plugin: cp:otoroshi.next.plugins.OverrideHost }] }
+    resources:
+      - { id: res_grid, name: Grid, path: /grid, methods: [GET], backendId: backend_echo, flowId: flow_main }
+    plans:
+      - id: plan_ko_atmosphere_preview
+        name: Preview
+        description: Free while in beta — tell us what you build.
+        status: published
+        auth: { kind: apikey }
+        rateLimit: { enabled: true, calls: 5, windowMs: 1000 }
+        quota: { daily: 2000 }
+        validation: auto
+    openapi:
+      format: yaml
+      content: |
+        openapi: 3.0.3
+        info: { title: Atmosphere, version: 0.9.0, description: The air, seen from above. }
+        servers: [{ url: 'http://kosmora-atmosphere.oto.tools:8080/v0' }]
+        paths:
+          /grid:
+            get:
+              summary: The atmosphere over an area, hour by hour
+              parameters:
+                - { name: bbox, in: query, required: true, schema: { type: string } }
+                - { name: layer, in: query, schema: { type: string, enum: [clouds, aerosols, no2, o3] } }
+                - { name: at, in: query, schema: { type: string, format: date-time } }
+              responses: { '200': { description: A grid of values, 1 km a cell } }
+    documentation: { languages: [en], defaultLanguage: en }
+---
+apiVersion: otoroshi-apim.io/v1
+kind: Api
+metadata:
+  name: places
+spec:
+  version: 1.1.0
+  name: Places
+  description: Names to coordinates and back, with the footprint of every scene over a place.
+  team: Platform team
+  tags: [geocoding]
+  visibility: public
+  draft:
+    entrypoint: { domain: kosmora-places.oto.tools, contextPath: /v1 }
+    backends:
+      - { id: backend_echo, name: echo, targets: [{ hostname: echo, port: 8080, tls: false, weight: 1 }] }
+    flows:
+      - { id: flow_main, name: Main flow, plugins: [{ plugin: cp:otoroshi.next.plugins.OverrideHost }] }
+    resources:
+      - { id: res_geocode, name: Geocode, path: /geocode, methods: [GET], backendId: backend_echo, flowId: flow_main }
+    plans:
+      - id: plan_ko_places_open
+        name: Open
+        description: Without a key, a fair pace.
+        status: published
+        auth: { kind: keyless }
+        rateLimit: { enabled: true, calls: 30, windowMs: 60000 }
+      - id: plan_ko_places_standard
+        name: Standard
+        description: A key, a hundred thousand lookups a day.
+        status: published
+        auth: { kind: apikey }
+        rateLimit: { enabled: true, calls: 20, windowMs: 1000 }
+        quota: { daily: 100000 }
+        validation: auto
+    openapi:
+      format: yaml
+      content: |
+        openapi: 3.0.3
+        info: { title: Places, version: 1.1.0, description: Geocoding, for the archive. }
+        servers: [{ url: 'http://kosmora-places.oto.tools:8080/v1' }]
+        paths:
+          /geocode:
+            get:
+              summary: A name to coordinates
+              parameters: [{ name: q, in: query, required: true, schema: { type: string, example: Saint-Nazaire harbour } }]
+              responses: { '200': { description: The places found } }
+          /reverse:
+            get:
+              summary: Coordinates to a name
+              parameters:
+                - { name: lat, in: query, required: true, schema: { type: number } }
+                - { name: lon, in: query, required: true, schema: { type: number } }
+              responses: { '200': { description: The place } }
+    documentation: { languages: [en], defaultLanguage: en }

@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 600" width="720" height="600">
+  <title>The Earth, its orbits, a satellite scanning it</title>
+  <defs>
+    <radialGradient id="ocean" cx="42%" cy="30%" r="75%">
+      <stop offset="0" stop-color="#3fb6ff"/>
+      <stop offset="0.45" stop-color="#1f4fd8"/>
+      <stop offset="1" stop-color="#0a0f3d"/>
+    </radialGradient>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0.82" stop-color="#5ee7ff" stop-opacity="0"/>
+      <stop offset="0.9" stop-color="#5ee7ff" stop-opacity=".35"/>
+      <stop offset="1" stop-color="#8b5cf6" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="shade" cx="30%" cy="25%" r="85%">
+      <stop offset="0.55" stop-color="#000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#02030f" stop-opacity=".75"/>
+    </radialGradient>
+    <linearGradient id="ring" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#2dd4bf" stop-opacity="0"/>
+      <stop offset="0.5" stop-color="#2dd4bf"/>
+      <stop offset="1" stop-color="#8b5cf6"/>
+    </linearGradient>
+    <linearGradient id="swath" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5ee7ff" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#5ee7ff" stop-opacity="0"/>
+    </linearGradient>
+    <clipPath id="globe"><circle cx="360" cy="330" r="210"/></clipPath>
+  </defs>
+  <circle cx="360" cy="330" r="260" fill="url(#glow)"/>
+  <g transform="translate(360 330) rotate(-18)">
+    <ellipse rx="330" ry="86" fill="none" stroke="#8b5cf6" stroke-opacity=".35" stroke-width="1.5" stroke-dasharray="2 7"/>
+  </g>
+  <circle cx="360" cy="330" r="210" fill="url(#ocean)"/>
+  <g clip-path="url(#globe)">
+    <g fill="#2dd4bf" opacity=".55">
+      <path d="M248 214 c 30 -26 78 -30 104 -8 c 18 16 6 40 -16 46 c -26 8 -22 36 -48 40 c -30 4 -54 -14 -56 -40 c -2 -16 4 -28 16 -38 Z"/>
+      <path d="M398 268 c 26 -10 60 -4 74 18 c 12 20 -2 52 -30 64 c -24 10 -30 44 -56 50 c -22 4 -34 -20 -28 -46 c 6 -24 -4 -44 8 -64 c 8 -14 18 -18 32 -22 Z"/>
+      <path d="M300 404 c 20 -8 44 0 50 18 c 6 18 -10 34 -30 36 c -22 2 -40 -10 -40 -28 c 0 -12 8 -22 20 -26 Z"/>
+      <path d="M470 180 c 14 -6 32 -2 40 10 c 8 12 0 26 -14 30 c -16 4 -34 -2 -38 -16 c -2 -10 4 -20 12 -24 Z"/>
+    </g>
+    <g fill="none" stroke="#b8f5ff" stroke-opacity=".22" stroke-width="1">
+      <ellipse cx="360" cy="330" rx="210" ry="60"/>
+      <ellipse cx="360" cy="270" rx="196" ry="52"/>
+      <ellipse cx="360" cy="390" rx="196" ry="52"/>
+      <ellipse cx="360" cy="210" rx="160" ry="40"/>
+      <ellipse cx="360" cy="450" rx="160" ry="40"/>
+      <ellipse cx="360" cy="330" rx="70" ry="210"/>
+      <ellipse cx="360" cy="330" rx="140" ry="210"/>
+      <path d="M360 120 V540"/>
+    </g>
+    <circle cx="360" cy="330" r="210" fill="url(#shade)"/>
+    <path d="M412 300 L 470 300 L 470 350 L 412 350 Z" fill="none" stroke="#fde68a" stroke-width="2"/>
+    <path d="M412 300 h10 M412 300 v10 M470 350 h-10 M470 350 v-10" stroke="#fde68a" stroke-width="3"/>
+  </g>
+  <circle cx="360" cy="330" r="210" fill="none" stroke="#7dd3fc" stroke-opacity=".5" stroke-width="2"/>
+  <path d="M520 118 L 412 300 L 470 350 L 548 128 Z" fill="url(#swath)" opacity=".7"/>
+  <g transform="translate(360 330) rotate(-18)">
+    <path d="M -330 0 A 330 86 0 0 0 330 0" fill="none" stroke="url(#ring)" stroke-width="2.5"/>
+  </g>
+  <g transform="translate(534 112) rotate(-28)">
+    <rect x="-30" y="-6" width="20" height="12" rx="2" fill="#3b6cff" stroke="#9ef0ff" stroke-width="1"/>
+    <rect x="10" y="-6" width="20" height="12" rx="2" fill="#3b6cff" stroke="#9ef0ff" stroke-width="1"/>
+    <path d="M-10 0 H10" stroke="#9ef0ff" stroke-width="1.5"/>
+    <rect x="-8" y="-9" width="16" height="18" rx="4" fill="#e8ecf8"/>
+    <circle cx="0" cy="11" r="3" fill="#fde68a"/>
+  </g>
+  <g fill="#e8ecf8">
+    <circle cx="96" cy="120" r="1.6"/><circle cx="150" cy="60" r="1.1"/><circle cx="630" cy="70" r="1.4"/>
+    <circle cx="672" cy="220" r="1.1"/><circle cx="70" cy="300" r="1.2"/><circle cx="660" cy="470" r="1.6"/>
+    <circle cx="110" cy="520" r="1.1"/><circle cx="250" cy="40" r="1"/>
+  </g>
+</svg>

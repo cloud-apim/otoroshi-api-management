@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="480" height="300">
+  <title>Fields seen from orbit, the vigour of a parcel measured</title>
+  <rect width="480" height="300" fill="#5b6b3a"/>
+  <g stroke="#3f4a28" stroke-width="2">
+    <path d="M0 0 H150 L130 110 H0 Z" fill="#7d8f45"/>
+    <path d="M150 0 H300 L290 90 L130 110 Z" fill="#a8a457"/>
+    <path d="M300 0 H480 V120 L290 90 Z" fill="#6f8a3c"/>
+    <path d="M0 110 H130 L120 210 H0 Z" fill="#c2b26b"/>
+    <path d="M130 110 L290 90 L300 200 L120 210 Z" fill="#4f6b2e"/>
+    <path d="M290 90 L480 120 V220 L300 200 Z" fill="#8f9c4c"/>
+    <path d="M0 210 H120 L110 300 H0 Z" fill="#6a7d38"/>
+    <path d="M120 210 L300 200 L310 300 H110 Z" fill="#b7a65e"/>
+    <path d="M300 200 L480 220 V300 H310 Z" fill="#5c7a33"/>
+  </g>
+  <g fill="none" stroke="#3f4a28" stroke-opacity=".35" stroke-width="1">
+    <path d="M10 20 L140 18 M10 40 L138 36 M10 60 L136 56 M10 80 L134 76"/>
+    <path d="M150 260 L300 255 M150 280 L305 276"/>
+  </g>
+  <circle cx="380" cy="60" r="44" fill="#7fa548" stroke="#3f4a28" stroke-width="2"/>
+  <circle cx="380" cy="60" r="44" fill="none" stroke="#a7c76a" stroke-width="10" stroke-dasharray="40 30" opacity=".6"/>
+  <circle cx="60" cy="255" r="34" fill="#9bb35a" stroke="#3f4a28" stroke-width="2"/>
+  <path d="M0 150 C 120 160, 260 130, 480 170" stroke="#d9cfae" stroke-width="5" fill="none"/>
+  <rect x="140" y="118" width="140" height="76" fill="#2dd4bf" fill-opacity=".14" stroke="#2dd4bf" stroke-width="2"/>
+  <rect x="140" y="98" width="98" height="20" fill="#2dd4bf"/>
+  <text x="147" y="112" font-family="monospace" font-size="12" font-weight="700" fill="#06231f">NDVI 0.72 ↑</text>
+  <rect width="480" height="300" fill="none" stroke="#000" stroke-opacity=".2"/>
+</svg>

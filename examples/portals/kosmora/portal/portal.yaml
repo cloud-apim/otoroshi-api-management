@@ -1,0 +1,105 @@
+# The design of the developer portal of Kosmora — the mode `templates`: the home, the overview of every API and the
+# free pages written in Markdoc, the components of the portal as tags, a style sheet, and a script.
+#   otoroshi-apim portal push kosmora examples/portals/kosmora/portal --publish
+# The script runs only once the administrators of the workspace allow scripts on the portal.
+apiVersion: otoroshi-apim.io/v1
+kind: Portal
+metadata:
+  name: kosmora
+spec:
+  mode: templates
+  texts:
+    title: { en: Kosmora, fr: Kosmora }
+    tagline:
+      en: The planet, as an API — fourteen years of archive, satellites on demand, changes as they happen.
+      fr: La planète, en API — quatorze ans d’archives, des satellites à la demande, les changements dès qu’ils arrivent.
+
+  theme:
+    accent: '#7c6cff'
+    logo: assets/logo.svg
+    favicon: assets/favicon.svg
+    font: "'Space Grotesk', ui-sans-serif, system-ui, sans-serif"   # declared with @font-face in styles.css
+    radius: medium
+    colors:
+      light: { background: '#f4f6fb', surface: '#ffffff', text: '#0a0f1f', muted: '#566079', border: '#e1e6f2' }
+      dark: { background: '#060a14', surface: '#0c1222', text: '#e8ecf8', muted: '#97a1bd', border: '#1b2540' }
+
+  navigation:
+    header:
+      - { label: { en: Status, fr: État }, href: 'https://status.kosmora.example' }
+    footer:
+      - { label: { en: Changelog, fr: Nouveautés }, href: 'page:changelog' }
+      - { label: { en: Terms, fr: Conditions }, href: 'page:terms' }
+      - { label: { en: Contact }, href: 'mailto:developers@kosmora.example' }
+      - { label: { en: Status, fr: État }, href: 'https://status.kosmora.example' }
+
+  # in the mode templates, the home and the overview of an API are templates; the free pages too
+  templates:
+    home: { en: { file: templates/home.en.md }, fr: { file: templates/home.fr.md } }
+    api: { en: { file: templates/api.en.md }, fr: { file: templates/api.fr.md } }
+
+  pages:
+    - slug: quickstart
+      title: { en: Quickstart, fr: Démarrage }
+      content: { en: { file: pages/quickstart.en.md }, fr: { file: pages/quickstart.fr.md } }
+    - slug: use-cases
+      title: { en: Use cases, fr: Cas d’usage }
+      content: { en: { file: pages/use-cases.en.md }, fr: { file: pages/use-cases.fr.md } }
+    - slug: pricing
+      title: { en: Pricing, fr: Tarifs }
+      content: { en: { file: pages/pricing.en.md }, fr: { file: pages/pricing.fr.md } }
+    - slug: changelog
+      title: { en: Changelog, fr: Nouveautés }
+      nav: false
+      content: { en: { file: pages/changelog.en.md } }
+    - slug: terms
+      title: { en: Terms, fr: Conditions }
+      nav: false
+      content: { en: { file: pages/terms.en.md } }
+
+  css: { file: styles.css }
+  script: { file: script.js }
+
+  assets:
+    - { path: assets/logo.svg, file: assets/logo.svg }
+    - { path: assets/favicon.svg, file: assets/favicon.svg }
+    - { path: assets/earth.svg, file: assets/earth.svg }
+    - { path: assets/scenes/fields.svg, file: assets/scenes/fields.svg }
+    - { path: assets/scenes/coast.svg, file: assets/scenes/coast.svg }
+    - { path: assets/scenes/city.svg, file: assets/scenes/city.svg }
+    - { path: assets/icons/search.svg, file: assets/icons/search.svg }
+    - { path: assets/icons/satellite.svg, file: assets/icons/satellite.svg }
+    - { path: assets/icons/bell.svg, file: assets/icons/bell.svg }
+    - { path: assets/fonts/space-grotesk.woff2, file: assets/fonts/space-grotesk.woff2 }
+    - { path: assets/fonts/jetbrains-mono.woff2, file: assets/fonts/jetbrains-mono.woff2 }
+
+  emails:
+    layout:
+      footer:
+        en: 'Sent from orbit by {% $portal %} · [developers@kosmora.example](mailto:developers@kosmora.example)'
+        fr: 'Envoyé depuis l’orbite par {% $portal %} · [developers@kosmora.example](mailto:developers@kosmora.example)'
+    kinds:
+      subscription.accept:
+        en:
+          subject: 'Cleared for launch: {% $application %} on {% $plan %}'
+          body: |
+            **{% $application %}** can now call our APIs on the plan **{% $plan %}**. Its key is in *My apps*.
+
+            The quickstart puts a first scene on a map in ten minutes.
+
+            {% button href=$link %}Open my key{% /button %}
+        fr:
+          subject: 'Paré au décollage : {% $application %} sur {% $plan %}'
+          body: |
+            **{% $application %}** peut désormais appeler nos API avec le plan **{% $plan %}**. Sa clé est dans *Mes apps*.
+
+            Le démarrage met une première scène sur une carte en dix minutes.
+
+            {% button href=$link %}Ouvrir ma clé{% /button %}
+      api.announcement:
+        en:
+          subject: '{% $api %} · {% $title %}'
+          body: |
+            {% $excerpt %}
+
+            {% button href=$link %}Read it on the portal{% /button %}

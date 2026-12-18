@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <title>Kosmora</title>
+  <defs>
+    <linearGradient id="ring" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2dd4bf"/>
+      <stop offset="1" stop-color="#8b5cf6"/>
+    </linearGradient>
+    <radialGradient id="planet" cx="34%" cy="30%" r="80%">
+      <stop offset="0" stop-color="#9ef0ff"/>
+      <stop offset="0.5" stop-color="#3b6cff"/>
+      <stop offset="1" stop-color="#1b1d6e"/>
+    </radialGradient>
+  </defs>
+  <g transform="translate(32 32) rotate(-24)">
+    <ellipse rx="28" ry="9" fill="none" stroke="url(#ring)" stroke-width="3" opacity=".55"/>
+  </g>
+  <circle cx="32" cy="32" r="15" fill="url(#planet)"/>
+  <path d="M22 27 c 4 -3 9 -2 11 1 c 2 3 6 3 8 1" fill="none" stroke="#b8f5ff" stroke-width="1.6" stroke-linecap="round" opacity=".7"/>
+  <g transform="translate(32 32) rotate(-24)">
+    <path d="M -28 0 A 28 9 0 0 0 28 0" fill="none" stroke="url(#ring)" stroke-width="3" stroke-linecap="round"/>
+    <circle cx="20" cy="6.3" r="3.4" fill="#ffffff"/>
+  </g>
+</svg>
