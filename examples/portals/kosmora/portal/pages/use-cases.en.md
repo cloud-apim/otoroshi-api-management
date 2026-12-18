@@ -4,7 +4,7 @@ Use cases {% .k-eyebrow %}
 
 Insurers, cooperatives, cities, rescue services: they build on the same archive, from the same APIs. {% .k-lead %}
 
-{% columns %}
+{% columns .k-story %}
 {% column %}
 ![Fields seen from orbit, the vigour of a parcel measured](assets/scenes/fields.svg) {% .k-art %}
 {% /column %}
@@ -19,7 +19,7 @@ A cooperative of 1,200 farms follows the vigour of each parcel with `bands=ndvi`
 {% /column %}
 {% /columns %}
 
-{% columns %}
+{% columns .k-story %}
 {% column %}
 Climate {% .k-eyebrow %}
 
@@ -34,7 +34,7 @@ A regional authority watches its 380 km of coast: each storm is followed by a ra
 {% /column %}
 {% /columns %}
 
-{% columns %}
+{% columns .k-story %}
 {% column %}
 ![A city seen from orbit, new buildings found](assets/scenes/city.svg) {% .k-art %}
 {% /column %}

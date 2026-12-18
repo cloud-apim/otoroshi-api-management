@@ -1,4 +1,4 @@
-{% columns %}
+{% columns .k-hero-grid %}
 {% column %}
 Earth observation · since 2012 · down to 30 cm {% .k-eyebrow %}
 
@@ -13,7 +13,7 @@ Search fourteen years of scenes of the whole Earth, task a satellite over any pl
 {% /column %}
 {% /columns %}
 
-{% columns %}
+{% columns .k-figures %}
 {% column %}
 ### 14 years {% .k-num %}
 
@@ -48,11 +48,12 @@ The APIs our customers call the most — each one free to try. {% .k-sub %}
 
 {% featured limit=3 /%}
 
+{% section full=true .k-band %}
 ## From orbit to your app {% .k-section %}
 
 Three calls: the rest is ours. {% .k-sub %}
 
-{% columns %}
+{% columns .k-steps %}
 {% column %}
 ![](assets/icons/search.svg)
 
@@ -75,8 +76,9 @@ Nothing recent enough? Order a capture: the next pass is less than ninety minute
 Keep an eye on a place: a webhook, with the scenes before and after, when it changes.
 {% /column %}
 {% /columns %}
+{% /section %}
 
-{% columns %}
+{% columns .k-code %}
 {% column %}
 ## One call away {% .k-section %}
 
@@ -106,7 +108,7 @@ curl "http://kosmora-imagery.oto.tools:8080/v2/scenes\
 
 ## Seen from above {% .k-section %}
 
-{% columns %}
+{% columns .k-gallery %}
 {% column %}
 ![Fields, the vigour of a parcel measured](assets/scenes/fields.svg)
 
@@ -137,7 +139,7 @@ Clouds, aerosols and air quality from nine satellites, every hour. Free while in
 {% /callout %}
 
 {% if not($user.signedIn) %}
-{% columns %}
+{% columns .k-cta-band %}
 {% column %}
 ## Build something that sees the world. {% .k-cta %}
 

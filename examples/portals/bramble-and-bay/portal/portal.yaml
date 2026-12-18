@@ -32,25 +32,32 @@ spec:
       - { label: { en: Contact }, href: 'mailto:developers@bramble.example' }
       - { label: { en: Status, fr: État }, href: 'https://status.bramble.example' }
 
-  # the home, block by block: styles.css reaches each of them by its place (a block has no class of its own)
+  # the home, block by block; a block named is reached by styles.css as [data-block=<name>], wherever it is
   home:
     blocks:
-      - kind: hero                                                   # 1
+      - kind: hero
+        name: hero
         title: { en: 'Fresh food, as an API.', fr: 'Des produits frais, en API.' }
-      - kind: markdown                                               # 2: the figures, as tiles
+      - kind: markdown
+        name: figures                                                # the figures, as tiles
         content: { en: { file: home/figures.en.md }, fr: { file: home/figures.fr.md } }
-      - kind: featured                                               # 3
+      - kind: featured
+        name: loved
         title: { en: The most loved, fr: Les plus aimées }
         limit: 3
-      - kind: markdown                                               # 4: three steps, as cards
+      - kind: markdown
+        name: steps                                                  # three steps, as cards
         content: { en: { file: home/steps.en.md }, fr: { file: home/steps.fr.md } }
-      - kind: categories                                             # 5
+      - kind: categories
+        name: aisles                                                 # the categories, as pills
         title: { en: Browse by aisle, fr: Parcourir par rayon }
-      - kind: catalogue                                              # 6
+      - kind: catalogue
+        name: delivery
         title: { en: From the hub to the door, fr: De l’entrepôt à la porte }
         category: delivery
         limit: 3
-      - kind: markdown                                               # 7: the call to action, a band
+      - kind: markdown
+        name: cta                                                    # the call to action, a band
         content: { en: { file: home/cta.en.md }, fr: { file: home/cta.fr.md } }
 
   pages:

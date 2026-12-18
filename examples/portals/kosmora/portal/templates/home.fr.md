@@ -1,4 +1,4 @@
-{% columns %}
+{% columns .k-hero-grid %}
 {% column %}
 Observation de la Terre · depuis 2012 · jusqu'à 30 cm {% .k-eyebrow %}
 
@@ -13,7 +13,7 @@ Cherchez dans quatorze ans d'images de toute la Terre, missionnez un satellite a
 {% /column %}
 {% /columns %}
 
-{% columns %}
+{% columns .k-figures %}
 {% column %}
 ### 14 ans {% .k-num %}
 
@@ -48,11 +48,12 @@ Les API que nos clients appellent le plus — chacune gratuite à l'essai. {% .k
 
 {% featured limit=3 /%}
 
+{% section full=true .k-band %}
 ## De l'orbite à votre app {% .k-section %}
 
 Trois appels : le reste, c'est nous. {% .k-sub %}
 
-{% columns %}
+{% columns .k-steps %}
 {% column %}
 ![](assets/icons/search.svg)
 
@@ -75,10 +76,11 @@ Rien d'assez récent ? Commandez une prise de vue : le prochain passage est à m
 Gardez un œil sur un lieu : un webhook, avec les scènes avant et après, quand il change.
 {% /column %}
 {% /columns %}
+{% /section %}
 
 ## Vu d'en haut {% .k-section %}
 
-{% columns %}
+{% columns .k-gallery %}
 {% column %}
 ![Des champs, la vigueur d'une parcelle mesurée](assets/scenes/fields.svg)
 
@@ -103,7 +105,7 @@ Gardez un œil sur un lieu : un webhook, avec les scènes avant et après, quand
 {% catalogue limit=6 /%}
 
 {% if not($user.signedIn) %}
-{% columns %}
+{% columns .k-cta-band %}
 {% column %}
 ## Construisez quelque chose qui voit le monde. {% .k-cta %}
 

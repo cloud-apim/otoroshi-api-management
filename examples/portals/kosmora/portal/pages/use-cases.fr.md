@@ -4,7 +4,7 @@ Cas d'usage {% .k-eyebrow %}
 
 Assureurs, coopératives, villes, services de secours : ils construisent sur la même archive, avec les mêmes API. {% .k-lead %}
 
-{% columns %}
+{% columns .k-story %}
 {% column %}
 ![Des champs vus d'orbite](assets/scenes/fields.svg) {% .k-art %}
 {% /column %}
@@ -19,7 +19,7 @@ Une coopérative de 1 200 fermes suit la vigueur de chaque parcelle avec `bands=
 {% /column %}
 {% /columns %}
 
-{% columns %}
+{% columns .k-story %}
 {% column %}
 Climat {% .k-eyebrow %}
 

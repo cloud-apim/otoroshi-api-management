@@ -1,4 +1,4 @@
-{% columns %}
+{% columns .k-glance %}
 {% column %}
 En bref {% .k-eyebrow %}
 

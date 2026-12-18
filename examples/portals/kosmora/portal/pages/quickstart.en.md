@@ -18,7 +18,7 @@ Explorer gives you the archive at 3 m and a thousand tiles a day. Your applicati
 
 ## 2 · Search the archive {% .k-section %}
 
-{% columns %}
+{% columns .k-code %}
 {% column %}
 Give a bounding box — *west, south, east, north* — and a period. The scenes come back the most recent first.
 
@@ -53,7 +53,7 @@ You have a scene on a map. Next: [task a capture](/apis/tasking) of a place nobo
 
 ## Going further {% .k-section %}
 
-{% columns %}
+{% columns .k-steps %}
 {% column %}
 ### The reference {% .k-step %}
 

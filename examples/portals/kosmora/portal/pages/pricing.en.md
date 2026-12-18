@@ -29,7 +29,7 @@ Every plan is monthly and without commitment; prices are before tax. The plans b
 
 ## Questions {% .k-section %}
 
-{% columns %}
+{% columns .k-faq %}
 {% column %}
 **Can I change plans?** Yes, from *My apps*: the key stays, the new limits apply at once.
 

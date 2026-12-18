@@ -1,4 +1,4 @@
-{% columns %}
+{% columns .k-glance %}
 {% column %}
 At a glance {% .k-eyebrow %}
 
@@ -22,7 +22,7 @@ Called at {% $api.baseUrl %} {% .k-base %}
 {% /columns %}
 
 {% if equals($api.slug, "imagery") %}
-{% columns %}
+{% columns .k-figures %}
 {% column %}
 ### 14 years {% .k-num %}
 
