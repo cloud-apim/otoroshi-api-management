@@ -576,7 +576,7 @@ r.delete('/teams/:team/members/:user', async ({ ctx, params, query }) =>
 // whether the person signed in sees the secrets of an application: its team says — every member, or its
 // owners only. One who does not still calls with its keys through the portal, never reading them
 const seesSecrets = async (ctx, app) => teams.canSeeSecrets(ctx, await identity.findTeam(ctx.workspace.id, app.team_id));
-const withoutSecret = ({ client_secret, bearer, ...c }) => ({ ...c, hidden: true });
+const withoutSecret = ({ client_secret, bearer, next_secret, next_bearer, ...c }) => ({ ...c, hidden: true });
 
 // ---------------------------------------------------------------- applications
 

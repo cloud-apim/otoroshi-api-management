@@ -106,8 +106,9 @@ export function defaultPublicAccess() {
 export function defaultAuthConfig(kind) {
   switch (kind) {
     case 'apikey':
-      // validityDays: each key expires that many days after it is first enabled (empty: never)
-      return { readOnly: false, rotation: { enabled: false, everyHours: 744, graceHours: 168 }, validityDays: null };
+      // validityDays: each key expires that many days after it is first enabled (empty: never); keyReminders: the days
+      // before that its consumer is told, as for a term (usage-warnings.js)
+      return { readOnly: false, rotation: { enabled: false, everyHours: 744, graceHours: 168 }, validityDays: null, keyReminders: [...DEFAULT_REMINDERS] };
     case 'jwt':
       // either a reference to an existing Otoroshi verifier, or a description the product derives
       // the verifier from and keeps reconciled
@@ -202,6 +203,12 @@ export function defaultUsagePricing() {
 // its end (opensDays) and until some days after it (graceDays), a number of times at most (max)
 export const TERM_UNITS = ['day', 'month', 'year'];
 export const DEFAULT_REMINDERS = [7, 1];
+export const DEFAULT_USAGE_WARNINGS = [80, 100];
+
+// a list of whole numbers, each once, the largest first
+const wholeList = (v, fallback) => (Array.isArray(v) ? [...new Set(v.map((d) => parseInt(d, 10)).filter((d) => Number.isFinite(d)))].sort((a, b) => b - a) : [...fallback]);
+export const normalizeUsageWarnings = (v) => wholeList(v, DEFAULT_USAGE_WARNINGS).sort((a, b) => a - b);
+export const normalizeKeyReminders = (v) => wholeList(v, DEFAULT_REMINDERS);
 const TERM_MAX_DAYS = 3660;
 
 export function defaultRenewal() {
@@ -277,6 +284,9 @@ export function defaultPlan(overrides = {}) {
     unit: 'calls',
     rateLimit: { enabled: true, calls: 10, windowMs: 1000 },
     quota: { daily: null, monthly: null },
+    // the shares (percent) of its quotas and budgets at which a subscription's consumer is told, once a window each
+    // (usage-warnings.js); none: never told. Never projected
+    usageWarnings: [...DEFAULT_USAGE_WARNINGS],
     // what to do when the distributed counter is unreachable: allow | deny
     counterFailure: 'allow',
     // one circuit breaker for the api (each route), or one per subscription (each consumer)
@@ -494,6 +504,8 @@ export function normalizeDraft(input = {}) {
     plan.pricing.usage = { ...defaultUsagePricing(), ...(p.pricing?.usage || {}) };
     plan.pricing.label = priceLabelText(plan.pricing.label);
     plan.term = normalizeTerm(p.term);
+    plan.usageWarnings = normalizeUsageWarnings(p.usageWarnings);
+    if (plan.auth?.kind === 'apikey') plan.auth = { ...plan.auth, config: { ...plan.auth.config, keyReminders: normalizeKeyReminders(plan.auth.config?.keyReminders) } };
     plan.threatProtection = { ...defaultThreatProtection(), ...(p.threatProtection || {}) };
     plan.aiBudget = normalizeAiBudget(p.aiBudget);
     plan.toolsQuota = normalizeToolsQuota(p.toolsQuota);
@@ -706,6 +718,10 @@ export function validateDraft(draft) {
       if (r.enabled && (r.opensDays < 0 || r.opensDays > 365 || r.graceDays < 0 || r.graceDays > 365))
         errors.push({ path: `plans[${i}].term.renewal`, message: `plan "${p.name}": a renewal opens up to 365 days before the end, and stays possible up to 365 days after it` });
     }
+    if (p.usageWarnings.some((x) => x < 1 || x > 100) || p.usageWarnings.length > 5)
+      errors.push({ path: `plans[${i}].usageWarnings`, message: `plan "${p.name}": its consumers are told up to five times as a quota or a budget is spent, between 1 and 100 % of it` });
+    if (p.auth.kind === 'apikey' && (p.auth.config.keyReminders.some((d) => d < 1 || d > 365) || p.auth.config.keyReminders.length > 5))
+      errors.push({ path: `plans[${i}].auth.config.keyReminders`, message: `plan "${p.name}": the consumer is told up to five times before a key expires, between 1 and 365 days before` });
     const tp = p.threatProtection;
     if (tp.enabled) {
       Object.entries(THREAT_MODES).forEach(([k, modes]) => {

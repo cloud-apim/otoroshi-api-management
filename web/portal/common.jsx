@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 import { useRouter, Link } from '../shared/router.jsx';
-import { Badge, Icon, Loading, Secret } from '../shared/ui.jsx';
-import { AUTH_LABELS, fmtNumber } from '../shared/lib.js';
+import { Badge, Callout, Icon, Loading, Secret } from '../shared/ui.jsx';
+import { AUTH_LABELS, fmtDate, fmtNumber } from '../shared/lib.js';
 import { MiniPager, SearchInput } from '../shared/lists.jsx';
 import { runtime, usePortal } from './context.jsx';
 import { useI18n, usePortalText, windowLabel } from './i18n.jsx';
@@ -237,7 +237,29 @@ export function CredentialView({ c, actions }) {
       </dd>
     </dl>
   );
-  if (!c.bearer) return idAndSecret(true);
+  // the secret rotates: the next one beside the current one, until it replaces it
+  const next = c.next_secret ? (
+    <Callout kind="warning" title={t('subs.nextSecret.title')}>
+      <div className="col gap-8">
+        <div>{c.rotation_ends_at ? t('subs.nextSecret.until', { date: fmtDate(c.rotation_ends_at) }) : t('subs.nextSecret.soon')}</div>
+        <dl className="kv">
+          <dt>{t(c.next_bearer ? 'subs.nextApiKey' : 'subs.nextClientSecret')}</dt>
+          <dd>
+            <Secret value={c.next_bearer || c.next_secret} />
+          </dd>
+        </dl>
+      </div>
+    </Callout>
+  ) : null;
+  if (!c.bearer)
+    return next ? (
+      <div className="col gap-8">
+        {idAndSecret(true)}
+        {next}
+      </div>
+    ) : (
+      idAndSecret(true)
+    );
   return (
     <div className="col gap-8">
       <dl className="kv">
@@ -247,6 +269,7 @@ export function CredentialView({ c, actions }) {
           {actions}
         </dd>
       </dl>
+      {next}
       <div className="faint tiny">{t('subs.apiKey.how')}</div>
       <details className="pt-details">
         <summary>{t('subs.idSecret')}</summary>

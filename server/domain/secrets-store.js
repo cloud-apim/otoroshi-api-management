@@ -45,6 +45,13 @@ export async function resealAll() {
       await db`update credentials set client_secret = ${seal(c.client_secret)} where id = ${c.id}`;
       return true;
     });
+  // the next secret of a key whose secret rotates (usage-warnings.js)
+  for (const c of await db`select id, next_secret from credentials where next_secret is not null and next_secret <> ''`)
+    await attempt(`credential ${c.id}`, async () => {
+      if (current(c.next_secret)) return false;
+      await db`update credentials set next_secret = ${seal(c.next_secret)} where id = ${c.id}`;
+      return true;
+    });
   for (const s of await db`select key, value from settings where key in ('gateway', 'auth', 'ingest', 'email')`)
     await attempt(`settings ${s.key}`, async () => {
       const v = s.value || {};

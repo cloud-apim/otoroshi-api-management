@@ -1212,6 +1212,18 @@ create table report_schedules (
 create index report_schedules_ws on report_schedules (workspace_id, name);
 `,
   },
+  {
+    version: '0054_usage_warnings',
+    sql: `
+-- what a subscription's consumer was told of its quotas and budgets (usage-warnings.js): by measure and window, the
+-- shares already told — { "calls.day:2026-12-18": [80] }
+alter table subscriptions add column usage_warnings jsonb not null default '{}';
+-- what the consumer of a key was told of it: the end of its validity, the rotation of its secret
+alter table credentials add column warned jsonb not null default '{}';
+-- the next secret of a key whose secret rotates, sealed: given beside the current one until it replaces it
+alter table credentials add column next_secret text;
+`,
+  },
 ];
 
 export const analyticsMigrations = [

@@ -590,6 +590,10 @@ async function start() {
     worker('subscription_expiry', 60000, subsMod.expirySweep);
     // the consumers told before the end of their subscriptions
     worker('subscription_reminders', 300000, subsMod.reminderSweep, { firstMs: 15000 });
+    // the consumers told before it counts: a key about to expire, a secret rotating, a quota or a budget nearly spent
+    const usageWarnings = await import('./domain/usage-warnings.js');
+    worker('key_warnings', 600000, () => usageWarnings.keySweep(), { firstMs: 30000 });
+    worker('usage_warnings', 300000, () => usageWarnings.usageSweep(), { firstMs: 45000 });
     // the dictionaries refreshed from their source, when due
     const dictionaries = await import('./domain/dictionaries.js');
     worker('dictionaries', 30000, dictionaries.refreshSweep);

@@ -33,7 +33,7 @@ const RENEWAL_DEFAULTS = { enabled: false, opensDays: 30, graceDays: 30, max: nu
 const TERM_DEFAULTS = { length: null, unit: 'month', reminders: [7, 1], renewal: RENEWAL_DEFAULTS };
 
 const AUTH_DEFAULTS = {
-  apikey: { readOnly: false, rotation: { enabled: false, everyHours: 744, graceHours: 168 }, validityDays: null },
+  apikey: { readOnly: false, rotation: { enabled: false, everyHours: 744, graceHours: 168 }, validityDays: null, keyReminders: [7, 1] },
   jwt: { verifier: '', clientIdPath: 'client_id' },
   mtls: { regexSubjectDNs: [], regexIssuerDNs: [], clientIdField: 'CN', trustedCAs: [] },
   'oauth2-local': { defaultKeyPair: 'otoroshi-jwt-signing', expiration: 3600 },
@@ -337,6 +337,22 @@ function UsagePricing({ usage, currency, onChange }) {
   );
 }
 
+// a list of whole numbers, typed separated by commas: the days before an end, the shares of a quota
+function NumbersInput({ value, onChange, placeholder, ariaLabel }) {
+  const [text, setText] = useState((value || []).join(', '));
+  return (
+    <Input
+      value={text}
+      onChange={(v) => {
+        setText(v);
+        onChange(v.split(/[,\s]+/).map((x) => parseInt(x, 10)).filter((x) => Number.isFinite(x)));
+      }}
+      placeholder={placeholder}
+      aria-label={ariaLabel}
+    />
+  );
+}
+
 // a fixed term for the subscriptions of a plan, and the days before its end the consumer is told
 function PlanTerm({ term, paid, onChange }) {
   const t = { ...TERM_DEFAULTS, ...(term || {}) };
@@ -593,6 +609,11 @@ function PlanEditor({ value, draft, api, section: openedAt, onSave, onClose }) {
               <Setting label={tr('Key validity (days)')} help={tr('each key expires that many days after it is first enabled: the subscription, or its acceptance. Empty: no expiry')}>
                 <NumberInput value={p.auth.config.validityDays} onChange={(v) => setAuthConfig({ validityDays: v })} placeholder={tr('no expiry')} />
               </Setting>
+              {Number(p.auth.config.validityDays) > 0 && (
+                <Setting label={tr('Tell before a key expires')} help={tr('the days before the end of a key its consumer is told, as for a term — separated by commas: 7, 1 by default')}>
+                  <NumbersInput value={p.auth.config.keyReminders ?? [7, 1]} onChange={(v) => setAuthConfig({ keyReminders: v })} placeholder="7, 1" ariaLabel={tr('Tell before a key expires')} />
+                </Setting>
+              )}
               <Setting label={tr('Secret rotation')} help={tr('Otoroshi rotates the secret itself, with a grace period where both work')}>
                 <Switch checked={p.auth.config.rotation?.enabled} onChange={(v) => setAuthConfig({ rotation: { ...p.auth.config.rotation, enabled: v } })} label={tr('Rotate automatically')} />
                 {p.auth.config.rotation?.enabled && (
@@ -764,6 +785,12 @@ function PlanEditor({ value, draft, api, section: openedAt, onSave, onClose }) {
                 <NumberInput value={p.quota.monthly} onChange={(v) => setIn('quota', { monthly: v })} placeholder={tr('unlimited')} />
               </Field>
             </div>
+          </Setting>
+          <Setting
+            label={tr('Tell as a quota is spent')}
+            help={tr('the shares (%) of its quotas — of calls, of tool calls, of events — and of its AI budget at which the consumer of a subscription is told, once a day or a month each — separated by commas: 80, 100 by default; empty: never')}
+          >
+            <NumbersInput value={p.usageWarnings ?? [80, 100]} onChange={(v) => set({ usageWarnings: v })} placeholder="80, 100" ariaLabel={tr('Tell as a quota is spent')} />
           </Setting>
           <Setting label={tr('Resource filtering')} help={tr('the resources this plan gives access to, projected as the restrictions of its consumers')}>
             <Select value={p.resourceFilter.mode} onChange={(v) => setIn('resourceFilter', { mode: v })} options={[{ value: 'all', label: tr('All resources') }, { value: 'only', label: tr('Only some resources') }]} />

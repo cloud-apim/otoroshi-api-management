@@ -3370,5 +3370,15 @@
   "dictionary": "dictionnaire",
   "Export {0}": "Exporter {0}",
   "Its declarative document — its draft and its published versions, its secrets left out: a file of the repository of a remote catalog (Workspace settings › Catalogs), or {0}. Applied elsewhere, a secret left out stays empty until it is given.": "Son document déclaratif — son brouillon et ses versions publiées, sans ses secrets : un fichier du dépôt d’un catalogue distant (Réglages du workspace › Catalogues), ou {0}. Appliqué ailleurs, un secret laissé de côté reste vide tant qu’il n’est pas donné.",
-  "the declarative document, for a remote catalog or the command line": "le document déclaratif, pour un catalogue distant ou la ligne de commande"
+  "the declarative document, for a remote catalog or the command line": "le document déclaratif, pour un catalogue distant ou la ligne de commande",
+  "Tell before a key expires": "Prévenir avant qu’une clé expire",
+  "the days before the end of a key its consumer is told, as for a term — separated by commas: 7, 1 by default": "les jours avant la fin d’une clé où son consommateur est prévenu, comme pour un terme — séparés par des virgules : 7, 1 par défaut",
+  "Tell as a quota is spent": "Prévenir quand un quota s’épuise",
+  "the shares (%) of its quotas — of calls, of tool calls, of events — and of its AI budget at which the consumer of a subscription is told, once a day or a month each — separated by commas: 80, 100 by default; empty: never": "les parts (%) de ses quotas — d’appels, d’appels d’outils, d’events — et de son budget IA à partir desquelles le consommateur d’une souscription est prévenu, une fois par jour ou par mois chacune — séparées par des virgules : 80, 100 par défaut ; vide : jamais",
+  "Next secret": "Prochain secret",
+  "The secret rotates: the current one works until around {0}.": "Le secret change : l’actuel fonctionne jusque vers le {0}.",
+  "The secret rotates soon.": "Le secret change bientôt.",
+  "a key expires soon: the days before its end its plan names": "une clé expire bientôt : les jours avant sa fin que son plan indique",
+  "the secret of a key changes: when the next one is ready, and the day before the current one stops": "le secret d’une clé change : quand le prochain est prêt, et la veille de la fin de l’actuel",
+  "a quota or a budget nearly spent: the shares its plan names": "un quota ou un budget presque épuisé : les parts que son plan indique"
 }

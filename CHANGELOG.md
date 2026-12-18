@@ -188,6 +188,15 @@ The notes of each release: the section of a version is the body of its GitHub re
   title; a text of its own in the footer, Markdown per language, instead of the © line; in the mode templates, the
   footer written as a template (`templates.footer`, `{% $year %}`); and *Powered by* shown or not
   (`footer.poweredBy`). Console: Developer portal › Navigation, › Templates.
+- **Consumers told before it counts**: a key about to expire (the days its plan names before the end of a key with a
+  validity, 7 and 1 by default), the secret of a key rotating (when the gateway made the next one — given to the
+  consumer beside the current one, on the portal and in the console — and the day before the current one stops; the
+  new one kept once the gateway replaced it), a quota or a budget nearly spent (the daily and monthly quotas of calls
+  as the gateway counts them, the AI budget, the quotas of tool calls and of events, at the shares its plan names —
+  80 and 100 % by default —, once a window). On the portal or in the console and by email (kinds
+  `credential.expiring`, `credential.rotating`, `subscription.quota`), and an event of the workspace for its webhooks.
+  The plan: **Tell before a key expires**, **Tell as a quota is spent** (`auth.config.keyReminders`,
+  `usageWarnings`). Fixed meanwhile: after an automatic rotation, the portal showed the secret that no longer worked.
 - **Policy groups, shared resources and dictionaries as declarative documents**: kinds `PolicyGroup`,
   `SharedResource` and `Dictionary`, applied before the APIs that pin them (`otoroshi-apim apply`, the admin API, remote
   catalogs) and written by `otoroshi-apim documents`, **Export** on their page in the console and

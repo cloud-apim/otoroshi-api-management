@@ -765,6 +765,17 @@ export function SubscriptionDrawer({ id, onClose, onChanged }) {
                           </dd>
                         </>
                       )}
+                      {c.next_secret && (
+                        <>
+                          <dt>{tr('Next secret')}</dt>
+                          <dd>
+                            <Secret value={c.next_bearer || c.next_secret} />
+                            <div className="faint small">
+                              {c.rotation_ends_at ? tr('The secret rotates: the current one works until around {0}.', [fmtDate(c.rotation_ends_at)]) : tr('The secret rotates soon.')}
+                            </div>
+                          </dd>
+                        </>
+                      )}
                     </dl>
                     {c.bearer && <p className="faint small">{tr('The consumer calls with the API key alone, in the Authorization header: Bearer <API key>. It is made of the client id and the secret: a new secret makes a new key.')}</p>}
                     {c.shared && (

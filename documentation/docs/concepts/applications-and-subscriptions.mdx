@@ -249,7 +249,9 @@ the subscription then has a `pending_transfer` (`-o json`), whose `status` is `a
 ## Notifications
 
 Consumers are notified of what happens to their subscriptions — accepted, rejected, a step of their
-[validation](./plans.mdx#validation-in-steps) passed, suspended, resumed, closed, moved, a move to agree to —, of
+[validation](./plans.mdx#validation-in-steps) passed, suspended, resumed, closed, moved, a move to agree to, and
+before it counts: a key about to expire, the secret of a key rotating, a quota or a budget nearly spent, the end
+coming ([told before it counts](./plans.mdx#told-before-it-counts)) —, of
 the [announcements](./apis-and-versions.mdx#announcements) of the APIs they subscribe to, of a version deprecated
 or archived, of their teams — an invitation, an application moved, a team taken over — and of the answer to
 their [requests for access](../developer-portal.mdx#asking-for-access); producers of what they have to decide —

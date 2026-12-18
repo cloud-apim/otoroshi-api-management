@@ -234,7 +234,6 @@ cluster. Next:
 - **A European payment provider**, beside Stripe Connect, for the paid plans.
 - **Several gateways for one installation** — one portal, one catalogue, APIs deployed on more than
   one Otoroshi cluster (today an installation drives exactly one).
-- **More to tell** — a key about to expire, a quota nearly spent.
 - **API quality** — the specifications linted, an API scored and reviewed before it is published.
 - **GraphQL and gRPC APIs.**
 

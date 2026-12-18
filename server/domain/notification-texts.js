@@ -16,6 +16,37 @@ const list = (xs) => (Array.isArray(xs) ? xs.filter(Boolean).join(', ') : xs || 
 const at = (v) => (v.application ? `${v.application} — ` : '');
 const plural = (n, one, many) => (Number(n) > 1 ? many : one);
 
+// what a measure of a quota or a budget is called (usage-warnings.js), and its amounts
+const MEASURES = {
+  en: {
+    'calls.day': 'daily quota of calls',
+    'calls.month': 'monthly quota of calls',
+    'ai.tokens': 'AI budget in tokens',
+    'ai.usd': 'AI budget in dollars',
+    'tools.day': 'daily quota of tool calls',
+    'tools.month': 'monthly quota of tool calls',
+    'events.published.day': 'daily quota of events published',
+    'events.published.month': 'monthly quota of events published',
+    'events.consumed.day': 'daily quota of events consumed',
+    'events.consumed.month': 'monthly quota of events consumed',
+  },
+  fr: {
+    'calls.day': 'quota d’appels du jour',
+    'calls.month': 'quota d’appels du mois',
+    'ai.tokens': 'budget IA en tokens',
+    'ai.usd': 'budget IA en dollars',
+    'tools.day': 'quota d’appels d’outils du jour',
+    'tools.month': 'quota d’appels d’outils du mois',
+    'events.published.day': 'quota d’events publiés du jour',
+    'events.published.month': 'quota d’events publiés du mois',
+    'events.consumed.day': 'quota d’events consommés du jour',
+    'events.consumed.month': 'quota d’events consommés du mois',
+  },
+};
+const measure = (v, lang) => MEASURES[lang][v.measure] || v.measure;
+const amount = (v, x, lang) =>
+  v.measure === 'ai.usd' ? (lang === 'fr' ? `${Number(x).toFixed(2).replace('.', ',')} $` : `$${Number(x).toFixed(2)}`) : Number(x).toLocaleString(lang === 'fr' ? 'fr-FR' : 'en-GB');
+
 const en = {
   // ---- the subscriptions, told to their consumers
   'subscription.grant': (v) => ({
@@ -33,6 +64,16 @@ const en = {
   'subscription.expiring': (v) => ({
     title: `${at(v)}${v.plan}: ends on ${day(v.date, 'en')}`,
     body: `In ${v.days} ${plural(v.days, 'day', 'days')}, its keys stop working.${v.renewable ? ` It can be renewed from the portal${v.opens_at ? ` from ${day(v.opens_at, 'en')}` : ''}.` : ''}`,
+  }),
+  // ---- told before it counts (usage-warnings.js)
+  'credential.expiring': (v) => ({ title: `${at(v)}${v.plan}: key ${v.client_id} expires on ${day(v.date, 'en')}`, body: `In ${v.days} ${plural(v.days, 'day', 'days')}, it stops working.` }),
+  'credential.rotating': (v) =>
+    v.stage === 'eve'
+      ? { title: `${at(v)}${v.plan}: the secret of key ${v.client_id} changes tomorrow`, body: `The current secret stops working around ${day(v.date, 'en')}: call with the new one, given beside it.` }
+      : { title: `${at(v)}${v.plan}: the secret of key ${v.client_id} changes`, body: `A new secret is ready, beside the current one. The current one works until around ${day(v.date, 'en')}: switch before.` },
+  'subscription.quota': (v) => ({
+    title: Number(v.percent) >= 100 ? `${at(v)}${v.plan}: its ${measure(v, 'en')} is spent` : `${at(v)}${v.plan}: ${v.percent}% of its ${measure(v, 'en')} spent`,
+    body: `${amount(v, v.used, 'en')} of ${amount(v, v.limit, 'en')}.${v.date ? ` It starts again on ${day(v.date, 'en')}.` : ''}`,
   }),
   'subscription.renew': (v) => ({ title: `${at(v)}${v.plan}: renewed until ${day(v.date, 'en')}`, body: v.late ? 'Its keys work again.' : 'No day lost: the new term starts at the end of the current one.' }),
   'subscription.renew.payment': (v) => ({ title: `${at(v)}${v.plan}: renewal accepted, pay to complete it`, body: v.message || '' }),
@@ -118,6 +159,15 @@ const fr = {
   'subscription.expiring': (v) => ({
     title: `${at(v)}${v.plan} : se termine le ${day(v.date, 'fr')}`,
     body: `Dans ${v.days} ${plural(v.days, 'jour', 'jours')}, ses clés cessent de fonctionner.${v.renewable ? ` Elle se renouvelle depuis le portail${v.opens_at ? ` à partir du ${day(v.opens_at, 'fr')}` : ''}.` : ''}`,
+  }),
+  'credential.expiring': (v) => ({ title: `${at(v)}${v.plan} : la clé ${v.client_id} expire le ${day(v.date, 'fr')}`, body: `Dans ${v.days} ${plural(v.days, 'jour', 'jours')}, elle cesse de fonctionner.` }),
+  'credential.rotating': (v) =>
+    v.stage === 'eve'
+      ? { title: `${at(v)}${v.plan} : le secret de la clé ${v.client_id} change demain`, body: `Le secret actuel cesse de fonctionner vers le ${day(v.date, 'fr')} : appelez avec le nouveau, donné à côté.` }
+      : { title: `${at(v)}${v.plan} : le secret de la clé ${v.client_id} change`, body: `Un nouveau secret est prêt, à côté de l’actuel. L’actuel fonctionne jusque vers le ${day(v.date, 'fr')} : passez au nouveau avant.` },
+  'subscription.quota': (v) => ({
+    title: Number(v.percent) >= 100 ? `${at(v)}${v.plan} : son ${measure(v, 'fr')} est épuisé` : `${at(v)}${v.plan} : ${v.percent} % de son ${measure(v, 'fr')} consommés`,
+    body: `${amount(v, v.used, 'fr')} sur ${amount(v, v.limit, 'fr')}.${v.date ? ` Il repart le ${day(v.date, 'fr')}.` : ''}`,
   }),
   'subscription.renew': (v) => ({ title: `${at(v)}${v.plan} : renouvelée jusqu’au ${day(v.date, 'fr')}`, body: v.late ? 'Ses clés fonctionnent à nouveau.' : 'Aucun jour perdu : la nouvelle période commence à la fin de l’actuelle.' }),
   'subscription.renew.payment': (v) => ({ title: `${at(v)}${v.plan} : renouvellement accepté, payez pour le terminer`, body: v.message || '' }),

@@ -65,7 +65,16 @@ export async function getSubscription(workspaceId, id) {
 const openCredential = (c) => {
   if (!c) return c;
   const secret = open(c.client_secret);
-  return { ...c, client_secret: secret, bearer: c.kind === 'apikey' ? apikeyBearer(c.client_id, secret) : null };
+  // the next secret of a key whose secret rotates, given beside the current one until it replaces it
+  const next = c.next_secret ? open(c.next_secret) : null;
+  return {
+    ...c,
+    client_secret: secret,
+    bearer: c.kind === 'apikey' ? apikeyBearer(c.client_id, secret) : null,
+    next_secret: next || null,
+    next_bearer: next && c.kind === 'apikey' ? apikeyBearer(c.client_id, next) : null,
+    ...(next && c.warned?.rotation?.ends_at ? { rotation_ends_at: c.warned.rotation.ends_at } : {}),
+  };
 };
 
 // the plans whose subscriptions can share the credential of their application: one client id and one

@@ -247,8 +247,38 @@ counts them, so its plan needs some — the console says when it has none.
 On `apikey` plans, a **key validity** in days makes each key expire that long after it is first
 enabled — the subscription, or its acceptance — whatever the date of the subscription request.
 Projected as the `validity` of the plan's key template: the gateway enforces it on its own, the
-product neither sees nor extends it. To end the subscriptions of a plan, whatever its kind, give it a
-[term](#term).
+product does not extend it — it reads the end of each key, to [tell its consumer](#told-before-it-counts). To end
+the subscriptions of a plan, whatever its kind, give it a [term](#term).
+
+### Told before it counts
+
+The team of the application of a subscription is told — on the portal, or in the console for an application of
+the console, and by email when the workspace sends the kind — before something stops working:
+
+| What | When | Kind |
+|---|---|---|
+| **A key about to expire** (a key validity) | the days before its end the plan names, **Tell before a key expires** — 7 and 1 by default, up to five, the closest one only when several are due at once | `credential.expiring` |
+| **The secret of a key rotating** (an automatic rotation) | when the gateway made the next secret — the grace period starts, both work —, then the day before the current one stops | `credential.rotating` |
+| **A quota or a budget nearly spent** | at the shares of it the plan names, **Tell as a quota is spent** — 80 and 100 % by default, up to five, empty for never —, each once a day or a month | `subscription.quota` |
+| The end of its subscription (a [term](#term), or an end date) | the days the plan names | `subscription.expiring` |
+
+- **The quotas and budgets**: the daily and monthly quotas of calls, as the gateway counts them on the keys of the
+  subscription (its own limits when it has some); its [AI budget](#ai-budget), in tokens and in dollars, as the LLM
+  extension counts it in its period; its quotas of [tool calls and events](#tool-calls-and-events), as the product
+  received them. They are read every five minutes for the subscriptions whose calls the product received since —
+  a quota only fills with calls —: a warning may come a few minutes after the share is reached, and needs the
+  [ingestion](../gateway/analytics-and-ingester.mdx). The highest share reached is told, once a window.
+- **A secret that rotates**: the gateway makes the next secret when the grace period starts. The product reads the
+  keys every ten minutes: it gives the next secret — or the next API key — to the consumer **beside the current
+  one**, on the portal and in the console, until the gateway replaced the current one; then it keeps the new one,
+  and the portal shows it as the secret. The gateway does not say when the grace period started: the product counts
+  it from the first time it sees the next secret, so the end it says — *around* — can be late by up to twenty
+  minutes.
+- Each warning is also **an event of the workspace** — `credential.expiring`, `credential.rotating`,
+  `subscription.quota`, and `credential.rotated` once the gateway replaced a secret —, recorded by the audit trail
+  and sent to the [webhooks](../webhooks.mdx) that take it.
+
+The shares and the reminders are part of the plan, frozen in its snapshot, never projected.
 
 ### AI budget
 
