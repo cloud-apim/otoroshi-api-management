@@ -114,14 +114,16 @@ const contentUntil = () => new Date(Date.now() + CONTENT_DAYS * 86400000);
 // one email written by the product, outside a notification — the test, the emails of an account —:
 // sent through the transport, or kept when the installation has none (or one that is not ready); its
 // content kept either way. Its status: sent, failed (its error), or kept
-export async function deliver({ to, subject, text, html, kind, workspaceId = null, userId = null }, s = null) {
+// `attachments`: [{ filename, contentType, content: a Buffer }] — sent with the email; the copy kept names them, without
+// their bytes
+export async function deliver({ to, subject, text, html, kind, workspaceId = null, userId = null, attachments = [] }, s = null) {
   s ??= await emailSettings();
   let status = 'kept';
   let error = null;
   let id = null;
   if (emailReady(s)) {
     try {
-      id = (await sendEmail({ to, subject, text, html }, s))?.id || null;
+      id = (await sendEmail({ to, subject, text, html, attachments }, s))?.id || null;
       status = 'sent';
     } catch (e) {
       status = 'failed';
@@ -132,8 +134,9 @@ export async function deliver({ to, subject, text, html, kind, workspaceId = nul
     error = `not sent: ${emailProblems(s).join('; ')}`.slice(0, 500);
   }
   const rowId = newId('mail');
+  const attached = attachments.length ? `\n\n${attachments.map((a) => `[attached: ${a.filename}, ${a.content.length} bytes]`).join('\n')}` : '';
   await db`insert into email_deliveries (id, user_id, workspace_id, kind, address, subject, status, error, content, content_until)
-    values (${rowId}, ${userId}, ${workspaceId}, ${kind}, ${to}, ${subject}, ${status}, ${error}, ${sealContent(text, html)}, ${contentUntil()})`;
+    values (${rowId}, ${userId}, ${workspaceId}, ${kind}, ${to}, ${subject}, ${status}, ${error}, ${sealContent(text + attached, html)}, ${contentUntil()})`;
   return { status, error, id, delivery: rowId };
 }
 
@@ -175,7 +178,7 @@ async function answered(res, provider) {
 }
 
 // one email, through the transport of the installation; what the transport answers, or an error
-export async function sendEmail({ to, subject, text, html }, s = null) {
+export async function sendEmail({ to, subject, text, html, attachments = [] }, s = null) {
   s ??= await emailSettings();
   if (s.transport === 'none') throw new Error('no email transport is set for this installation');
   const problems = emailProblems(s);
@@ -184,7 +187,7 @@ export async function sendEmail({ to, subject, text, html }, s = null) {
   const timeout = AbortSignal.timeout(20000);
   switch (s.transport) {
     case 'log':
-      console.log(`[apim] email to ${to} — ${subject}\n${text}`);
+      console.log(`[apim] email to ${to} — ${subject}\n${text}${attachments.map((a) => `\n[attached: ${a.filename}, ${a.content.length} bytes]`).join('')}`);
       return { id: newId('mail') };
     case 'smtp': {
       const { default: nodemailer } = await import('nodemailer');
@@ -200,19 +203,33 @@ export async function sendEmail({ to, subject, text, html }, s = null) {
         socketTimeout: 30000,
       });
       try {
-        const info = await transport.sendMail({ from: s.from, to, subject, text, html });
+        const info = await transport.sendMail({ from: s.from, to, subject, text, html, attachments: attachments.map((a) => ({ filename: a.filename, content: a.content, contentType: a.contentType })) });
         return { id: info.messageId };
       } finally {
         transport.close();
       }
     }
     case 'mailgun': {
-      const body = new URLSearchParams({ from: s.from, to, subject, text, ...(html ? { html } : {}) });
+      // with files, a multipart form
+      let body = new URLSearchParams({ from: s.from, to, subject, text, ...(html ? { html } : {}) });
+      if (attachments.length) {
+        const form = new FormData();
+        for (const [k, v] of body) form.append(k, v);
+        for (const a of attachments) form.append('attachment', new Blob([a.content], { type: a.contentType }), a.filename);
+        body = form;
+      }
       const res = await fetch(`${baseOf(s)}/v3/${encodeURIComponent(s.domain)}/messages`, { method: 'POST', headers: { authorization: basic('api', s.apiKey) }, body, signal: timeout });
       return { id: (await answered(res, 'Mailgun')).id || null };
     }
     case 'mailjet': {
-      const message = { From: { Email: from.email, ...(from.name ? { Name: from.name } : {}) }, To: [{ Email: to }], Subject: subject, TextPart: text, ...(html ? { HTMLPart: html } : {}) };
+      const message = {
+        From: { Email: from.email, ...(from.name ? { Name: from.name } : {}) },
+        To: [{ Email: to }],
+        Subject: subject,
+        TextPart: text,
+        ...(html ? { HTMLPart: html } : {}),
+        ...(attachments.length ? { Attachments: attachments.map((a) => ({ ContentType: a.contentType, Filename: a.filename, Base64Content: Buffer.from(a.content).toString('base64') })) } : {}),
+      };
       const res = await fetch(`${baseOf(s)}/v3.1/send`, { method: 'POST', headers: { authorization: basic(s.apiKey, s.apiSecret), 'content-type': 'application/json' }, body: JSON.stringify({ Messages: [message] }), signal: timeout });
       const out = await answered(res, 'Mailjet');
       return { id: out.Messages?.[0]?.To?.[0]?.MessageID ?? null };
@@ -222,7 +239,13 @@ export async function sendEmail({ to, subject, text, html }, s = null) {
       const res = await fetch(`${baseOf(s)}/v3/mail/send`, {
         method: 'POST',
         headers: { authorization: `Bearer ${s.apiKey}`, 'content-type': 'application/json' },
-        body: JSON.stringify({ personalizations: [{ to: [{ email: to }] }], from: { email: from.email, ...(from.name ? { name: from.name } : {}) }, subject, content }),
+        body: JSON.stringify({
+          personalizations: [{ to: [{ email: to }] }],
+          from: { email: from.email, ...(from.name ? { name: from.name } : {}) },
+          subject,
+          content,
+          ...(attachments.length ? { attachments: attachments.map((a) => ({ content: Buffer.from(a.content).toString('base64'), filename: a.filename, type: a.contentType, disposition: 'attachment' })) } : {}),
+        }),
         signal: timeout,
       });
       await answered(res, 'SendGrid');

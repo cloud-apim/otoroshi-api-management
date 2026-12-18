@@ -112,6 +112,30 @@ otoroshi-apim workspaces timezone default Europe/Paris     # the time zone of it
 A viewer makes a personal API token in the console (user menu › API tokens): it reads the reports and
 the dashboards, as the viewer does — what a monthly script needs.
 
+## Each month, by email
+
+The administrators of a workspace send a report **each month, by email**, to any address — a finance team without an
+account in the console: **Reports › Monthly emails › Send this report each month** takes the report as the page sets
+it — its grouping, its split, its comparison, its filters —, the addresses, the file attached (`.xlsx` or `.csv`) and
+the language of the email.
+
+- At the start of each month — an hour after it begins, in the [time zone](#its-time-zone) of the workspace —, the
+  report of **the month before** goes to each address: a summary in the body — its period, its calls against the
+  month before, its billed calls and amounts, the rows most called —, and the whole report attached.
+- The first one goes when the next month starts; **Send now** sends the month before at once, to try it.
+- A monthly email is paused, edited, deleted; each send is in the audit trail (`report.schedule.send`), with what
+  each address got. Several instances send it once.
+- The emails go through the transport of the installation (Global settings › Email) — SMTP, Mailgun, Mailjet or
+  SendGrid, the file attached as each takes it. Without one, they are kept there, the file named but not kept.
+
+```bash
+otoroshi-apim reports schedules create default --name "Finance" --to finance@acme.example --by plan --compare --format xlsx --lang fr
+otoroshi-apim reports schedules list default
+otoroshi-apim reports schedules send default <id>       # the month before, at once
+```
+
+Over the admin API: `GET POST …/report-schedules`, `GET PUT DELETE …/report-schedules/<id>`, `POST …/<id>/send`.
+
 ## From the rest of the console
 
 The page of an API, each of its plans, the page of an application and a subscription have two

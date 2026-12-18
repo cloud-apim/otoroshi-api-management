@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import { Link, useQuery } from '../../shared/router.jsx';
-import { Badge, Callout, Empty, Icon, Input, Loader, Select, Switch, useLoad } from '../../shared/ui.jsx';
+import { Badge, Callout, Empty, Field, Icon, Input, Loader, Modal, Seg, Select, Switch, TagsInput, errorMessage, useConfirm, useLoad, useToast } from '../../shared/ui.jsx';
 import { StatTile } from '../../shared/charts.jsx';
 import { fmtCo2, fmtEnergy, fmtUsd, fmtWater } from '../../shared/typed-usage.jsx';
 import { ListToolbar, Pager, useLocalPaging } from '../../shared/lists.jsx';
-import { locale } from '../../shared/lib.js';
+import { fmtDate, locale } from '../../shared/lib.js';
 import { useWs } from '../context.jsx';
 import { PageHead } from '../layout.jsx';
 import { dashboardsPath } from '../insights.jsx';
@@ -54,7 +54,7 @@ const lastDay = (iso, tz) => day(new Date(new Date(iso).getTime() - 1).toISOStri
 export const TIME_ZONES = typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : ['UTC'];
 
 export function ReportsPage() {
-  const { wapi, slug, ws } = useWs();
+  const { wapi, slug, ws, isAdmin } = useWs();
   const [params, setParams] = useQuery();
   const scope = useLoad(() => wapi.get('/analytics/scope'), [slug]);
   const period = params.get('period') || (params.get('from') ? 'custom' : 'last-month');
@@ -169,7 +169,187 @@ export function ReportsPage() {
         ) : (
           <Loader state={state}>{(r) => <Report r={r} slug={slug} />}</Loader>
         )}
+        {isAdmin && <MonthlyEmails current={{ by, split, compare, ...Object.fromEntries(Object.entries(f).filter(([, v]) => v)) }} />}
       </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- monthly emails
+
+const FORMATS = [
+  { value: 'xlsx', label: tr('Spreadsheet (.xlsx)') },
+  { value: 'csv', label: tr('CSV') },
+];
+
+// a report sent each month, for the month before, in the time zone of the workspace: what it asks, to whom
+function ScheduleModal({ value, onClose, onSaved }) {
+  const { wapi } = useWs();
+  const toast = useToast();
+  const [v, setV] = useState({ name: '', recipients: [], lang: 'en', enabled: true, ...value, params: { format: 'xlsx', ...(value.params || {}) } });
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    setBusy(true);
+    try {
+      if (v.id) await wapi.put(`/report-schedules/${v.id}`, { name: v.name, recipients: v.recipients, lang: v.lang, enabled: v.enabled, params: v.params });
+      else await wapi.post('/report-schedules', v);
+      toast(tr('Monthly email saved'));
+      onSaved();
+    } catch (e) {
+      toast(errorMessage(e), 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const p = v.params;
+  return (
+    <Modal
+      title={v.id ? tr('A monthly email') : tr('Send this report each month')}
+      onClose={onClose}
+      size="wide"
+      footer={
+        <>
+          <button className="btn" onClick={onClose}>
+            {tr('Cancel')}
+          </button>
+          <button className="btn primary" disabled={busy || !v.name.trim() || !v.recipients.length} onClick={save}>
+            {tr('Save')}
+          </button>
+        </>
+      }
+    >
+      <p className="muted small" style={{ margin: 0 }}>
+        {tr('Sent at the start of each month for the month before, in the time zone of the workspace: a summary in the body, the whole report attached. The first one goes when the next month starts; Send now tries it at once.')}
+      </p>
+      <Field label={tr('Name')}>
+        <Input value={v.name} onChange={(name) => setV({ ...v, name })} placeholder={tr('e.g. Finance, the usage by plan')} autoFocus />
+      </Field>
+      <Field label={tr('To')} hint={tr('any address — 20 at most; an address without an account in the console receives it too')}>
+        <TagsInput value={v.recipients} onChange={(recipients) => setV({ ...v, recipients })} placeholder={tr('finance@acme.com, and others: Enter after each')} />
+      </Field>
+      <Field label={tr('The report')}>
+        <div className="muted small">
+          {tr('grouped by {0}', [p.by || 'api'])}
+          {p.split && p.split !== 'none' ? ` · ${tr('split by {0}', [p.split])}` : ''}
+          {p.compare ? ` · ${tr('compared with the month before')}` : ''}
+          {FILTER_KEYS.filter((k) => p[k]).map((k) => ` · ${k} ${p[k]}`)}
+        </div>
+      </Field>
+      <div className="row wrap gap-16">
+        <Field label={tr('Attached')}>
+          <Seg value={p.format || 'xlsx'} onChange={(format) => setV({ ...v, params: { ...p, format } })} options={FORMATS} />
+        </Field>
+        <Field label={tr('Language of the email')}>
+          <Seg
+            value={v.lang}
+            onChange={(lang) => setV({ ...v, lang })}
+            options={[
+              { value: 'en', label: 'English' },
+              { value: 'fr', label: 'Français' },
+            ]}
+          />
+        </Field>
+      </div>
+      <Switch checked={v.enabled} onChange={(enabled) => setV({ ...v, enabled })} label={v.enabled ? tr('Sent each month') : tr('Paused')} />
+    </Modal>
+  );
+}
+
+const FILTER_KEYS = ['api', 'plan', 'application', 'team', 'subscription'];
+
+// the reports the workspace sends each month — its administrators set them
+function MonthlyEmails({ current }) {
+  const { wapi, slug, ws } = useWs();
+  const toast = useToast();
+  const confirm = useConfirm();
+  const state = useLoad(() => wapi.get('/report-schedules'), [slug]);
+  const [editing, setEditing] = useState(null);
+  const [busy, setBusy] = useState(null);
+  const page = useLocalPaging(state.data, { prefix: 'rsched', size: 10, text: (s) => `${s.name} ${s.recipients.join(' ')} ${s.params.by} ${s.params.format}` });
+  const send = async (s) => {
+    setBusy(s.id);
+    try {
+      const r = await wapi.post(`/report-schedules/${s.id}/send`);
+      const sent = r.results.filter((x) => x.status === 'sent').length;
+      toast(r.results.some((x) => x.status === 'kept') ? tr('No email transport: the emails are kept in Global settings › Email') : tr('The report of {0} sent to {1} of {2}', [r.month, sent, r.results.length]), sent || r.results.some((x) => x.status === 'kept') ? 'info' : 'error');
+      state.reload();
+    } catch (e) {
+      toast(errorMessage(e), 'error');
+    } finally {
+      setBusy(null);
+    }
+  };
+  const remove = async (s) => {
+    if (!(await confirm({ title: tr('Delete the monthly email {0}?', [s.name]), message: tr('Nothing more is sent to {0}.', [s.recipients.join(', ')]), danger: true, confirmLabel: tr('Delete') }))) return;
+    await wapi.del(`/report-schedules/${s.id}`);
+    state.reload();
+  };
+  return (
+    <div className="card">
+      <div className="card-head">
+        <Icon name="inbox" />
+        <h3 className="grow">{tr('Monthly emails')}</h3>
+        <button className="btn sm" onClick={() => setEditing({ params: current })}>
+          <Icon name="plus" /> {tr('Send this report each month')}
+        </button>
+      </div>
+      <div className="card-body col gap-8">
+        <p className="muted small" style={{ margin: 0 }}>
+          <Tr text={'At the start of each month, the report of the month before — in {0} — to the addresses given: a summary, the file attached.'} args={[ws.timezone || 'UTC']} />
+        </p>
+        <Loader state={state}>
+          {(list) =>
+            list.length ? (
+              <>
+                {list.length > 10 && <ListToolbar paging={page} placeholder={tr('search names, addresses')} />}
+                {page.items.map((s) => (
+                  <div key={s.id} className="panel row wrap gap-8">
+                    <div className="grow col gap-4" style={{ minWidth: 0 }}>
+                      <div className="row gap-6">
+                        <span className="bold">{s.name}</span>
+                        {!s.enabled && <Badge>{tr('paused')}</Badge>}
+                        <span className="faint small">
+                          {tr('by {0}', [s.params.by])} · {s.params.format}
+                        </span>
+                      </div>
+                      <div className="muted small ellipsis">{s.recipients.join(', ')}</div>
+                      <div className="faint small">
+                        {s.last_sent_at ? tr('last sent {0}', [fmtDate(s.last_sent_at)]) : tr('not sent yet')}
+                        {s.last_month ? ` · ${tr('done up to {0}', [s.last_month])}` : ''}
+                      </div>
+                      {s.last_error && <div className="small" style={{ color: 'var(--negative-text)' }}>{s.last_error}</div>}
+                    </div>
+                    <button className="btn sm" disabled={busy === s.id} onClick={() => send(s)}>
+                      <Icon name="play" /> {tr('Send now')}
+                    </button>
+                    <button className="btn sm ghost" onClick={() => setEditing(s)}>
+                      {tr('Edit')}
+                    </button>
+                    <button className="btn sm ghost icon" onClick={() => remove(s)} aria-label={tr('delete')}>
+                      <Icon name="trash" />
+                    </button>
+                  </div>
+                ))}
+                {list.length > 10 && <Pager paging={page} total={page.total} />}
+              </>
+            ) : (
+              <p className="faint small" style={{ margin: 0 }}>
+                {tr('None yet: set the report above, then Send this report each month.')}
+              </p>
+            )
+          }
+        </Loader>
+      </div>
+      {editing && (
+        <ScheduleModal
+          value={editing}
+          onClose={() => setEditing(null)}
+          onSaved={() => {
+            setEditing(null);
+            state.reload();
+          }}
+        />
+      )}
     </div>
   );
 }

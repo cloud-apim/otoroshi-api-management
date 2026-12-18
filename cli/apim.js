@@ -234,6 +234,13 @@ ${SETUP_HELP}
                                        prices of the plans; xlsx and csv written to --out (or the name
                                        the server gives) — the periods in the time zone of the workspace
                                        (UTC when it has none), or the one given
+  reports schedules list <ws>         the reports sent by email each month (administrators)
+  reports schedules create <ws> --name n --to a@x.com,b@y.com [--by …] [--split …] [--compare] [--format xlsx|csv]
+          [--lang en|fr] [--api id] [--plan id] [--application id] [--team id] [--subscription id]
+                                       the month before, in the time zone of the workspace, each month: a summary,
+                                       the report attached; its first send when the next month starts
+  reports schedules send|pause|resume|delete <ws> <id>
+                                       sent at once (the month before now), paused, resumed, deleted
   analytics typed <ws> <api> [--from date] [--to date] [--subscription id]
                                        what an api of an extension did by its own figures: the tokens and
                                        cost of an AI api by model, the tool calls of an MCP server by tool,
@@ -472,7 +479,32 @@ async function main() {
     case 'metrics':
       return process.stdout.write(await call('GET', '/metrics'));
     case 'reports': {
-      if (sub !== 'usage') throw new Error('reports usage <ws> …');
+      if (sub === 'schedules') {
+        // the reports sent by email each month: reports schedules list|create|send|pause|resume|delete <ws> [id]
+        const [action, w, id] = [a1, a2, a3];
+        const S = `${ws(need(w, '<ws>'))}/report-schedules`;
+        if (!action || action === 'list') {
+          const list = await call('GET', S);
+          return print(list, [['name', 'name'], ['to', (x) => x.recipients.join(', ')], ['by', (x) => x.params.by], ['format', (x) => x.params.format], ['sent', (x) => x.last_sent_at || 'not yet'], ['enabled', (x) => (x.enabled ? 'yes' : 'paused')], ['id', 'id']]);
+        }
+        if (action === 'create') {
+          const params = { by: flags.by || 'api', split: flags.split || 'none', compare: !!flags.compare, format: flags.format || 'xlsx' };
+          for (const k of ['api', 'plan', 'application', 'team', 'subscription']) if (typeof flags[k] === 'string') params[k] = flags[k];
+          const r = await call('POST', S, { name: need(flags.name, '--name <name>'), recipients: String(need(flags.to, '--to a@x.com,b@y.com')).split(','), params, lang: flags.lang || 'en' });
+          if (OUTPUT !== 'table') return print(r);
+          return console.log(`monthly email ${r.name} (${r.id}): to ${r.recipients.join(', ')}, its first send when the next month starts`);
+        }
+        const target = `${S}/${need(id, '<id>')}`;
+        if (action === 'send') {
+          const r = await call('POST', `${target}/send`);
+          if (OUTPUT !== 'table') return print(r);
+          return console.log(`the report of ${r.month} (${r.file}, ${r.bytes} bytes): ${r.results.map((x) => `${x.to} ${x.status}${x.error ? ` — ${x.error}` : ''}`).join(', ')}`);
+        }
+        if (action === 'pause' || action === 'resume') return print(await call('PUT', target, { enabled: action === 'resume' }), [['name', 'name'], ['enabled', (x) => (x.enabled ? 'yes' : 'paused')]]);
+        if (action === 'delete') return console.log((await call('DELETE', target)).deleted ? 'deleted' : '');
+        throw new Error('reports schedules list|create|send|pause|resume|delete <ws> [id]');
+      }
+      if (sub !== 'usage') throw new Error('reports usage|schedules <ws> …');
       const q = new URLSearchParams();
       for (const k of ['period', 'from', 'to', 'by', 'split', 'api', 'plan', 'application', 'team', 'subscription', 'timezone']) if (typeof flags[k] === 'string') q.set(k, flags[k]);
       if (!q.has('period') && !q.has('from')) q.set('period', 'last-month');

@@ -601,6 +601,9 @@ async function start() {
     // the outgoing webhooks: the new events of the trail fanned out, what is due sent
     const { runWebhooks } = await import('./domain/webhooks.js');
     worker('webhooks', 2000, runWebhooks);
+    // the reports sent by email each month, once the month ended in the time zone of their workspace
+    const { sendDue } = await import('./domain/report-schedules.js');
+    worker('report_emails', 600000, () => sendDue(), { firstMs: 60000 });
   }
   // the ingester rolls its calls up and applies the retention of each path
   if (config.workers.enabled && hasRole('ingester')) {

@@ -67,6 +67,7 @@ import { deleteUser, isBootstrapAdmin } from '../domain/people.js';
 import { usageOf } from '../payments/usage.js';
 import * as reports from '../domain/reports.js';
 import { normalizeTimezone } from '../domain/timezone.js';
+import * as reportSchedules from '../domain/report-schedules.js';
 import * as joining from '../domain/joining.js';
 import { locationOf } from '../domain/gateway-location.js';
 import { accessView, limitsView } from '../domain/subscription-overrides.js';
@@ -2123,6 +2124,35 @@ r.get('/workspaces/:ws/reports/usage', async ({ ctx, params, query }) => {
       'cache-control': 'no-store',
     },
   });
+});
+
+// the reports sent by email each month: the administrators set them, to any address; a send tried at once
+r.get('/workspaces/:ws/report-schedules', async ({ ctx, params }) => {
+  const c = await ws(ctx, params, ['admin']);
+  return reportSchedules.listSchedules(c.workspace.id);
+});
+r.post('/workspaces/:ws/report-schedules', async ({ ctx, params, body }) => {
+  const c = await ws(ctx, params, ['admin']);
+  return reportSchedules.createSchedule(c, c.workspace, body || {});
+});
+r.get('/workspaces/:ws/report-schedules/:id', async ({ ctx, params }) => {
+  const c = await ws(ctx, params, ['admin']);
+  return reportSchedules.getSchedule(c.workspace.id, params.id);
+});
+r.put('/workspaces/:ws/report-schedules/:id', async ({ ctx, params, body }) => {
+  const c = await ws(ctx, params, ['admin']);
+  return reportSchedules.updateSchedule(c, c.workspace, params.id, body || {});
+});
+r.delete('/workspaces/:ws/report-schedules/:id', async ({ ctx, params }) => {
+  const c = await ws(ctx, params, ['admin']);
+  await reportSchedules.deleteSchedule(c, c.workspace, params.id);
+  return { deleted: true };
+});
+r.post('/workspaces/:ws/report-schedules/:id/send', async ({ ctx, params }) => {
+  const c = await ws(ctx, params, ['admin']);
+  const row = (await db`select * from report_schedules where workspace_id = ${c.workspace.id} and id = ${params.id}`)[0];
+  if (!row) throw notFound('monthly email not found');
+  return reportSchedules.sendSchedule(c, c.workspace, row);
 });
 
 // the filters of a request log, from its url

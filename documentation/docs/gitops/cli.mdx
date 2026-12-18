@@ -48,6 +48,8 @@ The same commands, three ways:
 | `gateway status` | gateway health, projection queue, last drift run, ingestion |
 | `metrics` | the [metrics](../monitoring.mdx) of the instance that answers, as Prometheus reads them |
 | `reports usage <ws> [--period p \| --from d --to d] [--by g] [--split s] [--compare] [-o xlsx\|csv --out file]` | a [usage report](../reports.mdx): a table, json, yaml, or a spreadsheet or CSV written to a file |
+| `reports schedules list\|create\|send\|pause\|resume\|delete <ws> [id]` | the reports sent by email each month ([each month, by email](../reports.mdx#each-month-by-email)): `create --name n --to a,b [--by] [--split] [--compare] [--format xlsx\|csv] [--lang en\|fr] [--api …]` |
+| `workspaces timezone <ws> [<zone> \| --none]` | the time zone of its reports (`Europe/Paris`): printed, set, or none — UTC |
 | `analytics typed <ws> <api> [--from d] [--to d] [--subscription id]` | what an API of an extension did by its own figures: the tokens and cost of an AI API by model, the tool calls of an MCP server by tool, the events of an event broker proxy by channel |
 | `gateway setup [--only key,exporter,console,portals,tls] [--dry-run] [--admin-client-id id --admin-client-secret s] [--product-url u] [--exporter-url u] [--console-host h] [--console-auth-module id] [--portal-host h] [--client-auth Want\|Need] [--rotate-key]` | the [setup of the gateway](../gateway/setup.mdx), through the admin API |
 | `workspaces list` | |

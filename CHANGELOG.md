@@ -188,6 +188,11 @@ The notes of each release: the section of a version is the body of its GitHub re
   title; a text of its own in the footer, Markdown per language, instead of the © line; in the mode templates, the
   footer written as a template (`templates.footer`, `{% $year %}`); and *Powered by* shown or not
   (`footer.poweredBy`). Console: Developer portal › Navigation, › Templates.
+- **A report sent by email each month**: the administrators of a workspace send a report, as they set it, to any
+  address — a summary in the body, the whole report attached (.xlsx or .csv), the month before in the time zone of
+  the workspace, an hour after it ends; sent at once to try it, paused, edited; each send audited, sent once across
+  the instances. Console: Reports › Monthly emails; `…/report-schedules`; `otoroshi-apim reports schedules`. The email
+  transports — SMTP, Mailgun, Mailjet, SendGrid — attach files.
 - **The reports in a time zone**: the workspace has one (Workspace settings › General › Time zone,
   `PUT …/workspaces/<ws>` `timezone`, `otoroshi-apim workspaces timezone`, its Workspace document), and a report may ask
   for another (`timezone=`, `--timezone`, the console): its periods, its months, weeks and days are the zone's.
