@@ -108,6 +108,8 @@ ${SETUP_HELP}
   apis deploy <ws> <api> [--snapshot n] [--dry-run]
   apis undeploy <ws> <api>
   apis placement <ws> <api> [--categories a,b] [--featured true|false]   where it stands in the catalogue
+  apis team <ws> <api> <team> | --none  the team of the console that owns it (by id or name), or none: the
+                                       administrators answer then; its requests and its conversations follow
   apis testers <ws> <api> [--test-plan plan [--test-metadata k=v,…] | --test-client-id id [--test-client-secret s] | --no-test-key]
                          [--test-audience everyone|signed_in]
                          [--chat-url u [--chat-model m] [--chat-key k] | --no-chat]
@@ -719,6 +721,20 @@ async function main() {
         }
         case 'undeploy':
           return print(await call('POST', `${ws(w)}/apis/${need(api, '<api>')}/undeploy`));
+        case 'team': {
+          need(api, '<api>');
+          let team = null;
+          if (!flags.none) {
+            const wanted = String(need(a3, '<team> or --none'));
+            const teams = await call('GET', `${ws(w)}/teams?side=console`);
+            const found = teams.filter((t) => t.id === wanted || t.name.toLowerCase() === wanted.toLowerCase());
+            if (!found.length) throw new Error(`no team of the console ${wanted}`);
+            if (found.length > 1) throw new Error(`${found.length} teams named ${wanted}: give its id (${found.map((t) => t.id).join(', ')})`);
+            team = found[0];
+          }
+          const r = await call('PUT', `${ws(w)}/apis/${api}`, { team_id: team?.id || null });
+          return OUTPUT !== 'table' ? print(r) : console.log(`${r.name} ${r.version}: ${team ? `owned by ${team.name}` : 'no team, its administrators answer'}`);
+        }
         case 'placement': {
           const body = {};
           if (flags.categories !== undefined) body.categories = String(flags.categories === true ? '' : flags.categories).split(',').map((c) => c.trim()).filter(Boolean);
