@@ -1109,6 +1109,52 @@ update conversations c set team_id = a.team_id from subscriptions s join apis a 
   where c.subject_kind = 'subscription' and c.subject_id = s.id and c.team_id is distinct from a.team_id;
 `,
   },
+  {
+    version: '0049_api_transfers',
+    sql: `
+-- an API handed over to a team of the console: asked by its producers, accepted or declined by the owners of
+-- the team that takes it; every version of the API (its slug) goes, so one waits at most per API
+create table api_transfers (
+  id text primary key,
+  workspace_id text not null references workspaces(id) on delete cascade,
+  api_id text not null references apis(id) on delete cascade,
+  slug text not null,
+  from_team_id text references teams(id) on delete set null,
+  to_team_id text not null references teams(id) on delete cascade,
+  requested_by text references users(id) on delete set null,
+  message text not null default '',
+  status text not null default 'pending' check (status in ('pending', 'accepted', 'declined', 'cancelled')),
+  decided_by text references users(id) on delete set null,
+  answer text not null default '',
+  decided_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create unique index api_transfers_pending on api_transfers (workspace_id, slug) where status = 'pending';
+create index api_transfers_to on api_transfers (to_team_id, status);
+-- the versions of an API keep one team: those that had another take the team of the most recent, audited
+with latest as (
+  select distinct on (workspace_id, slug) workspace_id, slug, team_id from apis order by workspace_id, slug, created_at desc
+), before as (
+  select id, team_id from apis
+), changed as (
+  update apis a set team_id = l.team_id, updated_at = now() from latest l
+  where a.workspace_id = l.workspace_id and a.slug = l.slug and a.team_id is distinct from l.team_id
+  returning a.id, a.workspace_id, a.name, a.version, a.team_id
+)
+insert into audit_events (workspace_id, actor, action, entity_kind, entity_id, summary, data)
+select c.workspace_id, '{"id": "system", "email": "system", "name": "system", "via": "upgrade"}'::jsonb, 'api.move', 'api', c.id,
+  'api ' || c.name || ' ' || c.version || ' moved from ' || coalesce(f.name, 'no team') || ' to ' || coalesce(t.name, 'no team')
+    || ': the versions of an API keep one team, the one of its most recent version',
+  jsonb_build_object('from', case when f.id is null then null else jsonb_build_object('id', f.id, 'name', f.name) end,
+    'to', case when t.id is null then null else jsonb_build_object('id', t.id, 'name', t.name) end, 'upgrade', true)
+from changed c join before b on b.id = c.id left join teams f on f.id = b.team_id left join teams t on t.id = c.team_id;
+-- and their conversations with them
+update conversations c set team_id = a.team_id from apis a
+  where c.subject_kind = 'api' and c.subject_id = a.id and c.team_id is distinct from a.team_id;
+update conversations c set team_id = a.team_id from subscriptions s join apis a on a.id = s.api_id
+  where c.subject_kind = 'subscription' and c.subject_id = s.id and c.team_id is distinct from a.team_id;
+`,
+  },
 ];
 
 export const analyticsMigrations = [

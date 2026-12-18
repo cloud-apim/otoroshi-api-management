@@ -13,6 +13,7 @@ import * as decisionEndpoints from '../domain/decision-endpoints.js';
 import * as workflow from '../domain/workflow.js';
 import * as portalDesign from '../domain/portal-design.js';
 import * as apis from '../domain/apis.js';
+import * as apiTransfers from '../domain/api-transfers.js';
 import * as deployments from '../domain/deployments.js';
 import * as applications from '../domain/applications.js';
 import * as subscriptions from '../domain/subscriptions.js';
@@ -1194,6 +1195,10 @@ r.get('/workspaces/:ws/apis/:api', async ({ ctx, params }) => {
     resolution_order: resolutionOrder(draft),
     versions,
     can_manage: await apis.canManageApi(c, api),
+    // its team: who it may go to, and the hand-over waiting, if any
+    team_name: api.team_id ? (await db`select name from teams where id = ${api.team_id}`)[0]?.name || null : null,
+    team_choices: await apis.teamChoices(c, api),
+    transfer: await apiTransfers.transferView(c, api),
     // what waits for its producers: the requests to review
     pending_subscriptions: (await db`select count(*)::int as c from subscriptions where api_id = ${api.id} and status = 'pending'`)[0].c,
   };
@@ -1211,6 +1216,25 @@ r.put('/workspaces/:ws/apis/:api', async ({ ctx, params, body, query }) => {
   const updated = await apis.updateApi(c, api, body);
   await subscriptionFields.followComputed(c, c.workspace.id, 'api', [api.id], changedPaths('api', api, updated), { what: `API ${updated.name} changed` });
   return updated;
+});
+
+// an API handed over to a team of the console its producers are not in: asked by them, accepted or declined by
+// the owners of that team or an administrator; every version goes
+r.post('/workspaces/:ws/apis/:api/transfer', async ({ ctx, params, body }) => {
+  const c = await ws(ctx, params, ['admin', 'producer']);
+  return apiTransfers.askTransfer(c, await apiOf(c, params, { manage: true }), body || {});
+});
+r.delete('/workspaces/:ws/apis/:api/transfer', async ({ ctx, params }) => {
+  const c = await ws(ctx, params, ['admin', 'producer']);
+  return apiTransfers.cancelTransfer(c, await apiOf(c, params, { manage: true }));
+});
+r.post('/workspaces/:ws/apis/:api/transfer/accept', async ({ ctx, params, body }) => {
+  const c = await ws(ctx, params, ['admin', 'producer']);
+  return apiTransfers.acceptTransfer(c, await apiOf(c, params), body || {});
+});
+r.post('/workspaces/:ws/apis/:api/transfer/decline', async ({ ctx, params, body }) => {
+  const c = await ws(ctx, params, ['admin', 'producer']);
+  return apiTransfers.declineTransfer(c, await apiOf(c, params), body || {});
 });
 
 r.put('/workspaces/:ws/apis/:api/draft', async ({ ctx, params, body }) => {

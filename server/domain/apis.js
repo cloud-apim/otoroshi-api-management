@@ -81,7 +81,17 @@ export async function createApi(ctx, workspaceId, input) {
   const slug = slugify(input.slug || name);
   const exists = await db`select 1 from apis where workspace_id = ${workspaceId} and slug = ${slug} and version = ${version}`;
   if (exists.length) throw conflict(`api ${slug} ${version} already exists`);
-  await requireConsoleTeam(workspaceId, input.team_id);
+  // the versions of an api keep one team: a new one takes theirs
+  const siblings = await versionsTeam(workspaceId, slug);
+  let teamId = input.team_id || null;
+  if (siblings.exists) {
+    if (input.team_id && input.team_id !== siblings.team_id) {
+      const owner = siblings.team_id ? (await db`select name from teams where id = ${siblings.team_id}`)[0]?.name : null;
+      throw badRequest(`the versions of an API keep one team: ${slug} is ${owner ? `owned by ${owner}` : 'of no team'} — create the version for it, then give the API, every version with it, to another team`, { path: 'team_id' });
+    }
+    teamId = siblings.team_id;
+  }
+  await requireConsoleTeam(workspaceId, teamId);
   // its type, chosen now: one the gateway serves — a draft given (a document, an adoption) is only
   // warned, the extension may come after it
   const type = input.draft ? normalizeDraft(input.draft).type : input.type || 'http';
@@ -103,7 +113,7 @@ export async function createApi(ctx, workspaceId, input) {
   const id = input.id || newId('api');
   const rows = await db`insert into apis (id, workspace_id, team_id, slug, name, version, description, tags, visibility, acl,
       previous_version_id, draft, draft_updated_by, managed_by, metadata)
-    values (${id}, ${workspaceId}, ${input.team_id || null}, ${slug}, ${name}, ${version}, ${input.description || ''},
+    values (${id}, ${workspaceId}, ${teamId}, ${slug}, ${name}, ${version}, ${input.description || ''},
       ${input.tags || []}, ${input.visibility || 'public'}, ${input.acl || []}, ${input.previous_version_id || null},
       ${draft}, ${ctx.user?.id || null}, ${input.managed_by || null}, ${input.metadata || {}}) returning *`;
   await audit(ctx, { action: 'api.create', workspaceId, entityKind: 'api', entityId: id, summary: `api ${name} ${version} created` });
@@ -133,7 +143,7 @@ export async function updateApi(ctx, api, patch) {
   if (!VISIBILITIES.includes(next.visibility)) throw badRequest('invalid visibility');
   next.team_id = next.team_id || null;
   const moved = next.team_id !== (api.team_id || null);
-  if (moved && next.team_id) await requireConsoleTeam(api.workspace_id, next.team_id);
+  if (moved) await requireTeamChange(ctx, api, next.team_id);
   if (patch.metadata !== undefined) next.metadata = await checkValues(api.workspace_id, 'api', patch.metadata);
   if (patch.draft) next.draft = normalizeDraft(patch.draft);
   // the type of an api is chosen at its creation: another one is another api
@@ -153,36 +163,82 @@ export async function updateApi(ctx, api, patch) {
     summary: patch.draft ? `draft of ${next.name} ${next.version} updated` : `api ${next.name} ${next.version} updated`,
     data: { changes: diff(draftView(api), draftView(rows[0])).slice(0, 50) },
   });
-  if (moved) await apiMoved(ctx, rows[0], api.team_id || null);
+  if (moved) await apiMoved(ctx, rows[0], api.team_id || null, next.team_id);
   return rows[0];
 }
 
-// An api given to another team, or to none: the conversations about it and about its subscriptions go to the
-// team that answers for it now — the administrators of the workspace when none does —; the requests to review
-// follow by themselves, being the api's. Both sides are told
-async function apiMoved(ctx, api, fromId) {
-  const teams = await db`select id, name from teams where id in ${db([fromId, api.team_id].filter(Boolean))}`;
+// an administrator of the workspace — or the product itself, a catalog, the controller: no person
+export const isWorkspaceAdmin = (ctx) => !ctx?.user || !!ctx.user.is_admin || ctx.role === 'admin';
+
+// The versions of an api keep one team: the team of its most recent version, when it has one
+export async function versionsTeam(workspaceId, slug) {
+  const [v] = await db`select team_id from apis where workspace_id = ${workspaceId} and slug = ${slug} order by created_at desc limit 1`;
+  return v ? { exists: true, team_id: v.team_id || null } : { exists: false, team_id: null };
+}
+
+// Changing the team of an api: a producer to one of their teams of the console — to another, they hand it over
+// and its owners accept it (api-transfers.js) —; an administrator to any; to none, an administrator only: every
+// producer of the workspace edits an api of no team
+async function requireTeamChange(ctx, api, teamId) {
+  if (!teamId) {
+    if (!isWorkspaceAdmin(ctx)) throw forbidden('only an administrator of the workspace takes its team from an API: every producer of the workspace edits an API of no team');
+    return null;
+  }
+  const team = await requireConsoleTeam(api.workspace_id, teamId);
+  if (!isWorkspaceAdmin(ctx) && !(await isTeamMember(team.id, ctx.user.id)))
+    throw forbidden(`you are not a member of ${team.name}: hand the API over to it instead, its owners accept it`);
+  return team;
+}
+
+// what the person may do with the team of an api, for the console: the teams it may give it to at once, whether
+// it may take its team away, the teams it may hand it over to
+export async function teamChoices(ctx, api) {
+  if (!(await canManageApi(ctx, api)) || api.managed_by) return { change: [], none: false, hand_over: [] };
+  const teams = await db`select id, name from teams where workspace_id = ${api.workspace_id} and side = 'console' and id is distinct from ${api.team_id || null} order by lower(name)`;
+  const admin = isWorkspaceAdmin(ctx);
+  const mine = admin ? null : new Set((await db`select team_id from team_members where user_id = ${ctx.user.id}`).map((m) => m.team_id));
+  return { change: admin ? teams : teams.filter((t) => mine.has(t.id)), none: admin && !!api.team_id, hand_over: teams };
+}
+
+// An api given to another team, or to none — changed, or handed over and accepted —, every version of it: the
+// conversations about it and about its subscriptions go to the team that answers for it now — the
+// administrators of the workspace when none does —, and the application of its test key with it; the requests
+// to review follow by themselves, being the api's; a hand-over still waiting is void. Both sides are told
+export async function apiMoved(ctx, api, fromId, toId, { accepted = false } = {}) {
+  await db`update apis set team_id = ${toId}, updated_at = now() where workspace_id = ${api.workspace_id} and slug = ${api.slug} and team_id is distinct from ${toId}`;
+  const versions = await db`select id, name, version, testers from apis where workspace_id = ${api.workspace_id} and slug = ${api.slug} order by created_at`;
+  const ids = versions.map((v) => v.id);
+  const teams = await db`select id, name from teams where id in ${db([fromId, toId].filter(Boolean).concat(['-']))}`;
   const from = teams.find((t) => t.id === fromId) || null;
-  const to = teams.find((t) => t.id === api.team_id) || null;
-  const conversations = await db`update conversations set team_id = ${api.team_id}, updated_at = now()
-    where workspace_id = ${api.workspace_id} and ((subject_kind = 'api' and subject_id = ${api.id})
-      or (subject_kind = 'subscription' and subject_id in (select id from subscriptions where api_id = ${api.id})))
-    returning id`;
-  const label = `${api.name} ${api.version}`;
-  await audit(ctx, {
-    action: 'api.move',
-    workspaceId: api.workspace_id,
-    entityKind: 'api',
-    entityId: api.id,
-    summary: `api ${label} moved from ${from?.name || 'no team'} to ${to?.name || 'no team'}${conversations.length ? `, with ${conversations.length} conversation(s)` : ''}`,
-    data: { from: from && { id: from.id, name: from.name }, to: to && { id: to.id, name: to.name }, conversations: conversations.length },
-  });
+  const to = teams.find((t) => t.id === toId) || null;
+  const moved = await db`update conversations c set team_id = ${toId}, updated_at = now()
+    from (select 'api' as kind, a.id, a.id as api_id from apis a where a.id in ${db(ids)}
+          union all select 'subscription', s.id, s.api_id from subscriptions s where s.api_id in ${db(ids)}) subject
+    where c.workspace_id = ${api.workspace_id} and c.subject_kind = subject.kind and c.subject_id = subject.id
+    returning subject.api_id`;
+  // the application of its test key is one of its team (a team takes no application of a name it has)
+  const keyApps = versions.map((v) => v.testers?.key_application).filter(Boolean);
+  const apps = toId && keyApps.length
+    ? await db`update applications a set team_id = ${toId}, updated_at = now() where a.id in ${db(keyApps)} and a.team_id <> ${toId}
+        and not exists (select 1 from applications b where b.team_id = ${toId} and lower(b.name) = lower(a.name)) returning a.id, a.name`
+    : [];
+  await db`update api_transfers set status = 'cancelled', decided_at = now() where workspace_id = ${api.workspace_id} and slug = ${api.slug} and status = 'pending'`;
+  const count = (id) => moved.filter((m) => m.api_id === id).length;
+  for (const v of versions)
+    await audit(ctx, {
+      action: 'api.move',
+      workspaceId: api.workspace_id,
+      entityKind: 'api',
+      entityId: v.id,
+      summary: `api ${v.name} ${v.version} ${accepted ? 'handed over' : 'moved'} from ${from?.name || 'no team'} to ${to?.name || 'no team'}${count(v.id) ? `, with ${count(v.id)} conversation(s)` : ''}`,
+      data: { from: from && { id: from.id, name: from.name }, to: to && { id: to.id, name: to.name }, accepted, conversations: count(v.id), applications: apps.filter((a) => a.id === v.testers?.key_application).map((a) => ({ id: a.id, name: a.name })) },
+    });
   const by = ctx.user?.name || ctx.user?.email || 'an administrator';
   for (const [teamId, here] of [
     [fromId, false],
-    [api.team_id, true],
+    [toId, true],
   ])
-    await notifyApiTeam(teamId, { workspaceId: api.workspace_id, face: 'console', kind: 'api.move', values: { api: label, from: from?.name || null, to: to?.name || null, here, by }, link: `/apis/${api.id}`, data: { api_id: api.id, from: fromId, to: api.team_id } });
+    await notifyApiTeam(teamId, { workspaceId: api.workspace_id, face: 'console', kind: 'api.move', values: { api: api.name, versions: versions.length, from: from?.name || null, to: to?.name || null, here, by, accepted }, link: `/apis/${api.id}`, data: { api_id: api.id, from: fromId, to: toId } });
 }
 
 const LIFECYCLE_NOTES = {

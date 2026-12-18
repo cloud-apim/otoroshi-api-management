@@ -74,10 +74,16 @@ const en = {
   'team.leave': (v) => ({ title: `${v.person} left the team ${v.team}`, body: v.email || '' }),
   'application.move': (v) => ({ title: v.here ? `${v.application} moved here from ${v.from}` : `${v.application} moved to ${v.to}`, body: `By ${v.by}: its subscriptions and their keys go with it.` }),
   // an api given to another team (here: told to the team that takes it), or to none: its administrators answer
-  'api.move': (v) => ({
-    title: !v.to ? `${v.api} has no team any more` : v.here ? (v.from ? `${v.api} moved here from ${v.from}` : `${v.api} moved here`) : `${v.api} moved to ${v.to}`,
-    body: v.to ? `By ${v.by}: its requests to review and the conversations about it go with it.` : `By ${v.by}: the administrators of the workspace answer its requests and its conversations now.`,
-  }),
+  'api.move': (v) => {
+    const by = v.accepted ? `Handed over, accepted by ${v.by}` : `By ${v.by}`;
+    const what = `${v.versions > 1 ? `its ${v.versions} versions, ` : ''}its requests to review and the conversations about it go with it.`;
+    return {
+      title: !v.to ? `${v.api} has no team any more` : v.here ? (v.from ? `${v.api} moved here from ${v.from}` : `${v.api} moved here`) : `${v.api} moved to ${v.to}`,
+      body: v.to ? `${by}: ${what}` : `${by}: the administrators of the workspace answer its requests and its conversations now.`,
+    };
+  },
+  'api.transfer.request': (v) => ({ title: `${v.api} handed over to ${v.to}${v.from ? ` by ${v.from}` : ''}`, body: `${v.by} asks: ${v.message || 'accept it or decline it, on its page.'}` }),
+  'api.transfer.decline': (v) => ({ title: `${v.to} declined ${v.api}`, body: v.message ? `${v.by}: ${v.message}` : `By ${v.by}: it stays yours.` }),
   // ---- access on request
   'access.request': (v) => ({
     title: v.kind === 'subscription' ? `${v.api} — ${v.team} asks for ${v.plan} for ${v.application}` : `${v.api} — ${v.team} asks for the access${v.plan ? ` to ${v.plan}` : ''}`,
@@ -144,10 +150,16 @@ const fr = {
   'team.owner': (v) => ({ title: `Vous êtes propriétaire de l’équipe ${v.team}`, body: `${v.person}, son dernier propriétaire, est parti : vous la gérez désormais — ses membres, leurs rôles, qui voit ses secrets.` }),
   'team.leave': (v) => ({ title: `${v.person} a quitté l’équipe ${v.team}`, body: v.email || '' }),
   'application.move': (v) => ({ title: v.here ? `${v.application} est arrivée ici depuis ${v.from}` : `${v.application} est partie dans ${v.to}`, body: `Par ${v.by} : ses souscriptions et leurs clés la suivent.` }),
-  'api.move': (v) => ({
-    title: !v.to ? `${v.api} n’a plus d’équipe` : v.here ? (v.from ? `${v.api} est arrivée ici depuis ${v.from}` : `${v.api} est arrivée ici`) : `${v.api} est partie dans ${v.to}`,
-    body: v.to ? `Par ${v.by} : ses demandes à examiner et les conversations à son sujet la suivent.` : `Par ${v.by} : les administrateurs du workspace répondent désormais à ses demandes et à ses conversations.`,
-  }),
+  'api.move': (v) => {
+    const by = v.accepted ? `Transférée, acceptée par ${v.by}` : `Par ${v.by}`;
+    const what = `${v.versions > 1 ? `ses ${v.versions} versions, ` : ''}ses demandes à examiner et les conversations à son sujet la suivent.`;
+    return {
+      title: !v.to ? `${v.api} n’a plus d’équipe` : v.here ? (v.from ? `${v.api} est arrivée ici depuis ${v.from}` : `${v.api} est arrivée ici`) : `${v.api} est partie dans ${v.to}`,
+      body: v.to ? `${by} : ${what}` : `${by} : les administrateurs du workspace répondent désormais à ses demandes et à ses conversations.`,
+    };
+  },
+  'api.transfer.request': (v) => ({ title: `${v.api} transférée à ${v.to}${v.from ? ` par ${v.from}` : ''}`, body: `${v.by} demande : ${v.message || 'acceptez-la ou refusez-la, sur sa page.'}` }),
+  'api.transfer.decline': (v) => ({ title: `${v.to} a refusé ${v.api}`, body: v.message ? `${v.by} : ${v.message}` : `Par ${v.by} : elle reste la vôtre.` }),
   'access.request': (v) => ({
     title: v.kind === 'subscription' ? `${v.api} — ${v.team} demande ${v.plan} pour ${v.application}` : `${v.api} — ${v.team} demande l’accès${v.plan ? ` à ${v.plan}` : ''}`,
     body: v.message || '',

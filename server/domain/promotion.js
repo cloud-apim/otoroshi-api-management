@@ -92,6 +92,9 @@ async function targetOf(ws, doc) {
 }
 
 async function teamOf(ws, doc) {
+  // the versions of an api keep one team: a version promoted beside others takes theirs
+  const [sibling] = await db`select team_id from apis where workspace_id = ${ws.id} and slug = ${doc.source.api.slug} order by created_at desc limit 1`;
+  if (sibling) return sibling.team_id ? (await db`select * from teams where id = ${sibling.team_id}`)[0] || null : null;
   const t = doc.source.team;
   if (!t) return null;
   return (await db`select * from teams where workspace_id = ${ws.id} and (id = ${t.id} or name = ${t.name}) order by (id = ${t.id}) desc limit 1`)[0] || null;

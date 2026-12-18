@@ -164,14 +164,14 @@ describe('a conversation', () => {
     // a team of the portal never owns an API
     expect((await as('bob', 'PUT', `/workspaces/${WS}/apis/${ids.api}`, { team_id: ids.aliceTeam })).status).toBe(400);
 
-    await ok('bob', 'PUT', `/workspaces/${WS}/apis/${ids.api}`, { team_id: ids.others });
+    await ok('ada', 'PUT', `/workspaces/${WS}/apis/${ids.api}`, { team_id: ids.others });
     expect([await teamOf(ids.conv), await teamOf(ids.about), await teamOf(ids.general)]).toEqual([ids.others, ids.others, null]);
     expect((await inbox('carl')).items.map((c) => c.id).sort()).toEqual([ids.conv, ids.about].sort());
     expect((await inbox('bob')).items).toEqual([]);
     expect((await as('bob', 'GET', `/workspaces/${WS}/conversations/${ids.conv}`)).status).toBe(403);
-    expect((await told('api.move', { team: ids.makers })).map((n) => [n.title, n.face, n.link])).toEqual([['Atlas 1.0.0 moved to Others', 'console', `/apis/${ids.api}`]]);
+    expect((await told('api.move', { team: ids.makers })).map((n) => [n.title, n.face, n.link])).toEqual([['Atlas moved to Others', 'console', `/apis/${ids.api}`]]);
     expect((await told('api.move', { team: ids.others })).map((n) => [n.title, n.body])).toEqual([
-      ['Atlas 1.0.0 moved here from Makers', 'By bob: its requests to review and the conversations about it go with it.'],
+      ['Atlas moved here from Makers', 'By ada: its requests to review and the conversations about it go with it.'],
     ]);
     // the person writes again: the team that took it is told, no longer the one it left
     const before = (await told('message.received', { team: ids.makers })).length;
@@ -180,14 +180,15 @@ describe('a conversation', () => {
     expect((await told('message.received', { team: ids.makers })).length).toBe(before);
 
     // given to none: the administrators of the workspace answer
-    await ok('carl', 'PUT', `/workspaces/${WS}/apis/${ids.api}`, { team_id: null });
+    expect((await as('carl', 'PUT', `/workspaces/${WS}/apis/${ids.api}`, { team_id: null })).status).toBe(403);
+    await ok('ada', 'PUT', `/workspaces/${WS}/apis/${ids.api}`, { team_id: null });
     expect([await teamOf(ids.conv), await teamOf(ids.about)]).toEqual([null, null]);
     expect((await inbox('carl')).items).toEqual([]);
     expect((await inbox('ada')).items.map((c) => c.id)).toEqual(expect.arrayContaining([ids.conv, ids.about, ids.general]));
     expect((await told('api.move', { user: ids.ada })).map((n) => [n.title, n.body])).toEqual([
-      ['Atlas 1.0.0 has no team any more', 'By carl: the administrators of the workspace answer its requests and its conversations now.'],
+      ['Atlas has no team any more', 'By ada: the administrators of the workspace answer its requests and its conversations now.'],
     ]);
-    expect((await told('api.move', { team: ids.others })).map((n) => n.title)).toContain('Atlas 1.0.0 has no team any more');
+    expect((await told('api.move', { team: ids.others })).map((n) => n.title)).toContain('Atlas has no team any more');
     const trail = await ok('admin', 'GET', `/workspaces/${WS}/audit?action=api.move`);
     expect((trail.items || trail).map((e) => e.summary).sort()).toEqual([
       'api Atlas 1.0.0 moved from Makers to Others, with 2 conversation(s)',
