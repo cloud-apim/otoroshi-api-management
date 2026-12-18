@@ -49,6 +49,10 @@ What a catalog reads besides the `Api` documents — each found in any file of i
   so that its APIs find their categories and their teams. It never allows scripts on the portal: a document that
   asks for it is applied without it, and the preview says so. A `Workspace` document of another workspace is an
   error;
+- **the `Dictionary`, `SharedResource` and `PolicyGroup` documents**, after the workspace and before the APIs that
+  pin them: their [published versions](./declarative-documents.mdx#policy-groups-shared-resources-dictionaries)
+  added, their draft published unless the catalog writes drafts only. They are not owned by the catalog: the console
+  still edits them, and nothing is removed when the source no longer lists one;
 - **the `Announcement` documents** of the APIs of the workspace, last;
 - **the `Portal` document** of its workspace, once — its design, owned by the catalog.
 

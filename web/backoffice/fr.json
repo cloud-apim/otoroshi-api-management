@@ -3364,5 +3364,11 @@
   "name, for the style sheet": "nom, pour la feuille de style",
   "the style sheet reaches the block by [data-block=<name>]: lowercase letters, digits, dashes": "la feuille de style atteint le bloc par [data-block=<nom>] : minuscules, chiffres, tirets",
   "name of block {0}": "nom du bloc {0}",
-  "a part of the page to style as one; full: as wide as the window, its content as wide as the page": "une partie de la page à styler d’un tenant ; full : aussi large que la fenêtre, son contenu aussi large que la page"
+  "a part of the page to style as one; full: as wide as the window, its content as wide as the page": "une partie de la page à styler d’un tenant ; full : aussi large que la fenêtre, son contenu aussi large que la page",
+  "policy group": "groupe de policies",
+  "shared resource": "ressource partagée",
+  "dictionary": "dictionnaire",
+  "Export {0}": "Exporter {0}",
+  "Its declarative document — its draft and its published versions, its secrets left out: a file of the repository of a remote catalog (Workspace settings › Catalogs), or {0}. Applied elsewhere, a secret left out stays empty until it is given.": "Son document déclaratif — son brouillon et ses versions publiées, sans ses secrets : un fichier du dépôt d’un catalogue distant (Réglages du workspace › Catalogues), ou {0}. Appliqué ailleurs, un secret laissé de côté reste vide tant qu’il n’est pas donné.",
+  "the declarative document, for a remote catalog or the command line": "le document déclaratif, pour un catalogue distant ou la ligne de commande"
 }

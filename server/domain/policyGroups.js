@@ -9,10 +9,10 @@ import { db, newId } from '../db/index.js';
 import { badRequest, conflict, notFound } from '../http/router.js';
 import { audit } from './audit.js';
 import { diff } from './diff.js';
-import { requireFreeName } from './references.js';
+import { freeId, requireFreeName } from './references.js';
 import { notifyBehind, upgradePins } from './pins.js';
 
-function normalizePlugins(plugins) {
+export function normalizePlugins(plugins) {
   return (Array.isArray(plugins) ? plugins : []).map((p) => ({
     plugin: p.plugin,
     enabled: p.enabled !== false,
@@ -34,10 +34,11 @@ export async function getGroup(workspaceId, id) {
   return rows[0];
 }
 
-export async function createGroup(ctx, workspaceId, { name, description = '', plugins = [] }) {
+// `id`: the one a declarative document gives, when the installation has none such — what references it stays right
+export async function createGroup(ctx, workspaceId, { name, description = '', plugins = [], id: given = null }) {
   if (!name) throw badRequest('name is required');
   await requireFreeName('group', workspaceId, name);
-  const id = newId('pg');
+  const id = (await freeId('policy_groups', given, 'pg')) || newId('pg');
   const rows = await db`insert into policy_groups (id, workspace_id, name, description, draft)
     values (${id}, ${workspaceId}, ${name}, ${description}, ${{ plugins: normalizePlugins(plugins) }}) returning *`;
   await audit(ctx, { action: 'policy_group.create', workspaceId, entityKind: 'policy_group', entityId: id, summary: `policy group ${name} created` });

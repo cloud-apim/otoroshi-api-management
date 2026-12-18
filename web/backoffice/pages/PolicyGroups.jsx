@@ -4,6 +4,7 @@ import { fmtDate, fmtRelative } from '../../shared/lib.js';
 import { Badge, Callout, Empty, Field, Icon, Input, Loader, Modal, StatusBadge, Switch, TextArea, errorMessage, useConfirm, useLoad, useToast } from '../../shared/ui.jsx';
 import { api as rootApi, useWs } from '../context.jsx';
 import { PageHead } from '../layout.jsx';
+import { DocumentModal, ExportButton } from './DocumentExport.jsx';
 import { ListToolbar, Pager, useLocalPaging } from '../../shared/lists.jsx';
 import { PluginModal, PluginRow, moveItem } from './api/tabs.jsx';
 import { tr, Tr } from '../../shared/i18n.jsx';
@@ -222,6 +223,7 @@ export function PolicyGroupPage({ id }) {
   const [editing, setEditing] = useState(null);
   const [comment, setComment] = useState('');
   const [upgrading, setUpgrading] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const usedPage = useLocalPaging(state.data?.usage, { prefix: 'used', size: 10, text: (u) => `${u.name} ${u.version} ${u.id} v${u.pinned.join(' v')} ${u.behind ? `behind v${u.latest}` : 'latest'}` });
   const versionsPage = useLocalPaging(state.data?.versions, { prefix: 'versions', size: 10, text: (v) => `v${v.number} ${v.comment || ''} ${v.published_by_email || ''}` });
   return (
@@ -233,7 +235,8 @@ export function PolicyGroupPage({ id }) {
           const changed = !last || JSON.stringify(last.plugins) !== JSON.stringify(g.draft.plugins);
           return (
             <>
-              <PageHead crumbs={[{ label: tr('Shared policy groups'), to: `/ws/${slug}/policy-groups` }, { label: g.name }]} title={g.name} sub={g.description} />
+              <PageHead crumbs={[{ label: tr('Shared policy groups'), to: `/ws/${slug}/policy-groups` }, { label: g.name }]} title={g.name} sub={g.description} actions={<ExportButton onClick={() => setExporting(true)} />} />
+              {exporting && <DocumentModal path={`/policy-groups/${g.id}/document`} name={g.name} onClose={() => setExporting(false)} />}
               <div className="grid-2" style={{ alignItems: 'start' }}>
                 <div className="col gap-16">
                   <div className="card">

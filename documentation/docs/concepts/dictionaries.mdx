@@ -57,3 +57,7 @@ otoroshi-apim dictionaries set default partners -f partners.json
 otoroshi-apim dictionaries get default partners
 otoroshi-apim dictionaries refresh default capitals
 ```
+
+As a [declarative document](../gitops/declarative-documents.mdx#policy-groups-shared-resources-dictionaries),
+`kind: Dictionary`: in a repository beside the APIs that read it, applied by `otoroshi-apim apply` or a remote
+catalog — the headers of its source left out.

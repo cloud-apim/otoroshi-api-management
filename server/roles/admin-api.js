@@ -15,6 +15,7 @@ import * as portalDesign from '../domain/portal-design.js';
 import * as apis from '../domain/apis.js';
 import { portalLanguage, splitText } from '../domain/api-identity.js';
 import * as workspaceDocs from '../domain/workspace-document.js';
+import * as compositionDocs from '../domain/composition-documents.js';
 import * as apiTransfers from '../domain/api-transfers.js';
 import * as deployments from '../domain/deployments.js';
 import * as applications from '../domain/applications.js';
@@ -2527,6 +2528,11 @@ r.get('/workspaces/:ws/policy-groups/:pg', async ({ ctx, params }) => {
   const g = await policyGroups.getGroup(c.workspace.id, params.pg);
   return { ...g, versions: await policyGroups.listVersions(g.id), usage: await policyGroups.groupUsage(c.workspace.id, g.id) };
 });
+// the group as a declarative document: its draft, its published versions
+r.get('/workspaces/:ws/policy-groups/:pg/document', async ({ ctx, params }) => {
+  const c = await ws(ctx, params);
+  return compositionDocs.policyGroupDocument(await policyGroups.getGroup(c.workspace.id, params.pg));
+});
 r.put('/workspaces/:ws/policy-groups/:pg', async ({ ctx, params, body }) => {
   const c = await ws(ctx, params);
   return policyGroups.updateGroup(c, await policyGroups.getGroup(c.workspace.id, params.pg), body);
@@ -2568,6 +2574,11 @@ r.get('/workspaces/:ws/shared-resources/:res', async ({ ctx, params }) => {
   const c = await ws(ctx, params);
   const x = await sharedResources.getResource(c.workspace.id, params.res);
   return { ...(await sharedResources.withKind(x)), versions: await sharedResources.listVersions(x.id), usage: await sharedResources.usageOf(x), gateway: await sharedResources.gatewayStateOf(x) };
+});
+// the resource as a declarative document: its draft, its published versions, its secrets left out
+r.get('/workspaces/:ws/shared-resources/:res/document', async ({ ctx, params }) => {
+  const c = await ws(ctx, params);
+  return compositionDocs.sharedResourceDocument(await sharedResources.getResource(c.workspace.id, params.res));
 });
 // a shared entity written to the gateway again: its published version
 r.post('/workspaces/:ws/shared-resources/:res/project', async ({ ctx, params }) => {
@@ -2612,6 +2623,12 @@ r.get('/workspaces/:ws/dictionaries/:d', async ({ ctx, params }) => {
   const d = await dictionaries.getDictionary(c.workspace.id, params.d);
   return dictionaryView(c, d, await dictionaries.gatewayState(c.workspace.slug, [d]));
 });
+// the dictionary as a declarative document: its source (its headers left out), its values when given
+r.get('/workspaces/:ws/dictionaries/:d/document', async ({ ctx, params }) => {
+  const c = await ws(ctx, params);
+  const d = await dictionaries.getDictionary(c.workspace.id, params.d);
+  return compositionDocs.dictionaryDocument((await db`select * from dictionaries where id = ${d.id}`)[0]);
+});
 r.put('/workspaces/:ws/dictionaries/:d', async ({ ctx, params, body }) => {
   const c = await ws(ctx, params, ['admin', 'producer']);
   return dictionaries.updateDictionary(c, await dictionaries.getDictionary(c.workspace.id, params.d), body);
@@ -2654,22 +2671,26 @@ r.get('/workspaces/:ws/document', async ({ ctx, params }) => {
   return workspaceDocs.workspaceDocument(c.workspace);
 });
 
-// every declarative document of a workspace, as apply takes them back: the workspace, its apis (each version), the
-// announcements of its apis (?kind= one kind). Its portal is a folder of its own: portal pull
+// every declarative document of a workspace, as apply takes them back: the workspace, its dictionaries, shared
+// resources and policy groups (their versions, their secrets left out), its apis (each version), the announcements of
+// its apis (?kind= one kind). Its portal is a folder of its own: portal pull
+const DOCUMENT_KINDS = ['Workspace', ...compositionDocs.COMPOSITION_KINDS, 'Api', 'Announcement'];
 r.get('/workspaces/:ws/documents', async ({ ctx, params, query }) => {
   const c = await ws(ctx, params, ['admin']);
   const kind = query.get('kind');
+  if (kind && !DOCUMENT_KINDS.includes(kind)) throw badRequest(`kind is one of ${DOCUMENT_KINDS.join(', ')}`);
   const out = [];
   if (!kind || kind === 'Workspace') out.push(await workspaceDocs.workspaceDocument(c.workspace));
+  if (!kind || compositionDocs.COMPOSITION_KINDS.includes(kind)) out.push(...(await compositionDocs.compositionDocuments(c.workspace, kind)));
   if (!kind || kind === 'Api') for (const a of await db`select * from apis where workspace_id = ${c.workspace.id} order by slug, created_at`) out.push(await apiDocument(a));
   if (!kind || kind === 'Announcement') out.push(...(await workspaceDocs.announcementDocuments(c.workspace)));
   return out;
 });
 
 // the declarative documents of a workspace, applied in their order of need: the workspace (its categories, its teams),
-// its apis, the announcements of its apis, its portal. A Workspace document of a workspace that does not exist yet
-// makes it — an administrator of the installation
-const KIND_ORDER = { Workspace: 0, Api: 1, Announcement: 2, Portal: 3 };
+// its dictionaries, shared resources and policy groups, its apis, the announcements of its apis, its portal. A Workspace
+// document of a workspace that does not exist yet makes it — an administrator of the installation
+const KIND_ORDER = { Workspace: 0, Dictionary: 1, SharedResource: 2, PolicyGroup: 3, Api: 4, Announcement: 5, Portal: 6 };
 r.post('/workspaces/:ws/apply', async ({ ctx, params, body, query }) => {
   const docs = (Array.isArray(body) ? body : body.items || [body]).map((d, i) => [d, i]);
   const unknown = docs.find(([d]) => !(d?.kind in KIND_ORDER));
@@ -2696,6 +2717,11 @@ r.post('/workspaces/:ws/apply', async ({ ctx, params, body, query }) => {
     }
     if (doc.kind === 'Announcement') {
       results.push({ kind: 'Announcement', ...(await workspaceDocs.applyAnnouncementDocument(c, c.workspace, doc, { checkManage: true })) });
+      continue;
+    }
+    // a group, a resource: their versions added, the draft published when asked — as for an api
+    if (compositionDocs.COMPOSITION_KINDS.includes(doc.kind)) {
+      results.push(await compositionDocs.applyCompositionDocument(c, c.workspace, doc, { publish: query.get('publish') === 'true', comment: query.get('comment') || 'apply' }));
       continue;
     }
     if (doc.kind === 'Portal') {

@@ -14,6 +14,7 @@ import { diff } from './diff.js';
 import { enqueue, registerTaskHandler, PermanentError } from './tasks.js';
 import { open, seal } from './secrets.js';
 import { oto } from '../otoroshi/client.js';
+import { freeId } from './references.js';
 
 const NAME = /^[a-z0-9][a-z0-9_-]{0,62}$/;
 const MAX_BYTES = 256 * 1024;
@@ -84,7 +85,8 @@ export async function createDictionary(ctx, workspaceId, input = {}) {
   if ((await db`select 1 from dictionaries where workspace_id = ${workspaceId} and name = ${name}`).length) throw conflict(`a dictionary is already named ${name}`);
   const source = normalizeSource(input.source);
   const entries = source.kind === 'static' ? normalizeEntries(input.entries || {}) : {};
-  const id = newId('dict');
+  // the id a declarative document gives, when the installation has none such
+  const id = (await freeId('dictionaries', input.id, 'dict')) || newId('dict');
   const [row] = await db`insert into dictionaries (id, workspace_id, name, description, source, entries, projection, created_by)
     values (${id}, ${workspaceId}, ${name}, ${String(input.description || '')}, ${source}, ${entries}, ${{ status: 'pending' }}, ${ctx.user?.id || null}) returning *`;
   await audit(ctx, { action: 'dictionary.create', workspaceId, entityKind: 'dictionary', entityId: id, summary: `dictionary ${name} created` });

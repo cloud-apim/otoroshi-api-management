@@ -6,6 +6,7 @@ import YAML from 'yaml';
 import { CodeEditor } from '../../shared/code-editor.jsx';
 import { useWs } from '../context.jsx';
 import { PageHead } from '../layout.jsx';
+import { DocumentModal, ExportButton } from './DocumentExport.jsx';
 import { ListToolbar, Pager, useLocalPaging } from '../../shared/lists.jsx';
 import { ApisTabs } from './PolicyGroups.jsx';
 import { tr, Tr } from '../../shared/i18n.jsx';
@@ -189,6 +190,7 @@ export function DictionaryPage({ id }) {
 }
 
 function DictionaryEditor({ d, reload }) {
+  const [exporting, setExporting] = useState(false);
   const { wapi, slug } = useWs();
   const { navigate } = useRouter();
   const toast = useToast();
@@ -227,6 +229,7 @@ function DictionaryEditor({ d, reload }) {
         sub={d.description}
         actions={
           <>
+            <ExportButton onClick={() => setExporting(true)} />
             {d.source.kind === 'url' && (
               <button
                 className="btn"
@@ -259,6 +262,7 @@ function DictionaryEditor({ d, reload }) {
           </>
         }
       />
+      {exporting && <DocumentModal path={`/dictionaries/${d.id}/document`} name={d.name} onClose={() => setExporting(false)} />}
       <div className="row wrap gap-8 mb-16">
         <GatewayState state={d.gateway} />
         {['missing', 'drifted'].includes(d.gateway) && (

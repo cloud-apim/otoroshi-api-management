@@ -946,7 +946,7 @@ function CatalogPreview({ cat, onSynced }) {
                     <div key={`${i.kind || 'api'}:${i.api || ''}:${i.slug}@${i.version || ''}`} className="panel col gap-6">
                       <div className="row">
                         <Badge kind={kind[i.action]}>{i.action}</Badge>
-                        {i.kind && <span className="badge">{tr(i.kind)}</span>}
+                        {i.kind && <span className="badge">{{ 'policy-group': tr('policy group'), 'shared-resource': tr('shared resource'), dictionary: tr('dictionary') }[i.kind] || tr(i.kind)}</span>}
                         <span className="bold">
                           {i.slug} <span className="faint">{i.version || (i.api ? tr('of {0}', [i.api]) : '')}</span>
                         </span>

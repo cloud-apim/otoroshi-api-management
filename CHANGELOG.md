@@ -188,6 +188,14 @@ The notes of each release: the section of a version is the body of its GitHub re
   title; a text of its own in the footer, Markdown per language, instead of the © line; in the mode templates, the
   footer written as a template (`templates.footer`, `{% $year %}`); and *Powered by* shown or not
   (`footer.poweredBy`). Console: Developer portal › Navigation, › Templates.
+- **Policy groups, shared resources and dictionaries as declarative documents**: kinds `PolicyGroup`,
+  `SharedResource` and `Dictionary`, applied before the APIs that pin them (`otoroshi-apim apply`, the admin API, remote
+  catalogs) and written by `otoroshi-apim documents`, **Export** on their page in the console and
+  `GET …/policy-groups/<pg>/document` (and the same for a resource, a dictionary). A document carries the published
+  versions by number: applied, those the installation lacks are added with their number — an API pinning version 3
+  finds it wherever it is applied —, and one it has with another content is refused; `--publish` publishes a changed
+  draft. The secrets stay out of them (`{ $secret: omitted }`): applied, a secret left out keeps the value the
+  installation has. The id a document gives is kept when it is free.
 - **The metrics pushed over OTLP**: given an endpoint (`APIM_METRICS_OTLP_ENDPOINT`), every instance — the
   controller too — pushes its metrics over OTLP/HTTP, in protobuf or JSON, every minute, beside the scrape: the
   same families under the same names, so the alerts and the dashboard read them as they are; the resource says

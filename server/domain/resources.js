@@ -20,7 +20,7 @@ import { db, newId } from '../db/index.js';
 import { badRequest, conflict, notFound } from '../http/router.js';
 import { audit } from './audit.js';
 import { diff } from './diff.js';
-import { requireFreeName } from './references.js';
+import { freeId, requireFreeName } from './references.js';
 import { notifyBehind, upgradePins } from './pins.js';
 import { enqueue, registerTaskHandler, PermanentError } from './tasks.js';
 import { oto, OWNER_MARKER, META } from '../otoroshi/client.js';
@@ -55,7 +55,7 @@ export function normalizeContent(kind, c = {}) {
   };
 }
 
-function checkContent(kind, c) {
+export function checkContent(kind, c) {
   if (kind === 'gateway-entity') return;
   if (!c.jwksUrl) throw badRequest('an authorization server needs the url of its keys (jwks): the tokens are validated with them');
 }
@@ -115,6 +115,12 @@ export function entityOf(r, content, number, workspaceSlug, location = null) {
       apim_resource_version: String(number),
     },
   };
+}
+
+// a shared entity written to the gateway at once, through the queue, at its latest version: what references it sees the change
+export async function writeLatest(id, number) {
+  await setProjection(id, { status: 'pending', version: number });
+  await enqueue('project_shared_entity', { resource_id: id }, { dedupeKey: `project_shared_entity:${id}` });
 }
 
 async function setProjection(id, projection) {
@@ -189,7 +195,8 @@ export async function usageOf(r) {
   return r.kind === 'gateway-entity' ? referencing(r.workspace_id, r.entity_type, r.id) : resourceUsage(r.workspace_id, r.id);
 }
 
-export async function createResource(ctx, workspaceId, { name, description = '', kind = 'authorization-server', content = {}, type = null }) {
+// `id`: the one a declarative document gives, when the installation has none such — the plugins and plans that name it stay right
+export async function createResource(ctx, workspaceId, { name, description = '', kind = 'authorization-server', content = {}, type = null, id: given = null }) {
   // the administrators of the workspace decide whether shared resources are created in it
   const ws = (await db`select allow_shared_resources from workspaces where id = ${workspaceId}`)[0];
   if (ws && ws.allow_shared_resources === false) throw badRequest('this workspace does not allow creating shared resources — its administrators allow it in Workspace settings › General');
@@ -205,7 +212,7 @@ export async function createResource(ctx, workspaceId, { name, description = '',
     const given = content && typeof content === 'object' && !Array.isArray(content) && Object.keys(content).length ? content : { ...(await template(k.type)), name };
     draft = normalizeContent(kind, given);
   } else draft = normalizeContent(kind, content);
-  const id = newId('res');
+  const id = (await freeId('resources', given, 'res')) || newId('res');
   const rows = await db`insert into resources (id, workspace_id, name, description, kind, entity_type, draft)
     values (${id}, ${workspaceId}, ${name}, ${description}, ${kind}, ${entityType}, ${draft}) returning *`;
   await audit(ctx, { action: 'resource.create', workspaceId, entityKind: 'resource', entityId: id, summary: `${kind === 'gateway-entity' ? 'shared entity' : 'resource'} ${name} created` });
@@ -232,9 +239,7 @@ export async function publishResource(ctx, r, { comment = '' } = {}) {
     values (${newId('resv')}, ${r.id}, ${number}, ${r.draft}, ${comment}, ${ctx.user?.id || null}) returning *`;
   await audit(ctx, { action: 'resource.publish', workspaceId: r.workspace_id, entityKind: 'resource', entityId: r.id, summary: `${r.kind === 'gateway-entity' ? 'shared entity' : 'resource'} ${r.name} v${number} published` });
   if (r.kind === 'gateway-entity') {
-    // written to the gateway at once, through the queue: what references it sees the change
-    await setProjection(r.id, { status: 'pending', version: number });
-    await enqueue('project_shared_entity', { resource_id: r.id }, { dedupeKey: `project_shared_entity:${r.id}` });
+    await writeLatest(r.id, number);
     return rows[0];
   }
   // nothing runs differently: the teams of the apis behind are told, the upgrade is theirs

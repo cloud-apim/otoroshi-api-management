@@ -149,8 +149,9 @@ ${SETUP_HELP}
                                        send a snapshot of this installation to the next one
   apply <ws> -f <file.yaml|json> [-f <file>…] [--publish] [--deploy] [--managed-by <source>]
                                        declarative documents of any kind — Workspace (made when it does not exist:
-                                       installation administrators), Api, Announcement, Portal —, applied in that order
-  documents <ws> [--kind Workspace|Api|Announcement]
+                                       installation administrators), Dictionary, SharedResource, PolicyGroup, Api,
+                                       Announcement, Portal —, applied in that order
+  documents <ws> [--kind Workspace|Dictionary|SharedResource|PolicyGroup|Api|Announcement]
                                        every declarative document of a workspace, as apply takes them back (YAML)
   portal pull <ws> [dir]               the design of the portal (its draft) into a folder: portal.yaml, its
                                        pages, templates, styles, script and assets beside (default ./portal)
@@ -401,6 +402,10 @@ function appliedLine(r) {
   }
   if (r.kind === 'Announcement') return `announcement ${r.name} of ${r.api} ${r.action}${r.told ? `, ${r.told} team(s) told` : ''}`;
   if (r.kind === 'Portal') return `portal ${r.slug}: draft ${r.action}${r.version ? `, version ${r.version}` : ''}`;
+  if (['PolicyGroup', 'SharedResource', 'Dictionary'].includes(r.kind)) {
+    const what = { PolicyGroup: 'policy group', SharedResource: 'shared resource', Dictionary: 'dictionary' }[r.kind];
+    return `${what} ${r.name} ${r.action}${r.versions ? `, version(s) ${r.versions.join(', ')} added` : ''}${r.published ? `, version ${r.published} published` : ''}`;
+  }
   return `api ${r.api.slug} ${r.api.version} ${r.action}${r.snapshot ? `, snapshot ${r.snapshot}` : ''}${r.deployment ? `, ${r.deployment}` : ''}`;
 }
 

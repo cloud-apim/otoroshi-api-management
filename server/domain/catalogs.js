@@ -24,6 +24,11 @@ import { PORTAL_KIND, applyPortalDocument, draftOf, normalizeDesign } from './po
 import { createHash } from 'node:crypto';
 import { refsToIds } from './references.js';
 import { ANNOUNCEMENT_KIND, WORKSPACE_KIND, applyAnnouncementDocument, applyWorkspaceDocument, workspaceChanges } from './workspace-document.js';
+import { COMPOSITION_KINDS, applyCompositionDocument } from './composition-documents.js';
+
+// the items of a sync for the documents of compositions, by their kind
+const COMPOSITION_ITEMS = { Dictionary: 'dictionary', SharedResource: 'shared-resource', PolicyGroup: 'policy-group' };
+const COMPOSITION_OF_ITEM = Object.fromEntries(Object.entries(COMPOSITION_ITEMS).map(([k, v]) => [v, k]));
 
 export const MODES = ['draft', 'publish', 'deploy'];
 
@@ -204,8 +209,10 @@ async function fetchSource(cat) {
   const portals = res.docs.filter((d) => d?.kind === PORTAL_KIND);
   const workspaces = res.docs.filter((d) => d?.kind === WORKSPACE_KIND);
   const announcements = res.docs.filter((d) => d?.kind === ANNOUNCEMENT_KIND);
-  const ignored = res.docs.length - apis.length - portals.length - workspaces.length - announcements.length;
-  return { ...res, apis, portals, workspaces, announcements, ignored };
+  // its dictionaries, shared resources and policy groups, in their order of need
+  const compositions = COMPOSITION_KINDS.flatMap((k) => res.docs.filter((d) => d?.kind === k));
+  const ignored = res.docs.length - apis.length - portals.length - workspaces.length - announcements.length - compositions.length;
+  return { ...res, apis, portals, workspaces, announcements, compositions, ignored };
 }
 
 // ---------------------------------------------------------------- preview and sync
@@ -284,6 +291,19 @@ export async function preview(cat, fetched = null) {
       }
     }
   }
+  // its dictionaries, shared resources and policy groups: before the apis that pin them; their versions added, the
+  // draft published unless the catalog writes drafts only
+  const compositionItems = [];
+  for (const doc of src.compositions || []) {
+    const name = doc.metadata?.name;
+    try {
+      const res = await applyCompositionDocument({}, ws, doc, { dryRun: true, publish: cat.mode !== 'draft' });
+      compositionItems.push({ kind: COMPOSITION_ITEMS[doc.kind], slug: name, action: res.action, changes: res.changes.slice(0, 30), source: doc._source || null });
+    } catch (e) {
+      compositionItems.push({ kind: COMPOSITION_ITEMS[doc.kind], slug: name, action: 'error', error: e.message, source: doc._source || null });
+    }
+  }
+  items.unshift(...compositionItems);
   // the workspace, once, its own: first, its categories and its teams before its apis
   const workspace = src.workspaces?.length === 1 && src.workspaces[0].metadata?.name === ws.slug ? src.workspaces[0] : null;
   if ((src.workspaces || []).length > 1) items.unshift({ kind: 'workspace', slug: ws.slug, action: 'error', error: 'a catalog describes its workspace once' });
@@ -309,7 +329,7 @@ export async function preview(cat, fetched = null) {
       items.push({ kind: 'announcement', slug: name, api: doc.spec?.api, action: 'error', error: e.message, source: doc._source || null });
     }
   }
-  return { revision: src.revision, ignored: src.ignored, mode: cat.mode, items, docs: src.apis, portal: src.portals?.length === 1 ? src.portals[0] : null, workspace, announcements: src.announcements || [] };
+  return { revision: src.revision, ignored: src.ignored, mode: cat.mode, items, docs: src.apis, portal: src.portals?.length === 1 ? src.portals[0] : null, workspace, announcements: src.announcements || [], compositions: src.compositions || [] };
 }
 
 export async function sync(ctx, cat, { deployments, apis }) {
@@ -331,6 +351,12 @@ export async function sync(ctx, cat, { deployments, apis }) {
         if (item.kind === 'workspace') {
           const res = await applyWorkspaceDocument(sysCtx, ws, plan.workspace, { fromCatalog: true });
           out.push({ ...item, ...(res.warnings.length ? { warnings: res.warnings } : {}) });
+          continue;
+        }
+        if (COMPOSITION_OF_ITEM[item.kind]) {
+          const doc = plan.compositions.find((d) => d.kind === COMPOSITION_OF_ITEM[item.kind] && d.metadata?.name === item.slug);
+          const res = await applyCompositionDocument(sysCtx, ws, doc, { publish: cat.mode !== 'draft', comment: `catalog ${cat.name}${plan.revision ? ` @ ${String(plan.revision).slice(0, 12)}` : ''}` });
+          out.push({ ...item, ...(res.versions ? { versions: res.versions } : {}), ...(res.published ? { published: res.published } : {}) });
           continue;
         }
         if (item.kind === 'announcement') {

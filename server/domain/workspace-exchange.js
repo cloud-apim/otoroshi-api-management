@@ -57,7 +57,7 @@ function snapshotSecrets(content, fn) {
 
 // a shared resource: the client secret of an authorization server; the fields of a shared entity that
 // look like a secret
-function resourceSecrets(kind, content, fn, kept) {
+export function resourceSecrets(kind, content, fn, kept) {
   if (!content || typeof content !== 'object') return content;
   if (kind === 'gateway-entity') return mapSecretFields(content, fn, kept);
   return 'clientSecret' in content ? { ...content, clientSecret: fn(content.clientSecret, kept?.clientSecret) } : content;

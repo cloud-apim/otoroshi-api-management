@@ -65,6 +65,13 @@ export async function refsToNames(draft) {
   };
 }
 
+// the id a declarative document gives an object it makes: kept when it has the form of the product's and no object of
+// the installation has it — the references to it, by id, then stay right from one installation to the next
+export async function freeId(table, id, prefix) {
+  if (typeof id !== 'string' || !new RegExp(`^${prefix}_[0-9a-f]{32}$`).test(id)) return null;
+  return (await db`select 1 from ${db(table)} where id = ${id}`).length ? null : id;
+}
+
 // a name names one object of its kind in a workspace
 export async function requireFreeName(kind, workspaceId, name, exceptId = null) {
   const { table, label } = KINDS[kind];

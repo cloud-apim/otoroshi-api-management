@@ -7,6 +7,7 @@ import { CodeEditor } from '../../shared/code-editor.jsx';
 import { OtoroshiLink } from '../otoroshi.jsx';
 import { api as rootApi, useWs } from '../context.jsx';
 import { PageHead } from '../layout.jsx';
+import { DocumentModal, ExportButton } from './DocumentExport.jsx';
 import { ListToolbar, Pager, useLocalPaging } from '../../shared/lists.jsx';
 import { ApisTabs, UpgradeModal } from './PolicyGroups.jsx';
 import { tr, Tr } from '../../shared/i18n.jsx';
@@ -256,6 +257,7 @@ export function clearSecrets(value, path = '') {
 const BACKOFFICE = { 'security.otoroshi.io/auth-modules': 'authModule', 'pki.otoroshi.io/certificates': 'certificate', 'security.otoroshi.io/jwt-verifiers': 'jwtVerifier' };
 
 function EntityEditor({ r, reload }) {
+  const [exporting, setExporting] = useState(false);
   const { wapi, slug } = useWs();
   const { navigate } = useRouter();
   const toast = useToast();
@@ -302,6 +304,7 @@ function EntityEditor({ r, reload }) {
         }
         actions={
           <>
+            <ExportButton onClick={() => setExporting(true)} />
             <button
               className="btn danger"
               onClick={async () => {
@@ -322,6 +325,7 @@ function EntityEditor({ r, reload }) {
           </>
         }
       />
+      {exporting && <DocumentModal path={`/shared-resources/${r.id}/document`} name={r.name} onClose={() => setExporting(false)} />}
       <div className="grid-2" style={{ alignItems: 'start' }}>
         <div className="col gap-16">
           <div className="card">
@@ -507,6 +511,7 @@ function EntityEditor({ r, reload }) {
 }
 
 function ResourceEditor({ r, reload }) {
+  const [exporting, setExporting] = useState(false);
   const { wapi, slug } = useWs();
   const { navigate } = useRouter();
   const toast = useToast();
@@ -549,6 +554,7 @@ function ResourceEditor({ r, reload }) {
         sub={r.description}
         actions={
           <>
+            <ExportButton onClick={() => setExporting(true)} />
             <button
               className="btn danger"
               onClick={async () => {
@@ -569,6 +575,7 @@ function ResourceEditor({ r, reload }) {
           </>
         }
       />
+      {exporting && <DocumentModal path={`/shared-resources/${r.id}/document`} name={r.name} onClose={() => setExporting(false)} />}
       <div className="grid-2" style={{ alignItems: 'start' }}>
         <div className="col gap-16">
           <div className="card">

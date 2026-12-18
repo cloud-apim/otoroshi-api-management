@@ -1,19 +1,22 @@
 ---
 sidebar_position: 3
 title: Declarative documents
-description: The Api document — one API-version with its plans and its documentation —, and the Workspace, Announcement and Portal documents beside it, that the CLI, the export and remote catalogs share.
+description: The Api document — one API-version with its plans and its documentation —, and the Workspace, PolicyGroup, SharedResource, Dictionary, Announcement and Portal documents beside it, that the CLI, the export and remote catalogs share.
 ---
 
 # Declarative documents
 
 The declarative unit is the **API-version**: since a version is an API, one document
 carries an API and its plans, with its documentation pages beside them. `apis get` produces it,
-`apply` consumes it, and [remote catalogs](./remote-catalogs.mdx) reconcile it. Beside it, three other kinds:
+`apply` consumes it, and [remote catalogs](./remote-catalogs.mdx) reconcile it. Beside it, six other kinds:
 
 | Kind | What it carries |
 |---|---|
 | `Api` | an API-version: its draft, its plans, its pages, its name and image, [where it stands in the catalogue](#where-an-api-stands-in-the-catalogue) |
 | [`Workspace`](#the-workspace) | the workspace: its name, its description, the domains of its APIs, the settings of its portal and its categories, its teams of the console, the permission of scripts |
+| [`PolicyGroup`](#policy-groups-shared-resources-dictionaries) | a shared policy group: its draft and its published versions |
+| [`SharedResource`](#policy-groups-shared-resources-dictionaries) | a shared resource — an authorization server, an entity of the gateway —: its draft and its published versions, its secrets left out |
+| [`Dictionary`](#policy-groups-shared-resources-dictionaries) | a dictionary: its source, its values |
 | [`Announcement`](#announcements) | an announcement of an API, by its name |
 | [`Portal`](#the-design-of-a-portal) | the design of its portal |
 
@@ -188,6 +191,63 @@ spec:
   the console. `allowed: false` takes it back. A [remote catalog](./remote-catalogs.mdx) may take it back, never
   give it: whoever writes to its repository is not an administrator of the workspace.
 
+## Policy groups, shared resources, dictionaries
+
+What the APIs of a workspace are composed with has documents of its own, so that a repository holds what its APIs
+pin: a [shared policy group](../concepts/shared-policy-groups.mdx), a
+[shared resource](../concepts/shared-resources.mdx), a [dictionary](../concepts/dictionaries.mdx).
+
+```yaml
+apiVersion: otoroshi-apim.io/v1
+kind: PolicyGroup
+metadata:
+  name: Company security headers     # the name the APIs pin it by
+  id: pg_01a2…                       # written by the export: kept where no object has it
+spec:
+  description: What every API of the company sends
+  plugins:                           # the draft
+    - plugin: cp:otoroshi.next.plugins.AdditionalHeadersIn
+      config: { headers: { x-company: acme } }
+  versions:                          # the published versions, by number
+    - number: 1
+      plugins: [ … ]
+      comment: first
+---
+kind: SharedResource
+metadata: { name: Corporate IdP }
+spec:
+  kind: authorization-server         # or gateway-entity, with type: security.otoroshi.io/auth-modules
+  content: { issuer: https://idp.example, jwksUrl: https://idp.example/jwks, clientId: gateway, clientSecret: { $secret: omitted } }
+  versions:
+    - { number: 1, content: { … } }
+---
+kind: Dictionary
+metadata: { name: tiers }
+spec:
+  source: { kind: static }           # or { kind: url, url, everySeconds, pointer, headers }
+  entries: { gold: 1000 }
+```
+
+- **A document carries the published versions**, by their number. Applied, the versions the installation lacks are
+  added with their number, so that an API that pins `version: 3` finds version 3 wherever the document is applied;
+  a version the installation has with another content refuses the document — a published version does not change:
+  give the change a new number. A shared entity is written to the gateway at its latest version, as when it is
+  published; the teams of the APIs behind a group or an authorization server are told, as when it is published.
+- **The draft** is the rest of the spec: `plugins`, `content`, `entries`. With `--publish`, a group or a resource
+  whose draft differs from its last version publishes it as the next one — as an API freezes a snapshot.
+- **Secrets stay out of the documents**: the client secret of an authorization server, the fields of a shared
+  entity that look like a secret, the headers of the source of a dictionary are written `{ $secret: omitted }`.
+  Applied, a secret left out keeps the value the installation has — none in another installation, where it is given
+  in the console, or in the document by whoever applies it. A vault reference (`${vault://…}`) is not a
+  secret: it travels as it is.
+- **The id** a document gives (`metadata.id`, written by the export) is kept when the installation has no object
+  with it: the plugins that name a shared entity by its id stay right. Otherwise the object is found by its name.
+- A dictionary has no versions: it is written as it is and reaches the gateway at once. It is not renamed — the
+  expressions read it by its name.
+
+Nothing is removed because a document no longer lists it. The console gives each one's document: **Export** on its
+page.
+
 ## Announcements
 
 ```yaml
@@ -223,7 +283,8 @@ name, its tags…) keep their value; its pages are their truth when it lists the
 by hand.
 
 Several files, documents of any kind: they are applied in their order of need — the workspace (its categories,
-its teams), the APIs, their announcements, the portal —, whatever their order in the files.
+its teams), its dictionaries, shared resources and policy groups, the APIs, their announcements, the portal —,
+whatever their order in the files.
 
 ```bash
 otoroshi-apim apply acme -f workspace.yaml -f apis.yaml -f announcements.yaml --publish --deploy
@@ -234,9 +295,11 @@ Over HTTP: `POST /api/workspaces/<ws>/apply?publish=true&deploy=true` with one d
 
 ## Every document of a workspace
 
-`otoroshi-apim documents <ws> [-o all.yaml] [--kind …]` writes every document of a workspace — the workspace, each
-version of its APIs, the announcements of its APIs —, as `apply` takes them back: applied again, nothing changes
-(`GET /api/workspaces/<ws>/documents`, `GET …/document` for the Workspace one). Its portal is a folder of its own:
+`otoroshi-apim documents <ws> [-o all.yaml] [--kind …]` writes every document of a workspace — the workspace, its
+dictionaries, shared resources and policy groups, each version of its APIs, the announcements of its APIs —, as
+`apply` takes them back: applied again, nothing changes (`GET /api/workspaces/<ws>/documents`, `GET …/document` for
+the Workspace one, `GET …/policy-groups/<pg>/document`, `…/shared-resources/<res>/document`,
+`…/dictionaries/<d>/document` for one of them). Its portal is a folder of its own:
 `otoroshi-apim portal pull`.
 
 ## The design of a portal
