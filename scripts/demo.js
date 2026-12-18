@@ -12,6 +12,7 @@
 //  - then scripts/demo-activity.js: the gateway caught up, an event-driven api, a dictionary, a shared
 //    resource, the catalogue of the portal, and activity for every dashboard
 //  - then scripts/demo-showcase.js: a workspace whose portal is designed (themed, and templates in draft)
+//  - then scripts/demo-portals.js: the two portals of examples/portals, as far as a design goes
 import { readFileSync } from 'node:fs';
 import YAML from 'yaml';
 
@@ -203,4 +204,8 @@ await import('./demo-activity.js');
 
 // a workspace whose portal is designed: themed and published, its next design written as templates
 await import('./demo-showcase.js');
+
+// the two portals of the examples: Bramble & Bay (themed), Kosmora (templates, with a script)
+const { PORTALS, loadPortal } = await import('./demo-portals.js');
+for (const p of PORTALS) await loadPortal(p);
 
