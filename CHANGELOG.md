@@ -188,6 +188,12 @@ The notes of each release: the section of a version is the body of its GitHub re
   title; a text of its own in the footer, Markdown per language, instead of the © line; in the mode templates, the
   footer written as a template (`templates.footer`, `{% $year %}`); and *Powered by* shown or not
   (`footer.poweredBy`). Console: Developer portal › Navigation, › Templates.
+- **The metrics pushed over OTLP**: given an endpoint (`APIM_METRICS_OTLP_ENDPOINT`), every instance — the
+  controller too — pushes its metrics over OTLP/HTTP, in protobuf or JSON, every minute, beside the scrape: the
+  same families under the same names, so the alerts and the dashboard read them as they are; the resource says
+  the service, its version and the instance. Headers for the key of a backend, more attributes of the resource,
+  the interval. A push that fails says what the endpoint answered; a configuration that is not right refuses
+  the start. The Helm chart: `metrics.otlp` and `secrets.metricsOtlpHeaders`, the namespace in the resource.
 - **The Helm chart published with each release**, on the GitHub container registry as an OCI chart at the version of
   the product: `helm install apim oci://ghcr.io/cloud-apim/charts/otoroshi-api-management --version <version>` — no
   clone needed (Helm 3.8 or later). The release checks that the chart is at the version of the product, and lints it.

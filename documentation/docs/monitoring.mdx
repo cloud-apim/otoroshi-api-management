@@ -7,8 +7,9 @@ description: The metrics of the product itself, for those who operate it — its
 # Monitoring
 
 The product tells how it is doing to those who operate it: **`GET /api/metrics`**, on the
-[admin API](./gitops/admin-api.mdx), in the text format of Prometheus. It comes with
-[alerts](#the-alerts) and a [Grafana dashboard](#the-dashboard).
+[admin API](./gitops/admin-api.mdx), in the text format of Prometheus — and, when you give it an endpoint,
+[pushed over OTLP](#pushed-over-otlp) to OpenTelemetry. It comes with [alerts](#the-alerts) and a
+[Grafana dashboard](#the-dashboard).
 
 These are the metrics of **the product**, not of the traffic of your APIs: the gateway serves that
 traffic alone, whatever state the product is in, and has metrics of its own. What they answer:
@@ -97,8 +98,8 @@ metrics:
 
 ### OpenTelemetry
 
-The collector scrapes them with its `prometheus` receiver, and sends them where you want. The
-product pushes nothing itself.
+The collector scrapes them with its `prometheus` receiver, and sends them where you want — or the
+product [pushes them](#pushed-over-otlp) to it.
 
 ```yaml
 receivers:
@@ -120,6 +121,52 @@ service:
       receivers: [prometheus]
       exporters: [otlphttp]
 ```
+
+## Pushed over OTLP
+
+Given an endpoint, **every instance pushes its metrics over OTLP/HTTP**, whatever its roles — the
+controller too —, every minute: to an OpenTelemetry collector, or to a backend that takes OTLP. The
+scrape still answers; use one, the other, or both.
+
+| Variable | Default | |
+|---|---|---|
+| `APIM_METRICS_OTLP_ENDPOINT` | — | the receiver: `http://otel-collector:4318`, which gets `/v1/metrics` after it, or a url with its path, used as it is. None: no push |
+| `APIM_METRICS_OTLP_PROTOCOL` | `http/protobuf` | or `http/json` |
+| `APIM_METRICS_OTLP_HEADERS` | — | headers of every push, as OpenTelemetry writes them: `key=value,key=value`, percent-encoded — `authorization=Bearer%20…`. A secret, often |
+| `APIM_METRICS_OTLP_INTERVAL_MS` | `60000` | how often; 1000 at least |
+| `APIM_METRICS_OTLP_RESOURCE_ATTRIBUTES` | — | more attributes of the resource, `key=value,key=value`: `k8s.namespace.name=apim` |
+
+What is pushed is what a scrape reads, **under the same names and labels**: a counter is a monotonic
+sum, a gauge a gauge, a histogram a histogram of the same buckets — cumulative, from the start of the
+instance. The alerts and the dashboard read them as they are once they are in Prometheus. Each push
+says who sends it, in its resource:
+
+| Attribute | Value |
+|---|---|
+| `service.name` | `otoroshi-api-management` |
+| `service.version` | the version of the product |
+| `service.instance.id` | the host and the port of the instance — the pod, on Kubernetes |
+| `deployment.environment.name` | `APIM_INSTALLATION_NAME`, when given |
+
+The two kinds stay what they are: each instance pushes **its own** metrics, to sum, and the **same**
+metrics of the installation, to take the `max` of. Pushed to Prometheus (its OTLP receiver, or a
+collector), `service.instance.id` becomes the label `instance` and `service.name` the label `job`; the
+other attributes are labels only when the pipeline promotes them. The alerts group by `namespace`, the
+label a scrape on Kubernetes adds: without it, they see one installation — promote the namespace under
+that name if one Prometheus watches several.
+
+A push that fails is not sent again: the next one carries the same counters, further. Its runs are
+those of the worker `metrics_export`, its errors in the log of the instance — what the endpoint
+answered, a refusal or the points it rejected. A configuration that is not right — an endpoint that is
+not a url, an unknown protocol — refuses the start, and says why.
+
+```sh
+APIM_METRICS_OTLP_ENDPOINT=http://otel-collector:4318
+APIM_METRICS_OTLP_HEADERS="authorization=Bearer%20$(cat /run/secrets/otlp-token)"
+```
+
+On Kubernetes, the chart sets them from [`metrics.otlp`](./install-kubernetes.mdx#the-metrics), and adds
+the namespace of the release to the resource.
 
 ## The metrics of the installation
 
@@ -246,8 +293,8 @@ the portal's *try it*, as long as the API tried) or `static` (the pages and file
 `payment_grace`, `payment_reconciliation`, `audit_export`, `webhooks`, `accounts` (the links of the
 accounts expired, the failed sign-ins forgotten, what the emails said past its keeping) — on the instances with the role
 `api` or `backoffice` —, `retention` (the rollups, the retention and the usage to bill, on an
-`ingester`) or `controller` (the Kubernetes resources). An instance with
-`APIM_WORKERS_ENABLED=false` runs the last one only.
+`ingester`) or `controller` (the Kubernetes resources) — and `metrics_export`, on every instance given an
+[OTLP endpoint](#pushed-over-otlp). An instance with `APIM_WORKERS_ENABLED=false` runs the last two only.
 
 | Metric | Labels | What it says |
 |---|---|---|

@@ -21,6 +21,15 @@ const INSTANCES = {
   cut: { port: 9143, roles: 'ingester,api', relay: true },
 };
 const procs = [];
+// what the instance `ingester` pushes over OTLP, every second
+const pushed = [];
+const receiver = Bun.serve({
+  port: 0,
+  async fetch(req) {
+    pushed.push({ path: new URL(req.url).pathname, type: req.headers.get('content-type'), auth: req.headers.get('authorization'), body: Buffer.from(await req.arrayBuffer()) });
+    return new Response(new Uint8Array(0), { headers: { 'content-type': 'application/x-protobuf' } });
+  },
+});
 const url = (name, path = '/api/metrics') => `http://localhost:${INSTANCES[name].port}${path}`;
 const bearer = (token) => ({ authorization: `Bearer ${token}` });
 
@@ -99,6 +108,14 @@ beforeAll(async () => {
           APIM_DATABASE_POOL: '3',
           APIM_ANALYTICS_DATABASE_POOL: '2',
           ...(i.relay ? { APIM_ANALYTICS_DATABASE_URL: relayed } : {}),
+          ...(i.roles === 'ingester'
+            ? {
+                APIM_METRICS_OTLP_ENDPOINT: `http://127.0.0.1:${receiver.port}`,
+                APIM_METRICS_OTLP_INTERVAL_MS: '1000',
+                APIM_METRICS_OTLP_HEADERS: 'authorization=Bearer%20otlp-token',
+                APIM_METRICS_OTLP_RESOURCE_ATTRIBUTES: `k8s.namespace.name=metrics-${RUN}`,
+              }
+            : {}),
         },
         stdout: 'ignore',
         stderr: 'ignore',
@@ -116,9 +133,34 @@ afterAll(async () => {
   await Promise.all(procs.map((p) => p.exited));
   for (const s of relay.sockets) s.destroy();
   relay.server?.close();
+  receiver.stop(true);
   await db`delete from tasks where dedupe_key like ${`metrics-${RUN}-%`}`;
   await adb`delete from calls where req_id = ${`metrics-${RUN}`}`;
   await adb`delete from raw_events where payload->>'reqId' = ${`metrics-${RUN}`}`;
+});
+
+describe('pushed over OTLP', () => {
+  test('an instance given an endpoint pushes its metrics and those of the installation, as protobuf, with the headers and the resource given', async () => {
+    const { decodeProtobuf } = await import('../server/metrics/otlp.js');
+    for (let i = 0; i < 60 && !pushed.length; i++) await Bun.sleep(250);
+    expect(pushed.length).toBeGreaterThan(0);
+    const last = pushed.at(-1);
+    expect([last.path, last.type, last.auth]).toEqual(['/v1/metrics', 'application/x-protobuf', 'Bearer otlp-token']);
+    const [resourceMetrics] = decodeProtobuf(last.body).resourceMetrics;
+    const resource = Object.fromEntries(resourceMetrics.resource.attributes.map((a) => [a.key, a.value.stringValue]));
+    expect(resource).toMatchObject({ 'service.name': 'otoroshi-api-management', 'k8s.namespace.name': `metrics-${RUN}` });
+    expect(resource['service.instance.id']).toEndWith(`:${INSTANCES.ingester.port}`);
+    const metrics = new Map(resourceMetrics.scopeMetrics[0].metrics.map((m) => [m.name, m]));
+    const point = (name, labels) => (metrics.get(name).gauge || metrics.get(name).sum).dataPoints.find((p) => Object.entries(labels).every(([k, v]) => p.attributes.some((a) => a.key === k && a.value.stringValue === v)));
+    expect(point('apim_info', { roles: 'ingester' }).asDouble).toBe(1);
+    expect(point('apim_database_up', { database: 'app' }).asDouble).toBe(1);
+    expect(metrics.get('apim_ingest_batches_total').sum).toMatchObject({ aggregationTemporality: 2, isMonotonic: true });
+    // the push is a worker of its own, counted like the others
+    const seen = pushed.length;
+    for (let i = 0; i < 20 && pushed.length <= seen; i++) await Bun.sleep(250);
+    const again = new Map(decodeProtobuf(pushed.at(-1).body).resourceMetrics[0].scopeMetrics[0].metrics.map((m) => [m.name, m]));
+    expect(again.get('apim_worker_runs_total').sum.dataPoints.find((p) => p.attributes.some((a) => a.value.stringValue === 'metrics_export') && p.attributes.some((a) => a.value.stringValue === 'ok')).asDouble).toBeGreaterThan(0);
+  });
 });
 
 describe('who reads the metrics', () => {

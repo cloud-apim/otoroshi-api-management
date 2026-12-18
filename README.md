@@ -169,7 +169,8 @@ what it **cost** and its **environmental footprint**.
 
 `GET /api/metrics` gives the state of the product to Prometheus or to an OpenTelemetry collector: what
 it depends on, its projection queue, the drift, the ingestion, its background workers, its requests.
-`APIM_METRICS_TOKEN` opens it and nothing else, on every instance, database down included. Alerts and
+`APIM_METRICS_TOKEN` opens it and nothing else, on every instance, database down included. Given an
+endpoint (`APIM_METRICS_OTLP_ENDPOINT`), every instance also pushes them over OTLP/HTTP. Alerts and
 a Grafana dashboard come with it, which the Helm chart installs (documentation › Monitoring).
 
 ```sh

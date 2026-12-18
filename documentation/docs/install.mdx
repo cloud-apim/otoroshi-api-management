@@ -377,6 +377,11 @@ which fills it with the value of the development stack, given in parentheses.
 | `APIM_PROJECTION_INTERVAL_MS` | `2000` | how often the projection queue is polled |
 | `APIM_DRIFT_INTERVAL_MS` | `60000` | how often drift is detected |
 | `APIM_METRICS_TOKEN` | — (`apim-metrics-token`) | opens `GET /api/metrics` and nothing else, on every instance: what a scraper is given ([monitoring](./monitoring.mdx)) |
+| `APIM_METRICS_OTLP_ENDPOINT` | — | the metrics pushed over OTLP/HTTP as well, to this receiver — `http://otel-collector:4318` ([pushed over OTLP](./monitoring.mdx#pushed-over-otlp)). None: no push |
+| `APIM_METRICS_OTLP_PROTOCOL` | `http/protobuf` | or `http/json` |
+| `APIM_METRICS_OTLP_HEADERS` | — | the headers of every push, `key=value,key=value`, percent-encoded — a key of the backend, often |
+| `APIM_METRICS_OTLP_INTERVAL_MS` | `60000` | how often each instance pushes |
+| `APIM_METRICS_OTLP_RESOURCE_ATTRIBUTES` | — | more attributes of the resource, `key=value,key=value` |
 | `APIM_COOKIE_SECURE` | `true` when `APIM_PUBLIC_URL` is `https` | mark session cookies `Secure` |
 
 ### Bootstrap

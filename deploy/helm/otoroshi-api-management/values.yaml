@@ -68,6 +68,9 @@ secrets:
   secretsPreviousKeys: ""
   # opens GET /api/metrics and nothing else: what a scraper is given (key metrics-token)
   metricsToken: ""
+  # the headers of the push over OTLP (metrics.otlp), key=value,key=value — a key of the backend, often
+  # (key metrics-otlp-headers): "authorization=Bearer%20…"
+  metricsOtlpHeaders: ""
   # any other variable that is secret, in a Secret of the chart: { APIM_STRIPE_SECRET_KEY: sk_live_… }
   extraEnv: {}
 
@@ -126,6 +129,16 @@ metrics:
   dashboard:
     enabled: false
     labels: { grafana_dashboard: "1" }
+  # the metrics pushed over OTLP/HTTP by every pod as well, the controller too — to a collector, or a backend
+  # that takes OTLP. No endpoint, no push. The resource says the namespace (k8s.namespace.name) and the pod
+  otlp:
+    # http://otel-collector.observability:4318 — /v1/metrics after a url without a path
+    endpoint: ""
+    # http/protobuf or http/json
+    protocol: http/protobuf
+    intervalMs: 60000
+    # more attributes of the resource, key=value,key=value
+    resourceAttributes: ""
 
 service:
   type: ClusterIP

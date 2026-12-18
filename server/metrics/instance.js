@@ -6,7 +6,7 @@
 import pkg from '../../package.json';
 import { Counter, Gauge, Histogram } from './registry.js';
 
-const STARTED = Date.now();
+export const STARTED = Date.now();
 const seconds = (ms) => ms / 1000;
 
 const info = new Gauge('apim_info', 'The version and the roles of this instance, always 1', ['version', 'roles']);

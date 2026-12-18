@@ -25,7 +25,7 @@ import { runDriftDetection } from './otoroshi/drift.js';
 import { consoleAuth, portalAuth, publicAuthConfig } from './auth/settings.js';
 import { authorizeUrl, completeLogin } from './auth/oidc.js';
 import { verifyOtoroshiClaim } from './auth/otoroshi.js';
-import { metricsByToken } from './metrics/index.js';
+import { metricsByToken, startMetricsExport } from './metrics/index.js';
 import { observeBatch, observeRequest, observeSignin, watchInstance, worker } from './metrics/instance.js';
 import { checkConfig, currentForm, isBareDomain, match, portalHistory, portalUrl, recordPortalForm, redirectFrom } from './portal-exposure.js';
 
@@ -568,6 +568,7 @@ async function start() {
     startController();
   }
   watchInstance(config.roles);
+  startMetricsExport();
   const server = Bun.serve({ port: config.port, fetch: fetchHandler, idleTimeout: 60, maxRequestBodySize: 50 * 1024 * 1024 });
   console.log(`[apim] listening on ${server.url} with roles: ${config.roles.join(', ')}`);
   if (config.workers.enabled && (hasRole('api') || hasRole('backoffice'))) {

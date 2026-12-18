@@ -76,6 +76,7 @@ putting secrets in a values file. Its keys:
 | `secrets-key` | `APIM_SECRETS_KEY` | every pod | the key the product [seals its secrets](./install.mdx#secrets-at-rest) with |
 | `secrets-previous-keys` | `APIM_SECRETS_PREVIOUS_KEYS` | every pod | optional: the previous keys, during a rotation |
 | `metrics-token` | `APIM_METRICS_TOKEN` | every pod | optional: opens the [metrics](./monitoring.mdx) and nothing else — what Prometheus is given |
+| `metrics-otlp-headers` | `APIM_METRICS_OTLP_HEADERS` | every pod | optional: the headers of the [push over OTLP](./monitoring.mdx#pushed-over-otlp) — a key of the backend |
 
 ```bash
 kubectl create namespace apim
@@ -263,6 +264,7 @@ A change of the `ConfigMap` restarts the pods (its checksum is an annotation of 
 | `secrets.secretsKey` | — | `secrets-key` |
 | `secrets.secretsPreviousKeys` | — | `secrets-previous-keys`, optional |
 | `secrets.metricsToken` | — | `metrics-token`, optional |
+| `secrets.metricsOtlpHeaders` | — | `metrics-otlp-headers`, optional: `authorization=Bearer%20…` |
 | `secrets.extraEnv` | `{}` | the other variables that are secret, each key a variable, in a `Secret` of the chart, `<release>-otoroshi-api-management-env` — made with `existingSecret` too: `{ APIM_STRIPE_SECRET_KEY: sk_live_… }` |
 | `extraEnvFrom` | `[]` | more sources of variables for both deployments, as `envFrom` entries: a `Secret` or a `ConfigMap` made elsewhere, each key a variable — `[{ secretRef: { name: apim-payments } }]` |
 
@@ -378,7 +380,7 @@ Stripe (`/payments`). To expose less, see [exposing what browsers need](#exposin
 
 [Monitoring](./monitoring.mdx) says what they are. The first two need the custom resources of the
 Prometheus operator (`monitoring.coreos.com`), the third the dashboards sidecar of Grafana; their
-labels are the ones yours select.
+labels are the ones yours select. The last ones push them over OTLP instead, or as well.
 
 | Value | Default | |
 |---|---|---|
@@ -389,6 +391,10 @@ labels are the ones yours select.
 | `metrics.rules.labels` | `{}` | |
 | `metrics.dashboard.enabled` | `false` | a `ConfigMap`: the [dashboard](./monitoring.mdx#the-dashboard) |
 | `metrics.dashboard.labels` | `grafana_dashboard: "1"` | |
+| `metrics.otlp.endpoint` | — | every pod, the controller too, [pushes its metrics over OTLP](./monitoring.mdx#pushed-over-otlp) to it: `http://otel-collector.observability:4318`. Empty: no push |
+| `metrics.otlp.protocol` | `http/protobuf` | or `http/json` |
+| `metrics.otlp.intervalMs` | `60000` | |
+| `metrics.otlp.resourceAttributes` | — | more attributes of the resource, `key=value,key=value` — the chart adds `k8s.namespace.name`, the namespace of the release. The headers: `secrets.metricsOtlpHeaders` |
 
 ### The pods
 

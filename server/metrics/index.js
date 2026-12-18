@@ -8,17 +8,32 @@
 
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { config } from '../config.js';
-import { instanceMetrics, refreshInstance } from './instance.js';
+import { STARTED, instanceMetrics, refreshInstance, worker } from './instance.js';
+import { otlpSettings, pushMetrics } from './otlp.js';
 import { render } from './registry.js';
 import { stateMetrics } from './state.js';
 
 const digest = (s) => createHash('sha256').update(String(s)).digest();
 const same = (a, b) => timingSafeEqual(digest(a), digest(b));
 
-export async function exposition(opts) {
+// the families of this instance and of the installation, read now
+export async function families(opts) {
   const state = await stateMetrics(opts);
   refreshInstance();
-  return render([...instanceMetrics, ...state]);
+  return [...instanceMetrics, ...state];
+}
+
+export async function exposition(opts) {
+  return render(await families(opts));
+}
+
+// The push over OTLP, when the installation gives an endpoint (APIM_METRICS_OTLP_ENDPOINT): on every
+// instance, whatever its roles, as a scraper reads them all — a worker of its own, metrics_export. A
+// configuration that is not right refuses the start.
+export function startMetricsExport(settings = otlpSettings()) {
+  if (!settings) return null;
+  console.log(`[apim] the metrics pushed to ${new URL(settings.url).origin} over OTLP (${settings.protocol}) every ${settings.intervalMs / 1000} s`);
+  return worker('metrics_export', settings.intervalMs, async () => pushMetrics(settings, await families(), { startMs: STARTED }), { firstMs: settings.intervalMs > 10000 ? 10000 : null });
 }
 
 export async function metricsResponse() {

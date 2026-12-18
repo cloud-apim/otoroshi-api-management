@@ -154,6 +154,14 @@ export const config = {
   // a token that opens GET /api/metrics and nothing else: the one a scraper is given
   metrics: {
     token: env.APIM_METRICS_TOKEN || devValue('apim-metrics-token'),
+    // the metrics pushed over OTLP/HTTP as well, by every instance (server/metrics/otlp.js): no endpoint, no push
+    otlp: {
+      endpoint: env.APIM_METRICS_OTLP_ENDPOINT || null,
+      protocol: env.APIM_METRICS_OTLP_PROTOCOL || 'http/protobuf',
+      headers: env.APIM_METRICS_OTLP_HEADERS || '',
+      intervalMs: env.APIM_METRICS_OTLP_INTERVAL_MS ? Number(env.APIM_METRICS_OTLP_INTERVAL_MS) : 60000,
+      resourceAttributes: env.APIM_METRICS_OTLP_RESOURCE_ATTRIBUTES || '',
+    },
   },
 
   sessionTtlMs: 1000 * 60 * 60 * 24 * 7,
