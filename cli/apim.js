@@ -108,8 +108,12 @@ ${SETUP_HELP}
   apis deploy <ws> <api> [--snapshot n] [--dry-run]
   apis undeploy <ws> <api>
   apis placement <ws> <api> [--categories a,b] [--featured true|false]   where it stands in the catalogue
-  apis team <ws> <api> <team> | --none  the team of the console that owns it (by id or name), or none: the
-                                       administrators answer then; its requests and its conversations follow
+  apis team <ws> <api> <team> | --none  the team of the console that owns it, every version (by id or name): a
+                                       producer to one of their teams, an administrator to any, or to none;
+                                       its requests, its conversations and its test key follow
+  apis transfer <ws> <api> [<team> [--message m] | --accept | --decline [--message m] | --cancel]
+                                       hand it over to a team one is not in: its owners (or an administrator)
+                                       accept or decline; without argument, the hand-over waiting
   apis testers <ws> <api> [--test-plan plan [--test-metadata k=v,…] | --test-client-id id [--test-client-secret s] | --no-test-key]
                          [--test-audience everyone|signed_in]
                          [--chat-url u [--chat-model m] [--chat-key k] | --no-chat]
@@ -358,6 +362,15 @@ async function readApiDocs(file) {
   const docs = readDocs(file);
   for (const d of docs) await inlinePageFiles(d, async (f) => readFileSync(join(dirname(file), f), 'utf8'));
   return docs;
+}
+
+// a team of the console of a workspace, by its id or its name
+async function consoleTeam(w, wanted) {
+  const teams = await call('GET', `/workspaces/${w}/teams?side=console`);
+  const found = teams.filter((t) => t.id === wanted || t.name.toLowerCase() === String(wanted).toLowerCase());
+  if (!found.length) throw new Error(`no team of the console ${wanted}`);
+  if (found.length > 1) throw new Error(`${found.length} teams named ${wanted}: give its id (${found.map((t) => t.id).join(', ')})`);
+  return found[0];
 }
 
 const need = (v, what) => {
@@ -723,17 +736,30 @@ async function main() {
           return print(await call('POST', `${ws(w)}/apis/${need(api, '<api>')}/undeploy`));
         case 'team': {
           need(api, '<api>');
-          let team = null;
-          if (!flags.none) {
-            const wanted = String(need(a3, '<team> or --none'));
-            const teams = await call('GET', `${ws(w)}/teams?side=console`);
-            const found = teams.filter((t) => t.id === wanted || t.name.toLowerCase() === wanted.toLowerCase());
-            if (!found.length) throw new Error(`no team of the console ${wanted}`);
-            if (found.length > 1) throw new Error(`${found.length} teams named ${wanted}: give its id (${found.map((t) => t.id).join(', ')})`);
-            team = found[0];
-          }
+          const team = flags.none ? null : await consoleTeam(w, need(a3, '<team> or --none'));
           const r = await call('PUT', `${ws(w)}/apis/${api}`, { team_id: team?.id || null });
-          return OUTPUT !== 'table' ? print(r) : console.log(`${r.name} ${r.version}: ${team ? `owned by ${team.name}` : 'no team, its administrators answer'}`);
+          return OUTPUT !== 'table' ? print(r) : console.log(`${r.name}, every version: ${team ? `owned by ${team.name}` : 'no team, its administrators answer'}`);
+        }
+        case 'transfer': {
+          const T = `${ws(w)}/apis/${need(api, '<api>')}/transfer`;
+          const text = typeof flags.message === 'string' ? flags.message : '';
+          if (flags.accept || flags.decline) {
+            const r = await call('POST', `${T}/${flags.accept ? 'accept' : 'decline'}`, { message: text });
+            return OUTPUT !== 'table' ? print(r) : console.log(r.accepted ? `accepted: ${r.team.name} owns it, every version` : 'declined: it stays where it is');
+          }
+          if (flags.cancel) {
+            await call('DELETE', T);
+            return console.log('the hand-over cancelled');
+          }
+          if (a3) {
+            const team = await consoleTeam(w, a3);
+            const r = await call('POST', T, { team_id: team.id, message: text });
+            return OUTPUT !== 'table' ? print(r) : console.log(`handed over to ${team.name}: its owners accept or decline it`);
+          }
+          const { transfer } = await call('GET', `${ws(w)}/apis/${api}`);
+          if (OUTPUT !== 'table') return print(transfer);
+          if (!transfer) return console.log('no hand-over waits');
+          return console.log(`handed over to ${transfer.to.name}${transfer.from ? ` by ${transfer.from.name}` : ''}${transfer.requested_by ? ` (${transfer.requested_by.email})` : ''}, ${String(transfer.created_at).slice(0, 10)}${transfer.message ? `: ${transfer.message}` : ''}`);
         }
         case 'placement': {
           const body = {};
