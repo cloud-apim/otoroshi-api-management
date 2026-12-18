@@ -100,6 +100,7 @@ export async function exportWorkspace(workspace, { passphrase = null } = {}) {
     left join users d on d.id = r.decided_by where r.workspace_id = ${W} order by r.created_at`;
   const webhooks = await db`select * from webhook_endpoints where workspace_id = ${W} order by created_at`;
   const decisionEndpoints = await db`select * from decision_endpoints where workspace_id = ${W} order by created_at`;
+  const reportSchedules = await db`select * from report_schedules where workspace_id = ${W} order by created_at`;
   const catalogs = await db`select * from remote_catalogs where workspace_id = ${W} order by created_at`;
   const exporters = await db`select * from audit_exporters where workspace_id = ${W} and managed_by is null order by created_at`;
   const portalVersions = await db`select v.*, u.email as published_by_email from portal_versions v left join users u on u.id = v.published_by where v.workspace_id = ${W} order by v.number`;
@@ -171,6 +172,8 @@ export async function exportWorkspace(workspace, { passphrase = null } = {}) {
       api_domains: ws.api_domains || [],
       excluded_entity_types: ws.excluded_entity_types || [],
       allow_shared_resources: ws.allow_shared_resources !== false,
+      // the time zone of its reports
+      timezone: ws.timezone || null,
     },
     metadata_fields: fields.map(({ workspace_id, ...f }) => f),
     members: members.map((m) => ({ email: m.email, name: m.name, role: m.role, metadata: m.metadata || {}, since: iso(m.created_at) })),
@@ -271,6 +274,8 @@ export async function exportWorkspace(workspace, { passphrase = null } = {}) {
     webhooks: webhooks.map((e) => ({ id: e.id, name: e.name, url: e.url, secret: reveal(e.secret), types: e.types || [], enabled: !!e.enabled, created_at: iso(e.created_at) })),
     // the third-party systems the validation of its plans asks, their secrets sealed with the passphrase
     decision_endpoints: decisionEndpoints.map((e) => ({ id: e.id, name: e.name, url: e.url, secret: reveal(e.secret), created_at: iso(e.created_at) })),
+    // the reports it sends by email each month, and the last month each sent
+    report_schedules: reportSchedules.map((r) => ({ id: r.id, name: r.name, params: r.params, recipients: r.recipients, lang: r.lang, enabled: r.enabled, last_month: r.last_month })),
     catalogs: catalogs.map((c) => ({ id: c.id, name: c.name, kind: c.kind, url: c.url, ref: c.ref, path: c.path, headers: mapValues(c.headers, reveal), mode: c.mode, prune: !!c.prune, interval_seconds: c.interval_seconds, enabled: !!c.enabled, options: c.options || {} })),
     audit_exporters: exporters.map((e) => ({ id: e.id, name: e.name, kind: e.kind, url: e.url, headers: mapValues(e.headers, reveal), actions: e.actions || [], enabled: !!e.enabled, batch_size: e.batch_size })),
     portal_versions: portalVersions.map((v) => ({ id: v.id, number: v.number, design: v.design, comment: v.comment, published_by: v.published_by_email || null, published_at: iso(v.published_at) })),
@@ -297,6 +302,7 @@ const OWNED = [
   ['membership_requests', 'membership_requests'],
   ['webhooks', 'webhook_endpoints'],
   ['decision_endpoints', 'decision_endpoints'],
+  ['report_schedules', 'report_schedules'],
   ['catalogs', 'remote_catalogs'],
   ['audit_exporters', 'audit_exporters'],
   ['portal_versions', 'portal_versions'],
@@ -357,7 +363,7 @@ export async function importWorkspace(ctx, ws, input) {
       if (portal.oidc) portal = { ...portal, oidc: { ...portal.oidc, clientSecret: seal(reveal(portal.oidc.clientSecret, was.portal?.oidc ? open(was.portal.oidc.clientSecret) : '')) } };
       await tx`update workspaces set name = ${w.name || was.name}, description = ${w.description ?? was.description}, metadata = ${w.metadata || {}}, portal = ${portal},
         portal_design = ${w.portal_design ?? null}, payments = ${w.payments || {}}, email = ${w.email || {}}, api_domains = ${w.api_domains || []},
-        excluded_entity_types = ${w.excluded_entity_types || []}, allow_shared_resources = ${w.allow_shared_resources !== false}, updated_at = now() where id = ${ws.id}`;
+        excluded_entity_types = ${w.excluded_entity_types || []}, allow_shared_resources = ${w.allow_shared_resources !== false}, timezone = ${w.timezone || null}, updated_at = now() where id = ${ws.id}`;
       count('workspace');
     }
     for (const f of doc.metadata_fields || []) {
@@ -552,6 +558,12 @@ export async function importWorkspace(ctx, ws, input) {
       await tx`insert into decision_endpoints (id, workspace_id, name, url, secret) values (${e.id}, ${ws.id}, ${e.name}, ${e.url}, ${seal(secret)})
         on conflict (id) do update set name = excluded.name, url = excluded.url, secret = excluded.secret`;
       count('decision_endpoints');
+    }
+    for (const r of doc.report_schedules || []) {
+      await tx`insert into report_schedules (id, workspace_id, name, params, recipients, lang, enabled, last_month)
+        values (${r.id}, ${ws.id}, ${r.name}, ${r.params || {}}, ${r.recipients || []}, ${r.lang || 'en'}, ${r.enabled !== false}, ${r.last_month || null})
+        on conflict (id) do update set name = excluded.name, params = excluded.params, recipients = excluded.recipients, lang = excluded.lang, enabled = excluded.enabled, last_month = excluded.last_month`;
+      count('report_schedules');
     }
     for (const c of doc.catalogs || []) {
       const was = (await tx`select headers, enabled from remote_catalogs where id = ${c.id}`)[0];
