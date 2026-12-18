@@ -145,6 +145,11 @@ const TEXTS = {
       lines: (p, v) => [`${v.requester} asks, for the application ${v.application} of the team ${v.team}, the plan ${v.plan} of ${v.api} on ${p}.`, 'You are asked to accept or reject it: the request, its answers and who asks are on the page of the link — no account needed.', `The link is valid for ${v.days} days, and only once. If you do not expect this request, ignore this email.`],
       action: 'Decide',
     },
+    membershipValidation: {
+      subject: (p, v) => `A request to join ${p}: ${v.person}`,
+      lines: (p, v) => [`${v.person} (${v.email}) asks to join ${p}.`, 'You are asked to accept or reject it: the request, its answers and who asks are on the page of the link — no account needed.', `The link is valid for ${v.days} days, and only once. If you do not expect this request, ignore this email.`],
+      action: 'Decide',
+    },
     footer: (p) => `You receive this email because this address was given on ${p}.`,
   },
   fr: {
@@ -179,6 +184,11 @@ const TEXTS = {
       lines: (p, v) => [`${v.requester} demande, pour l’application ${v.application} de l’équipe ${v.team}, le plan ${v.plan} de ${v.api} sur ${p}.`, 'Il vous est demandé de l’accepter ou de la refuser : la demande, ses réponses et qui la fait sont sur la page du lien — sans compte.', `Le lien est valable ${v.days} jours, et une seule fois. Si vous n’attendez pas cette demande, ignorez cet email.`],
       action: 'Décider',
     },
+    membershipValidation: {
+      subject: (p, v) => `Une demande pour rejoindre ${p} : ${v.person}`,
+      lines: (p, v) => [`${v.person} (${v.email}) demande à rejoindre ${p}.`, 'Il vous est demandé de l’accepter ou de la refuser : la demande, ses réponses et qui la fait sont sur la page du lien — sans compte.', `Le lien est valable ${v.days} jours, et une seule fois. Si vous n’attendez pas cette demande, ignorez cet email.`],
+      action: 'Décider',
+    },
     footer: (p) => `Vous recevez cet email parce que cette adresse a été donnée sur ${p}.`,
   },
 };
@@ -206,7 +216,7 @@ ${links.map((l, i) => (i === 0 ? `<p style="margin:20px 0"><a href="${escapeHtml
 
 // The product's text of an email of an account, as a template of the emails of a portal (portal-emails.js):
 // its values as Markdoc variables — the portal, the team, who invites, the days —, its links as buttons
-const ACCOUNT_KEYS = { 'account.verify': 'verify', 'account.exists': 'exists', 'account.reset': 'reset', 'account.invite': 'invite', 'validation.ask': 'validation' };
+const ACCOUNT_KEYS = { 'account.verify': 'verify', 'account.exists': 'exists', 'account.reset': 'reset', 'account.invite': 'invite', 'validation.ask': 'validation', 'membership.ask': 'membershipValidation' };
 export function accountTemplate(lang, kind, { signup = false } = {}) {
   const t = textsOf(lang);
   const k = t[kind === 'account.invite' && signup ? 'inviteSignup' : ACCOUNT_KEYS[kind]];

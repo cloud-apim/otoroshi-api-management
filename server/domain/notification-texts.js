@@ -60,6 +60,8 @@ const en = {
   'message.reply': (v) => ({ title: `${v.conversation}: an answer`, body: v.excerpt || '' }),
   // ---- joining the portal
   'membership.request': (v) => ({ title: `${v.person} asks to join the portal`, body: v.motivation || v.email || '' }),
+  'membership.step': (v) => ({ title: `Your request to join ${v.workspace}: ${v.step} accepted`, body: `It now waits for ${v.next}.${v.message ? ` ${v.message}` : ''}` }),
+  'membership.step.failed': (v) => ({ title: `${v.person} asks to join the portal: ${v.step} failed`, body: `${v.error}. Run the step again, or decide in its place.` }),
   'membership.accept': (v) => ({ title: `Welcome to the portal of ${v.workspace}`, body: v.message || 'Your request to join was accepted: you can now create applications and subscribe to the APIs.' }),
   'membership.reject': (v) => ({
     title: `Your request to join the portal of ${v.workspace} was declined`,
@@ -138,6 +140,8 @@ const fr = {
   'message.received': (v) => ({ title: `${v.person} — ${v.conversation}`, body: v.excerpt || '' }),
   'message.reply': (v) => ({ title: `${v.conversation} : une réponse`, body: v.excerpt || '' }),
   'membership.request': (v) => ({ title: `${v.person} demande à rejoindre le portail`, body: v.motivation || v.email || '' }),
+  'membership.step': (v) => ({ title: `Votre demande pour rejoindre ${v.workspace} : ${v.step} a accepté`, body: `Elle attend maintenant ${v.next}.${v.message ? ` ${v.message}` : ''}` }),
+  'membership.step.failed': (v) => ({ title: `${v.person} demande à rejoindre le portail : ${v.step} a échoué`, body: `${v.error}. Relancez l’étape, ou décidez à sa place.` }),
   'membership.accept': (v) => ({ title: `Bienvenue sur le portail de ${v.workspace}`, body: v.message || 'Votre demande a été acceptée : vous pouvez créer des applications et souscrire aux API.' }),
   'membership.reject': (v) => ({
     title: `Votre demande pour rejoindre le portail de ${v.workspace} a été refusée`,

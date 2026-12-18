@@ -11,7 +11,7 @@ import { db } from '../db/index.js';
 import { badRequest, forbidden } from '../http/router.js';
 import { diff } from './diff.js';
 import * as identity from './identity.js';
-import { normalizeJoining } from './joining.js';
+import { checkJoiningEndpoints, normalizeJoining } from './joining.js';
 import { scriptsOf, setScripts } from './portal-design.js';
 import { createAnnouncement, updateAnnouncement } from './announcements.js';
 import { checkValues } from './metadata.js';
@@ -95,7 +95,10 @@ export async function applyWorkspaceDocument(ctx, ws, doc, { fromCatalog = false
   if (spec.apiDomains !== undefined) patch.api_domains = spec.apiDomains;
   if (spec.metadata !== undefined) patch.metadata = await checkValues(ws.id, 'workspace', spec.metadata);
   const portal = pick(spec.portal, PORTAL_KEYS);
-  if (portal.joining !== undefined) portal.joining = normalizeJoining(portal.joining);
+  if (portal.joining !== undefined) {
+    portal.joining = normalizeJoining(portal.joining);
+    await checkJoiningEndpoints(ws.id, portal.joining);
+  }
   if (Object.keys(portal).length) patch.portal = portal;
   let current = ws;
   if (Object.keys(patch).length) current = await identity.updateWorkspace(ctx, ws, patch);

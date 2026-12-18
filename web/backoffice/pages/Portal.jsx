@@ -15,6 +15,7 @@ import { useMetadataFields, useWs } from '../context.jsx';
 import { PageHead } from '../layout.jsx';
 import { PortalUsers, usePendingRequests } from './People.jsx';
 import { KIND_LABELS } from './Email.jsx';
+import { StepsEditor } from './api/Steps.jsx';
 
 // ---------------------------------------------------------------- helpers
 
@@ -355,7 +356,18 @@ function PortalJoining({ joining = {}, onChange, oidc, L, ro }) {
               <span className="muted">{tr('days before a refused person may ask again — never while a request waits')}</span>
             </label>
           )}
+          {j.approval && (
+            <label className="row small" style={{ gap: 8 }}>
+              <NumberInput value={j.requestDays} onChange={(v) => set({ requestDays: v })} placeholder="30" min={1} max={365} style={{ width: 100 }} aria-label={tr('days before a request expires')} />
+              <span className="muted">{tr('days before a request nobody decided expires — the person may then ask again at once')}</span>
+            </label>
+          )}
         </Setting>
+        {j.approval && (
+          <Setting label={tr('The steps of the review')} help={tr('in order: the administrators of the workspace, an external validator by email, a third-party system over HTTP — which may give the metadata of the member. A request keeps the steps it was made with.')}>
+            <StepsEditor steps={j.steps || []} onChange={(steps) => set({ steps })} scope="joining" />
+          </Setting>
+        )}
         {oidc?.enabled && (j.approval || asks) && (
           <Setting label={tr('Identity provider')} help={tr('the identity provider vouches for who a person is, not for their access: off, its people answer the form and wait like the others')}>
             <Switch checked={!!j.identityProviderExempt} onChange={(v) => set({ identityProviderExempt: v })} label={tr('Its people join at once, as before: no form, no review')} />

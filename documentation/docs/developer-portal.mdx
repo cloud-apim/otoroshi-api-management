@@ -229,6 +229,8 @@ the members already there are not affected:
 |---|---|
 | **New members wait for approval** | a person who joins asks, and waits until an administrator of the workspace accepts them. Off by default |
 | **Days before a refused person may ask again** | from 1 to 365, 7 by default |
+| **Days before a request expires** | from 1 to 365, 30 by default: a request nobody decided by then is closed, and the person may ask again at once — it is not a refusal |
+| **The steps of the review** | in order: the [review of the administrators](#the-review), an external validator by email, a third-party system over HTTP — none: the review of the administrators. See [the review in steps](#the-review-in-steps) |
 | **Identity provider** — *its people join at once, as before* | the provider vouches for who a person is, not for their access: by default its people answer the questions and wait like the others; this switch lets them in as before, without the questions or the review |
 | **Questions** | the **member** [metadata fields](./concepts/metadata.mdx) marked *portal* — typed, required or not, translated —, and a **motivation**, required or not, with its question in each language of the portal |
 
@@ -268,8 +270,45 @@ The person is told either way, in their notifications and by email. A person an 
 accepted with them. The installation administrators never wait.
 
 The trail records `membership.request`, `membership.accept` and `membership.reject` — and
-`membership.join` when a person joins at once —, which the [webhooks](./webhooks.mdx) can send.
-Nothing of this reaches the gateway.
+`membership.join` when a person joins at once, `membership.expire` when a request expires, `membership.step.*` for
+each step —, which the [webhooks](./webhooks.mdx) can send. Nothing of this reaches the gateway.
+
+### The review in steps
+
+The review of a portal may be more than its administrators: an ordered list of **steps**, the same as
+[the validation of a plan](./concepts/plans.mdx#validation-in-steps), set in **Settings › New members › The steps of
+the review**:
+
+| Step | Who decides |
+|---|---|
+| **The review of the administrators** | the administrators of the workspace, told as it starts, in **Users › Requests to join** |
+| **An external validator, by email** | one or several addresses — *one of them* decides, or *all* must accept —: a signed link to a page of the portal showing who asks, how they came, their answers and their motivation; no account needed, once, until it expires |
+| **A third-party system, over HTTP** | a [decision endpoint](./concepts/plans.mdx#validation-in-steps) of the workspace — a directory, a CRM, a KYC check —: the request posted to it, signed as the webhooks, replayed while it does not answer, until its deadline. It answers `accept`, `reject` or `pending` — then calls back the url it is given —, and may give the **metadata of the member** as it accepts (`{"decision": "accept", "metadata": {"tier": "gold"}}`), checked as the member fields |
+
+```json
+{
+  "type": "membership.validation",
+  "id": "mreq_….step_…",
+  "request": { "id": "mreq_…", "requested_at": "…", "via": "portal" },
+  "workspace": { "id": "ws_…", "slug": "acme", "name": "Acme" },
+  "person": { "id": "usr_…", "email": "nora@partner.example", "name": "Nora" },
+  "answers": { "metadata": { "organisation": "Partner Inc" }, "motivation": "…" },
+  "step": { "id": "step_…", "name": "Directory", "index": 2, "of": 3 },
+  "callback_url": "https://…/front/api/validations/callback/…",
+  "deadline": "…"
+}
+```
+
+A request keeps the steps of the portal when it was made; a rejection at any step closes it with its message. The
+person reads where it stands on **Join**, and is told as each step accepts them. The administrators read every step
+in the request — who said what, when —; they run a step again (a call that failed, links nobody answered), or decide
+it **in its place**: **Accept** and **Reject** decide the step the request waits at, the next one starting. The
+requests made before the steps keep the review of the administrators, without a deadline.
+
+```bash
+otoroshi-apim members show default nora@partner.example        # the request, its steps, where it stands
+otoroshi-apim members retry-step default nora@partner.example  # the step it waits at, run again
+```
 
 ```bash
 otoroshi-apim members requests default                  # the requests waiting

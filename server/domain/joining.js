@@ -9,6 +9,11 @@
 // yet, the identity provider of the workspace — unless the workspace lets the people of its identity
 // provider in as before, without the form or the review. People added by an administrator, the people
 // invited to one of its teams (the owner vouches), and the installation administrators never wait.
+//
+// The review goes through the steps of the portal (workflow.js), frozen on the request when it is made: the review
+// of its administrators — the one step by default —, an external validator by email, the decision of a third-party
+// system over HTTP, which may give the metadata of the member. Every request expires after the days of the portal;
+// expired, the person asks again at once. The requests made before the steps keep the review, without a deadline.
 
 import { db, newId } from '../db/index.js';
 import { badRequest, forbidden, notFound } from '../http/router.js';
@@ -17,6 +22,9 @@ import { audit } from './audit.js';
 import { listFields, validateValues } from './metadata.js';
 import { notify } from './notifications.js';
 import * as identity from './identity.js';
+import { checkValues } from './metadata.js';
+import { normalizeSteps, requestDays, stepsProblems } from './steps.js';
+import * as workflow from './workflow.js';
 
 export const DEFAULT_RETRY_DAYS = 7;
 // after a rejection the person asks again, with new answers, once a delay has passed — never twice
@@ -35,8 +43,17 @@ export function joiningOf(portal = {}) {
     identityProviderExempt: !!j.identityProviderExempt,
     motivation: { enabled: !!j.motivation?.enabled, required: !!j.motivation?.enabled && !!j.motivation?.required, prompt: texts(j.motivation?.prompt) },
     retryAfterDays: Number.isInteger(days) && days >= 1 && days <= 365 ? days : DEFAULT_RETRY_DAYS,
+    // the steps of the review, in order — none: the review of its administrators —, and how long a request waits
+    steps: normalizeSteps(j.steps),
+    requestDays: requestDays(j.requestDays),
   };
 }
+
+// the steps a request to join runs: the portal's, or the review of its administrators
+export const joiningSteps = (ws) => {
+  const steps = joiningOf(ws.portal).steps;
+  return steps.length ? steps : [{ id: 'review', kind: 'review', name: '' }];
+};
 
 export function normalizeJoining(input) {
   if (input === null || input === undefined) return joiningOf({});
@@ -45,7 +62,19 @@ export function normalizeJoining(input) {
     const d = Number(input.retryAfterDays);
     if (!Number.isInteger(d) || d < 1 || d > 365) throw badRequest('a rejected person asks again after a number of days, from 1 to 365');
   }
-  return joiningOf({ joining: input });
+  const out = joiningOf({ joining: input });
+  const problems = stepsProblems(out.steps, 'the joining of the portal');
+  if (problems.length) throw badRequest(problems.join('; '));
+  return out;
+}
+
+// the decision endpoints its steps call: of the workspace
+export async function checkJoiningEndpoints(workspaceId, joining) {
+  for (const [i, step] of (joining?.steps || []).entries()) {
+    if (step.kind !== 'http') continue;
+    const found = await db`select 1 from decision_endpoints where id = ${step.endpointId} and workspace_id = ${workspaceId}`;
+    if (!found.length) throw badRequest(`the joining of the portal, step ${i + 1}: ${step.endpointId} is not a decision endpoint of the workspace`);
+  }
 }
 
 // what the portal asks a person who joins: the member fields marked for the portal, the motivation
@@ -90,7 +119,7 @@ export async function joinState(ws, user, role) {
   if (role) return { status: 'member' };
   const last = await lastRequest(ws.id, user.id);
   if (!last || last.status === 'accepted') return { status: 'none' };
-  const out = { status: last.status, request: { id: last.id, created_at: last.created_at, answers: last.answers, motivation: last.motivation } };
+  const out = { status: last.status, request: { id: last.id, created_at: last.created_at, answers: last.answers, motivation: last.motivation, process: last.status === 'pending' ? workflow.consumerProcess(last.process) : null } };
   if (last.status === 'rejected') Object.assign(out, { message: last.message, decided_at: last.decided_at, blocked: last.blocked, retry_at: last.blocked ? null : last.retry_at });
   return out;
 }
@@ -130,11 +159,15 @@ export async function join(ctx, ws, user, { via = 'portal', recordedVia = null, 
     if (last.retry_at && new Date(last.retry_at) > new Date()) throw forbidden(`your request to join this portal was declined: you can ask again from ${new Date(last.retry_at).toISOString().slice(0, 10)}`);
   }
   const id = newId('mreq');
-  await db`insert into membership_requests (id, workspace_id, user_id, via, answers, motivation)
-    values (${id}, ${ws.id}, ${user.id}, ${recordedVia || via}, ${given.answers}, ${given.motivation})
-    on conflict (workspace_id, user_id) where status = 'pending' do nothing`;
-  await audit(actx, { action: 'membership.request', workspaceId: ws.id, entityKind: 'membership_request', entityId: id, summary: `${user.email} asks to join the portal`, data: { via: recordedVia || via } });
-  await notifyAdmins(ws, { kind: 'membership.request', values: { person: user.name || user.email, email: user.email, motivation: given.motivation || '' }, link: `/portal/users?view=requests&request=${id}`, data: { request_id: id } });
+  // the steps of the portal now, frozen on the request: a change of the portal does not move it
+  const process = workflow.newProcess(joiningSteps(ws), joiningOf(ws.portal).requestDays);
+  const made = await db`insert into membership_requests (id, workspace_id, user_id, via, answers, motivation, process)
+    values (${id}, ${ws.id}, ${user.id}, ${recordedVia || via}, ${given.answers}, ${given.motivation}, ${process})
+    on conflict (workspace_id, user_id) where status = 'pending' do nothing returning id`;
+  if (!made.length) return joinState(ws, user, null);
+  await audit(actx, { action: 'membership.request', workspaceId: ws.id, entityKind: 'membership_request', entityId: id, summary: `${user.email} asks to join the portal`, data: { via: recordedVia || via, steps: process.steps.length } });
+  // its first step: the review of the administrators told at once, the others through the queue
+  await workflow.beginNow(await workflow.loadRequest('membership', id));
   return joinState(ws, user, null);
 }
 
@@ -158,6 +191,8 @@ const view = (r) => ({
   message: r.message,
   retry_at: r.retry_at,
   blocked: r.blocked,
+  // its steps, where it stands, what each said (the administrators read them all); none for a request made before
+  process: r.process || null,
 });
 
 // the requests of a workspace, the most recent first: searched (the person, the answers, the
@@ -200,15 +235,41 @@ async function told(r, { kind, values }) {
   await notify({ workspaceId: r.workspace_id, userId: r.user_id, face: 'portal', kind, values, link: '/join', data: { request_id: r.id } });
 }
 
+// what the steps tell (workflow.js): the administrators, as a review starts or a step fails; the person, as a step
+// accepts them
+export async function notifyRequest(r) {
+  const ws = await identity.findWorkspace(r.workspace_id);
+  await notifyAdmins(ws, { kind: 'membership.request', values: { person: r.name || r.email, email: r.email, motivation: r.motivation || '' }, link: `/portal/users?view=requests&request=${r.id}`, data: { request_id: r.id } });
+}
+export async function tellAdmins(r, { kind, values }) {
+  const ws = await identity.findWorkspace(r.workspace_id);
+  await notifyAdmins(ws, { kind, values: { person: r.name || r.email, email: r.email, ...values }, link: `/portal/users?view=requests&request=${r.id}`, data: { request_id: r.id } });
+}
+export async function tellPerson(r, { kind, values }) {
+  const ws = await identity.findWorkspace(r.workspace_id);
+  await told(r, { kind, values: { workspace: ws.name, ...values } });
+}
+
+// what a step gives as it accepts: the metadata of the member, over the answers — checked as the member fields
+export async function completeAnswers(ctx, r, metadata) {
+  // checked with what the person answered: the required fields given by one or the other
+  const answers = await checkValues(r.workspace_id, 'member', { ...(r.answers || {}), ...metadata });
+  const values = Object.fromEntries(Object.keys(metadata).filter((k) => k in answers).map((k) => [k, answers[k]]));
+  await db`update membership_requests set answers = ${answers} where id = ${r.id}`;
+  await audit(ctx, { action: 'membership.answers', workspaceId: r.workspace_id, entityKind: 'membership_request', entityId: r.id, summary: `${r.email}: ${Object.keys(values).join(', ')} given by a step`, data: { keys: Object.keys(values) } });
+}
+
 // accepted: a consumer of the workspace, the answers the metadata of the membership. A request
 // rejected can be accepted afterwards: the administrator changed their mind
-export async function acceptRequest(ctx, r, { message = '' } = {}) {
+export async function acceptRequest(ctx, r, { message = '', by = ctx.user?.email || null } = {}) {
   if (!['pending', 'rejected'].includes(r.status)) throw badRequest(`a request ${r.status} cannot be accepted`);
   const user = await identity.findUser(r.user_id);
   if (!user) throw notFound('this person is gone');
-  await db`update membership_requests set status = 'accepted', decided_by = ${ctx.user?.email || null}, decided_at = now(), message = ${String(message || '')},
+  await db`update membership_requests set status = 'accepted', decided_by = ${by}, decided_at = now(), message = ${String(message || '')},
     retry_at = null, blocked = false where id = ${r.id}`;
-  if (!(await identity.membership(r.workspace_id, r.user_id))) await identity.addMember(r.workspace_id, r.user_id, 'consumer', { metadata: r.answers });
+  // the answers as the steps left them: a step may have given metadata
+  const answers = (await db`select answers from membership_requests where id = ${r.id}`)[0]?.answers || r.answers;
+  if (!(await identity.membership(r.workspace_id, r.user_id))) await identity.addMember(r.workspace_id, r.user_id, 'consumer', { metadata: answers });
   await identity.personalTeam({ ...ctx, user }, r.workspace_id, user);
   await audit(ctx, { action: 'membership.accept', workspaceId: r.workspace_id, entityKind: 'membership_request', entityId: r.id, summary: `${user.email} accepted as a member${message ? `: ${message}` : ''}` });
   const ws = await identity.findWorkspace(r.workspace_id);
@@ -216,16 +277,24 @@ export async function acceptRequest(ctx, r, { message = '' } = {}) {
   return requestDetail(r.workspace_id, r.id);
 }
 
-// rejected, with a message: the person may ask again after the delay of the workspace, or never
-export async function rejectRequest(ctx, r, { message = '', retry = 'delay' } = {}) {
+// rejected, with a message: the person may ask again after the delay of the workspace, or never. Expired — nobody
+// decided before its deadline —, it is not a refusal: they ask again at once
+export async function rejectRequest(ctx, r, { message = '', retry = 'delay', by = ctx.user?.email || null, step = null, expired = false } = {}) {
   if (r.status !== 'pending') throw badRequest(`a request ${r.status} cannot be rejected`);
   if (!RETRY.includes(retry)) throw badRequest(`retry is one of ${RETRY.join(', ')}`);
   const ws = await identity.findWorkspace(r.workspace_id);
   const days = joiningOf(ws.portal).retryAfterDays;
-  const retryAt = retry === 'never' ? null : new Date(Date.now() + days * 86400e3);
-  await db`update membership_requests set status = 'rejected', decided_by = ${ctx.user?.email || null}, decided_at = now(), message = ${String(message || '')},
+  const retryAt = retry === 'never' ? null : expired ? new Date() : new Date(Date.now() + days * 86400e3);
+  await db`update membership_requests set status = 'rejected', decided_by = ${by}, decided_at = now(), message = ${String(message || '')},
     retry_at = ${retryAt}, blocked = ${retry === 'never'} where id = ${r.id}`;
-  await audit(ctx, { action: 'membership.reject', workspaceId: r.workspace_id, entityKind: 'membership_request', entityId: r.id, summary: `${r.email} not accepted as a member${message ? `: ${message}` : ''}`, data: { retry } });
+  await audit(ctx, {
+    action: expired ? 'membership.expire' : 'membership.reject',
+    workspaceId: r.workspace_id,
+    entityKind: 'membership_request',
+    entityId: r.id,
+    summary: expired ? `the request of ${r.email} to join expired before it was decided` : `${r.email} not accepted as a member${step ? ` (${step})` : ''}${message ? `: ${message}` : ''}`,
+    data: { retry, ...(step ? { step } : {}), ...(expired ? { expired: true } : {}) },
+  });
   await told(r, { kind: 'membership.reject', values: { workspace: ws.name, message: message || '', never: retry === 'never', retry_at: retryAt ? retryAt.toISOString() : null } });
   return requestDetail(r.workspace_id, r.id);
 }

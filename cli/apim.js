@@ -75,7 +75,9 @@ ${SETUP_HELP}
   members show <ws> <request|email>    a request: the answers, the motivation, the earlier requests
   members accept <ws> <request|email> [--message m]
   members reject <ws> <request|email> [--message m] [--never]
-                                       declined: they may ask again after the delay of the portal, or --never
+                                       declined: they may ask again after the delay of the portal, or --never;
+                                       a request in steps: accept and reject decide the step it waits at
+  members retry-step <ws> <request|email>   the step a request waits at — a failed call, links nobody answered — run again
   teams list <ws> [--console|--portal] [--q text]
   teams show <ws> <team>               its members and their roles; a team of the portal, who sees its secrets and its invitations
   teams invite <ws> <team> <email> [--role owner|member]
@@ -624,9 +626,16 @@ async function main() {
         const body = sub === 'accept' ? { message: flags.message || '' } : { message: flags.message || '', retry: flags.never ? 'never' : 'delay' };
         const r = await call('POST', `${ws(a1)}/membership-requests/${target}/${sub}`, body);
         if (OUTPUT !== 'table') return print(r);
+        // still waiting: the next step of its review
+        if (r.status === 'pending') return console.log(`${r.email}: step decided, waiting for step ${r.process.at + 1} of ${r.process.steps.length}`);
         return console.log(`${r.email}: ${r.status}${r.status === 'rejected' ? (r.blocked ? ', may not ask again' : `, may ask again from ${String(r.retry_at).slice(0, 10)}`) : `, ${r.member}`}`);
       }
-      throw new Error('members list|requests|show|accept|reject');
+      if (sub === 'retry-step') {
+        const r = await call('POST', `${ws(a1)}/membership-requests/${target}/step/retry`);
+        if (OUTPUT !== 'table') return print(r);
+        return console.log(`${r.email}: step ${r.process.at + 1} of ${r.process.steps.length} run again`);
+      }
+      throw new Error('members list|requests|show|accept|reject|retry-step');
     }
     case 'teams': {
       const T = (t) => `${ws(a1)}/teams/${encodeURIComponent(need(t, '<team>'))}`;

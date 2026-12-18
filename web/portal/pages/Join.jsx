@@ -6,6 +6,7 @@ import { Callout, Field, Loading, TextArea, errorMessage } from '../../shared/ui
 import { MetadataForm, MetadataView } from '../../shared/metadata.jsx';
 import { api, usePortal } from '../context.jsx';
 import { pickLang, useI18n } from '../i18n.jsx';
+import { StepsState } from './Validate.jsx';
 
 export const safeNext = (next, fallback = '/apps') => (next && next.startsWith('/') && !next.startsWith('//') ? next : fallback);
 
@@ -125,6 +126,12 @@ export function Join() {
             <>
               <Callout kind="info" title={t('join.pending.title')}>
                 {t('join.pending.text', { date: day(state.request?.created_at, lang) })}
+                {/* the steps of its review: where it stands, when it expires */}
+                {state.request?.process && (
+                  <div className="mt-8">
+                    <StepsState process={state.request.process} kind="membership" />
+                  </div>
+                )}
               </Callout>
               <Answers form={form} request={state.request} />
               <Link to="/apis" className="btn">

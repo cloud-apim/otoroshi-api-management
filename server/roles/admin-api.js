@@ -652,7 +652,10 @@ r.put('/workspaces/:ws/portal/maintenance', async ({ ctx, params, body }) => {
 r.put('/workspaces/:ws', async ({ ctx, params, body }) => {
   const c = await ws(ctx, params, ['admin']);
   if (body.metadata !== undefined) body.metadata = await metadata.checkValues(c.workspace.id, 'workspace', body.metadata);
-  if (body.portal?.joining !== undefined) body.portal.joining = joining.normalizeJoining(body.portal.joining);
+  if (body.portal?.joining !== undefined) {
+    body.portal.joining = joining.normalizeJoining(body.portal.joining);
+    await joining.checkJoiningEndpoints(c.workspace.id, body.portal.joining);
+  }
   return withPortal(await identity.updateWorkspace(c, c.workspace, body));
 });
 
@@ -1003,14 +1006,37 @@ r.get('/workspaces/:ws/membership-requests/:request', async ({ ctx, params }) =>
   return joining.requestDetail(c.workspace.id, params.request);
 });
 
+// a request waiting at a step: its administrators decide that step — the review, or another in its place —, the next
+// one starting when there is one; a request rejected is accepted afterwards, at once
 r.post('/workspaces/:ws/membership-requests/:request/accept', async ({ ctx, params, body }) => {
   const c = await ws(ctx, params, ['admin']);
-  return joining.acceptRequest(c, await joining.getRequest(c.workspace.id, params.request), { message: body?.message || '' });
+  const req = await joining.getRequest(c.workspace.id, params.request);
+  if (req.status === 'pending' && req.process) {
+    await workflow.decideStep(c, await workflow.loadRequest('membership', req.id), { accept: true, message: body?.message || '', given: body?.metadata ? { metadata: body.metadata } : {} });
+    return joining.requestDetail(c.workspace.id, req.id);
+  }
+  return joining.acceptRequest(c, req, { message: body?.message || '' });
 });
 
 r.post('/workspaces/:ws/membership-requests/:request/reject', async ({ ctx, params, body }) => {
   const c = await ws(ctx, params, ['admin']);
-  return joining.rejectRequest(c, await joining.getRequest(c.workspace.id, params.request), { message: body?.message || '', retry: body?.retry || 'delay' });
+  const req = await joining.getRequest(c.workspace.id, params.request);
+  const retry = body?.retry || 'delay';
+  if (!joining.RETRY.includes(retry)) throw badRequest(`retry is one of ${joining.RETRY.join(', ')}`);
+  if (req.status === 'pending' && req.process) {
+    // never again: the administrators say so, whatever step they decide
+    await workflow.decideStep(c, await workflow.loadRequest('membership', req.id), { accept: false, message: body?.message || '', closing: { retry } });
+    return joining.requestDetail(c.workspace.id, req.id);
+  }
+  return joining.rejectRequest(c, req, { message: body?.message || '', retry });
+});
+
+// a step that failed, or links nobody answered: run again
+r.post('/workspaces/:ws/membership-requests/:request/step/retry', async ({ ctx, params }) => {
+  const c = await ws(ctx, params, ['admin']);
+  const req = await joining.getRequest(c.workspace.id, params.request);
+  await workflow.retryStep(c, await workflow.loadRequest('membership', req.id));
+  return joining.requestDetail(c.workspace.id, req.id);
 });
 
 r.delete('/workspaces/:ws/members/:user', async ({ ctx, params }) => {

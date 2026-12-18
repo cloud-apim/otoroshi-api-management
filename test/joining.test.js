@@ -153,7 +153,7 @@ describe('holding new members for approval', () => {
     expect((await setJoining({ approval: true, retryAfterDays: 0 })).status).toBe(400);
     const r = await setJoining({ approval: true, retryAfterDays: 3, motivation: { enabled: true, required: true, prompt: { en: 'What will you build?', fr: 'Que comptez-vous faire ?' } } });
     expect(r.status).toBe(200);
-    expect(r.body.portal.joining).toEqual({ approval: true, identityProviderExempt: false, motivation: { enabled: true, required: true, prompt: { en: 'What will you build?', fr: 'Que comptez-vous faire ?' } }, retryAfterDays: 3 });
+    expect(r.body.portal.joining).toEqual({ approval: true, identityProviderExempt: false, motivation: { enabled: true, required: true, prompt: { en: 'What will you build?', fr: 'Que comptez-vous faire ?' } }, retryAfterDays: 3, steps: [], requestDays: 30 });
     // the questions: the member fields marked for the portal; the others are the administrators' own
     await ok('ada', 'PUT', ws('/metadata-fields'), {
       fields: [
@@ -272,7 +272,8 @@ describe('holding new members for approval', () => {
     expect((await as('bob', 'PUT', ws(`/members/${ids.dana}/metadata`), { segment: 'publishing' })).status).toBe(403);
     expect((await ok('ada', 'PUT', ws(`/members/${ids.dana}/metadata`), { ...member.metadata, segment: 'publishing' })).segment).toBe('publishing');
     const actions = (await db`select action from audit_events where workspace_id = ${ids.ws} and action like 'membership.%' and (entity_id = ${ids.danaRequest} or entity_id = ${ids.danaSecond}) order by at`).map((x) => x.action);
-    expect(actions).toEqual(['membership.request', 'membership.reject', 'membership.request', 'membership.accept']);
+    // each step decided, then the request: the review of the administrators is its one step
+    expect(actions).toEqual(['membership.request', 'membership.step.reject', 'membership.reject', 'membership.request', 'membership.step.accept', 'membership.accept']);
   });
 
   test('refused for good: no new request — unless an administrator accepts it after all', async () => {

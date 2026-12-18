@@ -1,5 +1,6 @@
-// An external validator decides on a request, by the signed link of their email — no account: the request, who
-// asks, their answers; accept or reject, with a message. The link serves once, until it expires.
+// An external validator decides on a request — a subscription, or a person who asks to join the portal —, by the
+// signed link of their email, no account: the request, who asks, their answers; accept or reject, with a message.
+// The link serves once, until it expires.
 import React, { useState } from 'react';
 import { Callout, Field, Loader, TextArea, errorMessage, useLoad } from '../../shared/ui.jsx';
 import { api } from '../context.jsx';
@@ -26,9 +27,11 @@ export function Validate({ token }) {
   };
   return (
     <div className="pt-container pt-section col gap-16" style={{ maxWidth: 760 }}>
-      <PageHeader title={t('validate.title')} subtitle={t('validate.subtitle')} />
+      <PageHeader title={t('validate.title')} subtitle={t(state.data?.kind === 'membership' ? 'validate.subtitle.membership' : 'validate.subtitle')} />
       {done ? (
-        <Callout kind={done.accept ? 'positive' : 'info'}>{done.accept ? (done.decided === false ? t('validate.done.waiting', { n: done.waiting_for }) : t('validate.done.accepted')) : t('validate.done.rejected')}</Callout>
+        <Callout kind={done.accept ? 'positive' : 'info'}>
+          {done.accept ? (done.decided === false ? t('validate.done.waiting', { n: done.waiting_for }) : t('validate.done.accepted')) : t(state.data?.kind === 'membership' ? 'validate.done.rejected.membership' : 'validate.done.rejected')}
+        </Callout>
       ) : state.error ? (
         <Callout kind="info">{t('validate.gone')}</Callout>
       ) : (
@@ -36,6 +39,34 @@ export function Validate({ token }) {
           {(r) => (
             <div className="card">
               <div className="card-body col gap-12">
+                {r.kind === 'membership' ? (
+                  <>
+                    <dl className="pt-plan-facts">
+                      <div>
+                        <dt>{t('validate.person')}</dt>
+                        <dd>
+                          {r.person.name} <span className="muted">{r.person.email}</span>
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>{t('validate.via')}</dt>
+                        <dd>{t(r.via === 'oidc' ? 'validate.via.oidc' : 'validate.via.portal')}</dd>
+                      </div>
+                      <div>
+                        <dt>{t('validate.asked')}</dt>
+                        <dd>{fmtDate(r.requested_at)}</dd>
+                      </div>
+                    </dl>
+                    {r.motivation && (
+                      <div>
+                        <div className="small bold">{t('validate.motivation')}</div>
+                        <p className="small" style={{ whiteSpace: 'pre-wrap', margin: 0 }}>
+                          {r.motivation}
+                        </p>
+                      </div>
+                    )}
+                  </>
+                ) : (
                 <dl className="pt-plan-facts">
                   <div>
                     <dt>{t('validate.api')}</dt>
@@ -64,6 +95,7 @@ export function Validate({ token }) {
                     <dd>{fmtDate(r.requested_at)}</dd>
                   </div>
                 </dl>
+                )}
                 {r.usage && (
                   <div>
                     <div className="small bold">{t('validate.usage')}</div>
@@ -107,15 +139,16 @@ export function Validate({ token }) {
   );
 }
 
-// where a request validated in steps stands, for its consumer: the step it waits at, by its name
-export function StepsState({ process }) {
+// where a request validated in steps stands, for the one who asks: the step it waits at, by its name — a request to
+// join a portal (kind membership) is reviewed by its administrators
+export function StepsState({ process, kind = 'subscription' }) {
   const { t } = useI18n();
   if (!process?.steps?.length) return null;
-  const name = (s) => s.name || t(`steps.kind.${s.kind}`);
+  const name = (s) => s.name || t(s.kind === 'review' && kind === 'membership' ? 'steps.kind.review.membership' : `steps.kind.${s.kind}`);
   const current = process.steps[process.at];
   return (
     <div className="muted small col gap-4">
-      <div>{current?.status === 'failed' ? t('steps.failed', { step: name(current) }) : t('steps.waiting', { step: name(current), index: process.at + 1, of: process.steps.length })}</div>
+      <div>{current?.status === 'failed' ? t(kind === 'membership' ? 'steps.failed.membership' : 'steps.failed', { step: name(current) }) : t('steps.waiting', { step: name(current), index: process.at + 1, of: process.steps.length })}</div>
       <ol style={{ margin: 0, paddingLeft: 18 }}>
         {process.steps.map((s, i) => (
           <li key={i}>

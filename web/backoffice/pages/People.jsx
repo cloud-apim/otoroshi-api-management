@@ -12,6 +12,7 @@ import { MetadataForm, MetadataView } from '../../shared/metadata.jsx';
 import { ListToolbar, Pager, useLocalPaging, usePaging } from '../../shared/lists.jsx';
 import { tr, Tr } from '../../shared/i18n.jsx';
 import { GrantDialog } from './Grant.jsx';
+import { ProcessSteps, stepName } from './ProcessSteps.jsx';
 
 const CONSOLE_ROLES = ['admin', 'producer', 'viewer'];
 const roleLabel = (role) => ({ admin: tr('administrator'), producer: tr('producer'), viewer: tr('viewer'), consumer: tr('portal user') })[role] || role;
@@ -448,7 +449,9 @@ function RequestDrawer({ id, onClose }) {
   return (
     <Drawer title={tr('Request to join')} subtitle={id} onClose={onClose}>
       <Loader state={state}>
-        {(r) => (
+        {(r) => {
+          const stepped = r.status === 'pending' && !!r.process;
+          return (
           <>
             <div className="row">
               <div className="grow">
@@ -483,6 +486,12 @@ function RequestDrawer({ id, onClose }) {
                 </>
               )}
             </dl>
+            {/* its review in steps: where it stands, a step run again */}
+            {r.process && (
+              <div className="panel">
+                <ProcessSteps sub={r} kind="membership" busy={busy} onRetry={() => act('step/retry', {}, tr('Step run again'))} />
+              </div>
+            )}
             {/* what the decision is based on, kept with it */}
             <div className="panel col gap-6">
               <div className="label">{tr('Answers')}</div>
@@ -514,7 +523,7 @@ function RequestDrawer({ id, onClose }) {
                     </Field>
                   )}
                   <div className="row">
-                    <button className="btn primary" disabled={busy} onClick={() => act('accept', { message }, tr('Request accepted: a user of the portal'))}>
+                    <button className="btn primary" disabled={busy} onClick={() => act('accept', { message }, stepped ? tr('Step accepted') : tr('Request accepted: a user of the portal'))}>
                       <Icon name="check" /> {r.status === 'rejected' ? tr('Accept after all') : tr('Accept')}
                     </button>
                     {r.status === 'pending' && (
@@ -523,6 +532,8 @@ function RequestDrawer({ id, onClose }) {
                       </button>
                     )}
                   </div>
+                  {/* decided at a step: the step it waits at — in its place when it asks another —, the request going on */}
+                  {stepped && <div className="faint small">{tr('Decides the step {0}: accepted, the request goes on to the next one, if any.', [stepName(r.process.steps[r.process.at], 'membership')])}</div>}
                 </div>
               </div>
             )}
@@ -541,7 +552,8 @@ function RequestDrawer({ id, onClose }) {
               </div>
             )}
           </>
-        )}
+          );
+        }}
       </Loader>
     </Drawer>
   );

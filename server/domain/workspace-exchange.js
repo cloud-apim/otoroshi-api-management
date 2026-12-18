@@ -259,6 +259,8 @@ export async function exportWorkspace(workspace, { passphrase = null } = {}) {
       via: r.via,
       answers: r.answers,
       motivation: r.motivation,
+      // the steps of its review, where it stands
+      ...(r.process ? { process: r.process } : {}),
       decided_by: r.decided_by_email || null,
       decided_at: iso(r.decided_at),
       message: r.message,
@@ -527,9 +529,9 @@ export async function importWorkspace(ctx, ws, input) {
     for (const r of doc.membership_requests || []) {
       const user = await personOf(r.user);
       if (!user) continue;
-      await tx`insert into membership_requests (id, workspace_id, user_id, status, via, answers, motivation, decided_by, decided_at, message, retry_at, blocked, created_at)
+      await tx`insert into membership_requests (id, workspace_id, user_id, status, via, answers, motivation, decided_by, decided_at, message, retry_at, blocked, created_at, process)
         values (${r.id}, ${ws.id}, ${user}, ${r.status}, ${r.via || null}, ${r.answers || {}}, ${r.motivation || ''}, ${await personOf(r.decided_by)}, ${r.decided_at || null},
-          ${r.message || null}, ${r.retry_at || null}, ${!!r.blocked}, ${r.created_at || new Date()})
+          ${r.message || null}, ${r.retry_at || null}, ${!!r.blocked}, ${r.created_at || new Date()}, ${r.process || null})
         on conflict do nothing`;
       count('membership_requests');
     }

@@ -1,6 +1,7 @@
-// The validation of a plan as an ordered list of steps, between its form (asked when subscribing) and its
-// payment (last): the review of the team of the API, an external validator by email, the decision of a
-// third-party system over HTTP. In the draft, frozen in the snapshot with the rest of the plan; a request keeps
+// The validation of a request as an ordered list of steps — of a plan (here), of the joining of a portal
+// (joining.js) —, between its form (asked when subscribing) and its payment (last): the review of the team of the
+// API (of the administrators, for joining), an external validator by email, the decision of a third-party system
+// over HTTP. In the draft, frozen in the snapshot with the rest of the plan; a request keeps
 // the steps of the snapshot it was made on (workflow.js runs them). `auto` (no step) and `manual` (the review
 // alone) are the two short ways to write the most common processes. Nothing of this reaches the gateway.
 
@@ -50,8 +51,14 @@ export function stepProblems(plan) {
   if (plan.validation !== 'steps') return out;
   const steps = normalizeSteps(plan.steps);
   if (!steps.length) out.push(`plan "${plan.name}" is validated in steps: give it one at least`);
+  return [...out, ...stepsProblems(steps, `plan "${plan.name}"`)];
+}
+
+// what is wrong in a list of steps — of a plan, of the joining of a portal —, said with whose they are
+export function stepsProblems(steps, whose) {
+  const out = [];
   steps.forEach((s, i) => {
-    const which = `plan "${plan.name}", step ${i + 1}${s.name ? ` (${s.name})` : ''}`;
+    const which = `${whose}, step ${i + 1}${s.name ? ` (${s.name})` : ''}`;
     if (s.kind === 'email') {
       if (!s.emails.length) out.push(`${which}: the address of a validator at least`);
       s.emails.filter((e) => !EMAIL.test(e)).forEach((e) => out.push(`${which}: ${e} is not an email address`));
@@ -61,8 +68,10 @@ export function stepProblems(plan) {
   return out;
 }
 
-// a step in words, for the people who follow a request: its name, or what it is
-export function stepLabel(s) {
+// a step in words, for the people who follow a request: its name, or what it is — the review of a request to join a
+// portal is its administrators'
+export function stepLabel(s, kind = 'subscription') {
   if (s.name) return s.name;
-  return s.kind === 'review' ? 'the team of the API' : s.kind === 'email' ? 'an external validator' : 'a third-party system';
+  if (s.kind === 'review') return kind === 'membership' ? 'the administrators of the portal' : 'the team of the API';
+  return s.kind === 'email' ? 'an external validator' : 'a third-party system';
 }

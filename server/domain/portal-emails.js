@@ -16,7 +16,7 @@ import { EMAIL_WORDS, langOf, writeNotification } from './notification-texts.js'
 
 // the kinds of email a portal sets: the notifications of the portal, and the emails of the accounts
 // the emails of a portal that are no notification: its accounts, and the request an external validator decides
-export const ACCOUNT_KINDS = ['account.verify', 'account.exists', 'account.reset', 'account.invite', 'validation.ask'];
+export const ACCOUNT_KINDS = ['account.verify', 'account.exists', 'account.reset', 'account.invite', 'validation.ask', 'membership.ask'];
 export const PORTAL_EMAIL_KINDS = () => [...EMAIL_KINDS.portal, ...ACCOUNT_KINDS];
 const LIMITS = { subject: 300, body: 20000, footer: 4000 };
 
@@ -66,6 +66,7 @@ const ACCOUNT_VARIABLES = {
   'account.reset': ['link', 'portal'],
   'account.invite': ['link', 'portal', 'team', 'by', 'days'],
   'validation.ask': ['link', 'portal', 'api', 'plan', 'application', 'team', 'requester', 'step', 'days'],
+  'membership.ask': ['link', 'portal', 'person', 'email', 'step', 'days'],
 };
 export function variablesOf(kind) {
   if (ACCOUNT_VARIABLES[kind]) return ACCOUNT_VARIABLES[kind];

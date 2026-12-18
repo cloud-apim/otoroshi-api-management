@@ -188,6 +188,15 @@ The notes of each release: the section of a version is the body of its GitHub re
   title; a text of its own in the footer, Markdown per language, instead of the © line; in the mode templates, the
   footer written as a template (`templates.footer`, `{% $year %}`); and *Powered by* shown or not
   (`footer.poweredBy`). Console: Developer portal › Navigation, › Templates.
+- **Joining a portal through ordered validation steps** (#26): a portal that holds its new members for approval
+  reviews them in the steps of its settings, the engine of the validation of a plan — the review of its
+  administrators (the default), an external validator by email (a signed link to a page of the portal), a
+  third-party system over HTTP (signed as the webhooks, replayed until its deadline, answering at once or later by a
+  callback), which may give the metadata of the member as it accepts. A request keeps the steps it was made with; the
+  person reads where it stands on **Join** and is told as each step accepts them; the administrators read every step,
+  run one again, or decide it in its place (Developer portal › Users › Requests to join, `members retry-step`). Every
+  new request expires after the days of the portal (30 by default) — expired, the person asks again at once. Console:
+  Developer portal › Settings › New members › The steps of the review.
 - **The workspace as a document, its announcements too**: a `Workspace` document holds its name, its description,
   the domains of its APIs, the settings of its portal and its categories (their truth), its teams of the console (made
   by name, their description written, never removed; their members stay an act of the console) and the permission of
@@ -234,7 +243,12 @@ The notes of each release: the section of a version is the body of its GitHub re
   an API; when a member joined a team (the members of before joined at the upgrade); the steps of a
   request, the decision endpoints and the links of the validators; the hand-overs of the APIs; the
   conversations left with the former team of their API given to its team; the image of an API, its name and its
-  description by language; the name of an announcement.
+  description by language; the name of an announcement; the steps of a request to join a portal, and the links of
+  its validators.
+- **A request to join a portal now expires** after the days of the portal (30 by default; Settings › New members),
+  the review of its administrators included; the requests waiting at the upgrade keep no deadline. Accepting or
+  rejecting a request in steps (`POST …/membership-requests/<id>/accept|reject`) decides the step it waits at: the
+  request answers still `pending` while a step follows.
 - **`POST …/apply` answers a line a document, its `kind` said** (`Api`, `Workspace`, `Announcement`, `Portal`), the
   lines of the APIs as before. The preview of a remote catalog counts as ignored only the documents of a kind it does
   not take.

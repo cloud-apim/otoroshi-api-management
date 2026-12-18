@@ -1174,6 +1174,20 @@ alter table api_announcements add column name text;
 create unique index api_announcements_name on api_announcements (workspace_id, api_slug, name) where name is not null;
 `,
   },
+  {
+    version: '0052_joining_steps',
+    sql: `
+-- joining a portal in steps (workflow.js): the steps of the portal when the request was made, where it stands; the
+-- requests made before keep the review of the administrators, without a deadline
+alter table membership_requests add column process jsonb;
+create index membership_requests_process on membership_requests (status) where process is not null;
+-- a link of a step: for a subscription, or for a request to join
+alter table validation_links alter column subscription_id drop not null;
+alter table validation_links add column membership_request_id text references membership_requests(id) on delete cascade;
+create index validation_links_mreq on validation_links (membership_request_id, step_id);
+alter table validation_links add constraint validation_links_one_request check ((subscription_id is null) <> (membership_request_id is null));
+`,
+  },
 ];
 
 export const analyticsMigrations = [

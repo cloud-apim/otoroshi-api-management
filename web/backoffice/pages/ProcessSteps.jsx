@@ -1,18 +1,19 @@
-// Where a request validated in steps stands, for its producers: each step — who it asks, what it said, by whom,
-// when —, the one it waits at, a step that failed and why. A step that waits for a validator or a system is run
-// again from here; the buttons below decide it in its place.
+// Where a request validated in steps stands, for those who decide — the producers of a subscription, the
+// administrators of a request to join (kind="membership") —: each step — who it asks, what it said, by whom, when —,
+// the one it waits at, a step that failed and why. A step that waits for a validator or a system is run again from
+// here; the buttons below decide it in its place.
 import React from 'react';
 import { Badge, Icon } from '../../shared/ui.jsx';
 import { fmtDate, fmtRelative } from '../../shared/lib.js';
 import { tr } from '../../shared/i18n.jsx';
 
 const KIND = { review: () => tr('the team of the API'), email: () => tr('an external validator'), http: () => tr('a third-party system') };
-export const stepName = (s) => s.name || KIND[s.kind]?.() || s.kind;
+export const stepName = (s, kind = 'subscription') => s.name || (s.kind === 'review' && kind === 'membership' ? tr('the administrators of the portal') : KIND[s.kind]?.()) || s.kind;
 const BADGE = { accepted: 'positive', rejected: 'negative', failed: 'negative', waiting: 'warning', calling: 'warning', queued: 'neutral' };
 const said = (st) =>
   ({ accepted: tr('accepted'), rejected: tr('rejected'), failed: tr('failed'), waiting: tr('waiting'), calling: tr('calling'), queued: tr('to come') })[st.status] || st.status;
 
-export function ProcessSteps({ sub, busy, onRetry }) {
+export function ProcessSteps({ sub, busy, onRetry, kind = 'subscription' }) {
   const p = sub.process;
   if (!p) return null;
   const current = p.steps[p.at];
@@ -25,7 +26,7 @@ export function ProcessSteps({ sub, busy, onRetry }) {
           const st = p.states[i] || {};
           return (
             <li key={s.id}>
-              <span className="bold">{stepName(s)}</span>{' '}
+              <span className="bold">{stepName(s, kind)}</span>{' '}
               <span className="faint">
                 {s.kind === 'email' ? `— ${(s.emails || []).join(', ')} (${s.mode === 'all' ? tr('all of them') : tr('one of them')})` : s.kind === 'http' ? `— ${tr('over HTTP')}` : ''}
               </span>{' '}
@@ -58,7 +59,7 @@ export function ProcessSteps({ sub, busy, onRetry }) {
           <span className="faint small">{tr('or decide in its place, below')}</span>
         </div>
       )}
-      {sub.status === 'pending' && state.status === 'failed' && <div className="faint small">{tr('The team of the API was told.')}</div>}
+      {sub.status === 'pending' && state.status === 'failed' && <div className="faint small">{kind === 'membership' ? tr('The administrators were told.') : tr('The team of the API was told.')}</div>}
     </div>
   );
 }
