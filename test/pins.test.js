@@ -93,7 +93,7 @@ describe('a policy group published again', () => {
     // nothing republished: the running api keeps its snapshot
     expect((await ok('GET', ws(`/apis/${state.apis.running}`))).deployment.current.snapshot_number).toBe(1);
     const [note] = await db`select * from notifications where team_id = ${state.team.id} and kind = 'pin.behind'`;
-    expect(note.title).toBe('policy group Headers v2 published');
+    expect(note.title).toBe('Policy group Headers v2 published');
     expect(note.body).toContain('running 1.0.0 (v1)');
     expect(note.link).toBe(`/policy-groups/${state.group.id}`);
   });
@@ -130,7 +130,7 @@ describe('a shared resource published again', () => {
     state.apis.sso = (await ok('POST', ws('/apply'), [doc('sso', plans)]))[0].api.id;
     await ok('PUT', ws(`/shared-resources/${idp.id}`), { content: { issuer: 'https://idp.example', jwksUrl: 'https://idp.example/keys' } });
     await ok('POST', ws(`/shared-resources/${idp.id}/publish`), { comment: 'v2' });
-    expect((await db`select count(*)::int as n from notifications where team_id = ${state.team.id} and title = 'shared resource IdP v2 published'`)[0].n).toBe(1);
+    expect((await db`select count(*)::int as n from notifications where team_id = ${state.team.id} and title = 'Shared resource IdP v2 published'`)[0].n).toBe(1);
     const { results } = await ok('POST', ws(`/shared-resources/${idp.id}/upgrade`), {});
     expect(results).toEqual([expect.objectContaining({ name: 'sso', action: 'upgraded', from: [1], to: 2 })]);
     expect((await ok('GET', ws(`/apis/${state.apis.sso}`))).draft.plans[0].auth.config.sharedResource).toEqual({ id: idp.id, version: 2 });
