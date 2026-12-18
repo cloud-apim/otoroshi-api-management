@@ -1,0 +1,4 @@
+- **340** fermes et artisans, tous nommés
+- **38** villes, livrées en créneaux de deux heures
+- **12** entrepôts frigorifiques, dont cinq solaires
+- **0** camionnette thermique sur la route

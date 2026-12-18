@@ -1,0 +1,4 @@
+- **340** farms and makers, all named
+- **38** cities, delivered in two-hour slots
+- **12** cold-chain hubs, five on solar
+- **0** fossil vans on the road

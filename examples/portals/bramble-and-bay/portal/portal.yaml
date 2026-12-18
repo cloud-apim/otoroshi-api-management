@@ -1,0 +1,127 @@
+# The design of the developer portal of Bramble & Bay — the mode `themed`: the pages of the product, its colors,
+# its fonts, its corners, a home of blocks, and a style sheet that goes further.
+#   otoroshi-apim portal push bramble examples/portals/bramble-and-bay/portal --publish
+apiVersion: otoroshi-apim.io/v1
+kind: Portal
+metadata:
+  name: bramble
+spec:
+  mode: themed
+  texts:
+    title: { en: Bramble & Bay Developers, fr: Bramble & Bay Développeurs }
+    tagline:
+      en: The marketplace of 340 farms and makers, as APIs — their produce, our hubs, two-hour delivery.
+      fr: La place de marché de 340 fermes et artisans, en API — leurs produits, nos entrepôts, la livraison en deux heures.
+
+  theme:
+    accent: '#8b3a75'                      # blackberry: the buttons, the links, what is selected
+    logo: assets/logo.svg
+    favicon: assets/favicon.svg
+    font: "'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif"   # declared with @font-face in styles.css
+    radius: large
+    colors:
+      light: { background: '#fbf6ef', surface: '#ffffff', text: '#2a1e27', muted: '#6e6168', border: '#ecdfd2' }
+      dark: { background: '#161117', surface: '#211a22', text: '#f3ece6', muted: '#b8aab2', border: '#3a2f3b' }
+
+  navigation:
+    header:
+      - { label: { en: Status, fr: État }, href: 'https://status.bramble.example' }
+    footer:
+      - { label: { en: Changelog, fr: Nouveautés }, href: 'page:changelog' }
+      - { label: { en: Terms, fr: Conditions }, href: 'page:terms' }
+      - { label: { en: Contact }, href: 'mailto:developers@bramble.example' }
+      - { label: { en: Status, fr: État }, href: 'https://status.bramble.example' }
+
+  # the home, block by block: styles.css reaches each of them by its place (a block has no class of its own)
+  home:
+    blocks:
+      - kind: hero                                                   # 1
+        title: { en: 'Fresh food, as an API.', fr: 'Des produits frais, en API.' }
+      - kind: markdown                                               # 2: the figures, as tiles
+        content: { en: { file: home/figures.en.md }, fr: { file: home/figures.fr.md } }
+      - kind: featured                                               # 3
+        title: { en: The most loved, fr: Les plus aimées }
+        limit: 3
+      - kind: markdown                                               # 4: three steps, as cards
+        content: { en: { file: home/steps.en.md }, fr: { file: home/steps.fr.md } }
+      - kind: categories                                             # 5
+        title: { en: Browse by aisle, fr: Parcourir par rayon }
+      - kind: catalogue                                              # 6
+        title: { en: From the hub to the door, fr: De l’entrepôt à la porte }
+        category: delivery
+        limit: 3
+      - kind: markdown                                               # 7: the call to action, a band
+        content: { en: { file: home/cta.en.md }, fr: { file: home/cta.fr.md } }
+
+  pages:
+    - slug: guide
+      title: { en: Guide, fr: Guide }
+      content: { en: { file: pages/guide.en.md }, fr: { file: pages/guide.fr.md } }
+    - slug: pricing
+      title: { en: Pricing, fr: Tarifs }
+      content: { en: { file: pages/pricing.en.md }, fr: { file: pages/pricing.fr.md } }
+    - slug: changelog
+      title: { en: Changelog, fr: Nouveautés }
+      nav: false
+      content: { en: { file: pages/changelog.en.md } }
+    - slug: terms
+      title: { en: Terms, fr: Conditions }
+      nav: false
+      content: { en: { file: pages/terms.en.md } }
+
+  css: { file: styles.css }
+
+  assets:
+    - { path: assets/logo.svg, file: assets/logo.svg }
+    - { path: assets/favicon.svg, file: assets/favicon.svg }
+    - { path: assets/hero.svg, file: assets/hero.svg }
+    - { path: assets/pattern.svg, file: assets/pattern.svg }
+    - { path: assets/fonts/fraunces.woff2, file: assets/fonts/fraunces.woff2 }
+    - { path: assets/fonts/plus-jakarta-sans.woff2, file: assets/fonts/plus-jakarta-sans.woff2 }
+    - { path: assets/icons/key.svg, file: assets/icons/key.svg }
+    - { path: assets/icons/basket.svg, file: assets/icons/basket.svg }
+    - { path: assets/icons/van.svg, file: assets/icons/van.svg }
+    - { path: assets/icons/leaf.svg, file: assets/icons/leaf.svg }
+    - { path: assets/icons/crate.svg, file: assets/icons/crate.svg }
+    - { path: assets/icons/clock.svg, file: assets/icons/clock.svg }
+    - { path: assets/icons/warehouse.svg, file: assets/icons/warehouse.svg }
+    - { path: assets/icons/pot.svg, file: assets/icons/pot.svg }
+    - { path: assets/icons/star.svg, file: assets/icons/star.svg }
+
+  # the emails to the consumers, in the layout of the portal (its logo, its accent, this footer)
+  emails:
+    layout:
+      footer:
+        en: 'Grown with care by the developer relations of {% $portal %} — [developers@bramble.example](mailto:developers@bramble.example)'
+        fr: 'Cultivé avec soin par les relations développeurs de {% $portal %} — [developers@bramble.example](mailto:developers@bramble.example)'
+    kinds:
+      subscription.accept:
+        en:
+          subject: '{% $application %} is in: welcome to {% $plan %} 🫐'
+          body: |
+            Good news from the farms: **{% $application %}** can call our APIs on the plan **{% $plan %}**.
+
+            Your key is waiting in *My apps*. The guide takes about fifteen minutes from there to a first order.
+
+            {% button href=$link %}See my key{% /button %}
+        fr:
+          subject: '{% $application %} est acceptée : bienvenue sur {% $plan %} 🫐'
+          body: |
+            Bonne nouvelle des fermes : **{% $application %}** peut appeler nos API avec le plan **{% $plan %}**.
+
+            Votre clé vous attend dans *Mes apps*. Le guide vous mène de là à une première commande en quinze minutes.
+
+            {% button href=$link %}Voir ma clé{% /button %}
+      account.verify:
+        en:
+          subject: One click, and the farms are yours
+          body: |
+            Welcome to {% $portal %}! Confirm your address to finish your account — the link works for a day.
+
+            {% button href=$link %}Confirm my address{% /button %}
+        fr:
+          subject: Un clic, et les fermes sont à vous
+          body: |
+            Bienvenue sur {% $portal %} ! Confirmez votre adresse pour terminer votre compte — le lien vaut une journée.
+
+            {% button href=$link %}Confirmer mon adresse{% /button %}

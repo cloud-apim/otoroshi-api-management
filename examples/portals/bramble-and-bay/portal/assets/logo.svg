@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <title>Bramble &amp; Bay</title>
+  <defs>
+    <radialGradient id="drupe" cx="34%" cy="30%" r="78%">
+      <stop offset="0" stop-color="#d07cb8"/>
+      <stop offset="0.5" stop-color="#8b3a75"/>
+      <stop offset="1" stop-color="#4a1840"/>
+    </radialGradient>
+    <linearGradient id="leaf" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#5d8455"/>
+      <stop offset="1" stop-color="#93b886"/>
+    </linearGradient>
+  </defs>
+  <path d="M33 17 C 37 6, 50 2, 59 4 C 57 13, 48 22, 35 20 Z" fill="url(#leaf)"/>
+  <path d="M35 19 C 42 15, 49 10, 56 6" stroke="#3f6338" stroke-width="1.4" fill="none" stroke-linecap="round"/>
+  <path d="M32 21 C 31 16, 29 12, 25 9" stroke="#3f6338" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+  <g fill="url(#drupe)">
+    <circle cx="25" cy="28" r="7"/>
+    <circle cx="39" cy="28" r="7"/>
+    <circle cx="18" cy="39" r="7"/>
+    <circle cx="32" cy="38.5" r="7.6"/>
+    <circle cx="46" cy="39" r="7"/>
+    <circle cx="25" cy="49.5" r="7"/>
+    <circle cx="39" cy="49.5" r="7"/>
+    <circle cx="32" cy="58" r="5.6"/>
+  </g>
+  <g fill="#fff" opacity=".55">
+    <circle cx="22.6" cy="25.4" r="1.7"/>
+    <circle cx="36.6" cy="25.4" r="1.7"/>
+    <circle cx="15.6" cy="36.4" r="1.7"/>
+    <circle cx="29.4" cy="35.6" r="1.9"/>
+    <circle cx="43.6" cy="36.4" r="1.7"/>
+    <circle cx="22.6" cy="46.9" r="1.7"/>
+    <circle cx="36.6" cy="46.9" r="1.7"/>
+    <circle cx="30.2" cy="56" r="1.3"/>
+  </g>
+</svg>

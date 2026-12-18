@@ -1,0 +1,519 @@
+# Bramble & Bay — a fictional marketplace of farms and makers, and the APIs of its developer portal.
+# Six API documents in one file: `otoroshi-apim apply bramble -f apis.yaml --publish --deploy`.
+# Their backend is the echo server of the development stack (echo:8080): it answers every call with
+# what it received. On another installation, point the targets at a backend of yours.
+apiVersion: otoroshi-apim.io/v1
+kind: Api
+metadata:
+  name: products
+spec:
+  version: 2.1.0
+  name: Products
+  description: Every product of the 340 farms and makers of the marketplace — seasons, origin, allergens, and the stock of each hub.
+  team: Marketplace team
+  tags: [catalogue, seasonal]
+  visibility: public
+  draft:
+    entrypoint: { domain: bramble-products.oto.tools, contextPath: /v2 }
+    backends:
+      - { id: backend_echo, name: echo, targets: [{ hostname: echo, port: 8080, tls: false, weight: 1 }] }
+    flows:
+      - { id: flow_main, name: Main flow, plugins: [{ plugin: cp:otoroshi.next.plugins.OverrideHost }] }
+    resources:
+      - { id: res_products, name: Products, path: /products, methods: [GET], backendId: backend_echo, flowId: flow_main }
+      - { id: res_farms, name: Farms, path: /farms, methods: [GET], backendId: backend_echo, flowId: flow_main }
+      - { id: res_stock, name: Stock, path: /stock, methods: [GET], backendId: backend_echo, flowId: flow_main }
+    plans:
+      - id: plan_bb_products_sandbox
+        name: Sandbox
+        description: To build and test — the whole catalogue, at a gentle pace.
+        status: published
+        auth: { kind: apikey }
+        rateLimit: { enabled: true, calls: 10, windowMs: 1000 }
+        quota: { daily: 5000 }
+        validation: auto
+      - id: plan_bb_products_growth
+        name: Growth
+        description: For a shop in production — the stock of every hub, refreshed by the minute.
+        status: published
+        auth: { kind: apikey }
+        rateLimit: { enabled: true, calls: 50, windowMs: 1000 }
+        quota: { daily: 250000 }
+        validation: auto
+        pricing: { kind: paid, amount: 49, currency: EUR, interval: month }
+      - id: plan_bb_products_partner
+        name: Partner
+        description: For the marketplaces and the chains that resell our farms — reviewed by our team.
+        status: published
+        auth: { kind: apikey }
+        rateLimit: { enabled: true, calls: 200, windowMs: 1000 }
+        validation: manual
+        usageStatement: { enabled: true, required: true, prompt: Where will our products be sold, and to whom? }
+    openapi:
+      format: yaml
+      content: |
+        openapi: 3.0.3
+        info:
+          title: Products
+          version: 2.1.0
+          description: |
+            The catalogue of the marketplace: every product of our farms and makers, its season, its origin and
+            its allergens, and the stock of each of our twelve hubs.
+          contact: { name: Developer relations, email: developers@bramble.example }
+        servers:
+          - url: http://bramble-products.oto.tools:8080/v2
+        tags:
+          - { name: Products, description: What the marketplace sells. }
+          - { name: Farms, description: Who grows and makes it. }
+          - { name: Stock, description: What is in each hub, right now. }
+        paths:
+          /products:
+            get:
+              tags: [Products]
+              summary: List the products
+              description: The products of the catalogue, the ones in season first.
+              parameters:
+                - { name: season, in: query, schema: { type: string, enum: [spring, summer, autumn, winter] }, description: Only the products of a season. }
+                - { name: aisle, in: query, schema: { type: string, example: fruit }, description: An aisle of the shop. }
+                - { name: farm, in: query, schema: { type: string, example: farm_hollow-oak }, description: The products of one farm. }
+                - { name: organic, in: query, schema: { type: boolean } }
+                - { name: limit, in: query, schema: { type: integer, default: 20, maximum: 100 } }
+                - { name: cursor, in: query, schema: { type: string } }
+              responses:
+                '200':
+                  description: A page of products
+                  content:
+                    application/json:
+                      schema:
+                        type: object
+                        properties:
+                          items: { type: array, items: { $ref: '#/components/schemas/Product' } }
+                          next: { type: string, nullable: true }
+          /products/{id}:
+            get:
+              tags: [Products]
+              summary: Get a product
+              parameters: [{ name: id, in: path, required: true, schema: { type: string, example: prd_heritage-tomatoes } }]
+              responses:
+                '200': { description: The product, content: { application/json: { schema: { $ref: '#/components/schemas/Product' } } } }
+                '404': { description: No such product }
+          /farms:
+            get:
+              tags: [Farms]
+              summary: List the farms and makers
+              parameters:
+                - { name: region, in: query, schema: { type: string, example: Brittany } }
+              responses:
+                '200': { description: The farms, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Farm' } } } } }
+          /farms/{id}:
+            get:
+              tags: [Farms]
+              summary: Get a farm
+              parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+              responses:
+                '200': { description: The farm, content: { application/json: { schema: { $ref: '#/components/schemas/Farm' } } } }
+          /stock/{hub}:
+            get:
+              tags: [Stock]
+              summary: The stock of a hub
+              description: Refreshed every minute on the Growth and Partner plans, every hour on Sandbox.
+              parameters:
+                - { name: hub, in: path, required: true, schema: { type: string, example: hub_nantes } }
+                - { name: products, in: query, schema: { type: string }, description: 'Product ids, comma separated.' }
+              responses:
+                '200':
+                  description: The quantities
+                  content:
+                    application/json:
+                      schema:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            product: { type: string }
+                            available: { type: integer, example: 142 }
+                            unit: { type: string, example: crate }
+                            updated_at: { type: string, format: date-time }
+        components:
+          schemas:
+            Product:
+              type: object
+              required: [id, name, price]
+              properties:
+                id: { type: string, example: prd_heritage-tomatoes }
+                name: { type: string, example: Heritage tomatoes }
+                aisle: { type: string, example: vegetables }
+                season: { type: array, items: { type: string }, example: [summer] }
+                farm: { type: string, example: farm_hollow-oak }
+                origin: { type: string, example: Loire Valley, France }
+                organic: { type: boolean, example: true }
+                allergens: { type: array, items: { type: string }, example: [] }
+                price: { type: object, properties: { amount: { type: number, example: 4.2 }, currency: { type: string, example: EUR }, per: { type: string, example: kg } } }
+                image: { type: string, format: uri }
+            Farm:
+              type: object
+              properties:
+                id: { type: string, example: farm_hollow-oak }
+                name: { type: string, example: Hollow Oak Farm }
+                region: { type: string, example: Loire Valley }
+                since: { type: integer, example: 1987 }
+                practices: { type: array, items: { type: string }, example: [organic, no-till] }
+    documentation: { languages: [en, fr], defaultLanguage: en }
+  pages:
+    - slug: getting-started
+      title: { en: Getting started, fr: Démarrer }
+      content:
+        en: { file: docs/products-getting-started.en.md }
+        fr: { file: docs/products-getting-started.fr.md }
+    - slug: seasons
+      title: { en: The seasons, fr: Les saisons }
+      content:
+        en: { file: docs/products-seasons.en.md }
+        fr: { file: docs/products-seasons.fr.md }
+---
+apiVersion: otoroshi-apim.io/v1
+kind: Api
+metadata:
+  name: orders
+spec:
+  version: 1.4.0
+  name: Orders
+  description: Baskets, checkout and the tracking of an order, for the shops that sell our produce under their own name.
+  team: Marketplace team
+  tags: [checkout, webhooks]
+  visibility: public
+  draft:
+    entrypoint: { domain: bramble-orders.oto.tools, contextPath: /v1 }
+    backends:
+      - { id: backend_echo, name: echo, targets: [{ hostname: echo, port: 8080, tls: false, weight: 1 }] }
+    flows:
+      - { id: flow_main, name: Main flow, plugins: [{ plugin: cp:otoroshi.next.plugins.OverrideHost }] }
+    resources:
+      - { id: res_baskets, name: Baskets, path: /baskets, methods: [GET, POST, PUT, DELETE], backendId: backend_echo, flowId: flow_main }
+      - { id: res_orders, name: Orders, path: /orders, methods: [GET, POST], backendId: backend_echo, flowId: flow_main }
+    plans:
+      - id: plan_bb_orders_sandbox
+        name: Sandbox
+        description: Orders that are never delivered nor charged — to try every step of the checkout.
+        status: published
+        auth: { kind: apikey }
+        rateLimit: { enabled: true, calls: 5, windowMs: 1000 }
+        quota: { daily: 2000 }
+        validation: auto
+      - id: plan_bb_orders_growth
+        name: Growth
+        description: Real orders, delivered from our hubs, billed at the end of the month.
+        status: published
+        auth: { kind: apikey }
+        rateLimit: { enabled: true, calls: 30, windowMs: 1000 }
+        quota: { daily: 100000 }
+        validation: manual
+        pricing: { kind: paid, amount: 99, currency: EUR, interval: month }
+    openapi:
+      format: yaml
+      content: |
+        openapi: 3.0.3
+        info:
+          title: Orders
+          version: 1.4.0
+          description: A basket, a checkout, an order followed from the hub to the door.
+        servers:
+          - url: http://bramble-orders.oto.tools:8080/v1
+        tags:
+          - { name: Baskets }
+          - { name: Orders }
+        paths:
+          /baskets:
+            post:
+              tags: [Baskets]
+              summary: Open a basket
+              requestBody:
+                content:
+                  application/json:
+                    schema: { type: object, properties: { customer: { type: string, example: cus_4821 }, hub: { type: string, example: hub_nantes } } }
+              responses:
+                '201': { description: The basket, content: { application/json: { schema: { $ref: '#/components/schemas/Basket' } } } }
+          /baskets/{id}/items:
+            put:
+              tags: [Baskets]
+              summary: Set the quantity of a product
+              parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+              requestBody:
+                content:
+                  application/json:
+                    schema: { type: object, properties: { product: { type: string, example: prd_heritage-tomatoes }, quantity: { type: integer, example: 2 } } }
+              responses:
+                '200': { description: The basket, content: { application/json: { schema: { $ref: '#/components/schemas/Basket' } } } }
+          /orders:
+            post:
+              tags: [Orders]
+              summary: Check a basket out
+              requestBody:
+                content:
+                  application/json:
+                    schema:
+                      type: object
+                      required: [basket, slot]
+                      properties:
+                        basket: { type: string, example: bsk_93fd }
+                        slot: { type: string, example: slot_2026-12-19T18:00_nantes, description: A slot booked with the Delivery slots API. }
+              responses:
+                '201': { description: The order, content: { application/json: { schema: { $ref: '#/components/schemas/Order' } } } }
+            get:
+              tags: [Orders]
+              summary: List the orders
+              parameters:
+                - { name: status, in: query, schema: { type: string, enum: [placed, picked, on_its_way, delivered, cancelled] } }
+              responses:
+                '200': { description: The orders, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Order' } } } } }
+          /orders/{id}:
+            get:
+              tags: [Orders]
+              summary: Follow an order
+              parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+              responses:
+                '200': { description: The order, content: { application/json: { schema: { $ref: '#/components/schemas/Order' } } } }
+          /orders/{id}/cancel:
+            post:
+              tags: [Orders]
+              summary: Cancel an order
+              description: Until it is picked at the hub.
+              parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+              responses:
+                '200': { description: Cancelled }
+                '409': { description: Already picked }
+        components:
+          schemas:
+            Basket:
+              type: object
+              properties:
+                id: { type: string, example: bsk_93fd }
+                items: { type: array, items: { type: object, properties: { product: { type: string }, quantity: { type: integer }, total: { type: number } } } }
+                total: { type: number, example: 38.4 }
+            Order:
+              type: object
+              properties:
+                id: { type: string, example: ord_7c21 }
+                status: { type: string, enum: [placed, picked, on_its_way, delivered, cancelled] }
+                slot: { type: string }
+                total: { type: number, example: 38.4 }
+                carbon_g: { type: integer, example: 412, description: The grams of CO₂ of its delivery. }
+    documentation: { languages: [en, fr], defaultLanguage: en }
+  pages:
+    - slug: checkout
+      title: { en: The checkout, step by step, fr: La commande, pas à pas }
+      content:
+        en: { file: docs/orders-checkout.en.md }
+        fr: { file: docs/orders-checkout.fr.md }
+---
+apiVersion: otoroshi-apim.io/v1
+kind: Api
+metadata:
+  name: delivery-slots
+spec:
+  version: 1.0.0
+  name: Delivery slots
+  description: Two-hour delivery windows in 38 cities — seen, held for ten minutes, booked.
+  team: Logistics team
+  tags: [delivery]
+  visibility: public
+  draft:
+    entrypoint: { domain: bramble-slots.oto.tools, contextPath: /v1 }
+    backends:
+      - { id: backend_echo, name: echo, targets: [{ hostname: echo, port: 8080, tls: false, weight: 1 }] }
+    flows:
+      - { id: flow_main, name: Main flow, plugins: [{ plugin: cp:otoroshi.next.plugins.OverrideHost }] }
+    resources:
+      - { id: res_slots, name: Slots, path: /slots, methods: [GET, POST], backendId: backend_echo, flowId: flow_main }
+    plans:
+      - id: plan_bb_slots_open
+        name: Open
+        description: The free slots of a city, without a key — for a page that shows them.
+        status: published
+        auth: { kind: keyless }
+        rateLimit: { enabled: true, calls: 60, windowMs: 60000 }
+      - id: plan_bb_slots_booking
+        name: Booking
+        description: Hold a slot and book it, for the shops that sell our produce.
+        status: published
+        auth: { kind: apikey }
+        rateLimit: { enabled: true, calls: 20, windowMs: 1000 }
+        quota: { daily: 50000 }
+        validation: auto
+    openapi:
+      format: yaml
+      content: |
+        openapi: 3.0.3
+        info: { title: Delivery slots, version: 1.0.0, description: Two-hour windows, in 38 cities. }
+        servers: [{ url: 'http://bramble-slots.oto.tools:8080/v1' }]
+        paths:
+          /slots:
+            get:
+              summary: The free slots of a city
+              parameters:
+                - { name: city, in: query, required: true, schema: { type: string, example: nantes } }
+                - { name: date, in: query, schema: { type: string, format: date } }
+              responses:
+                '200':
+                  description: The slots
+                  content:
+                    application/json:
+                      schema:
+                        type: array
+                        items: { type: object, properties: { id: { type: string }, from: { type: string, format: date-time }, to: { type: string, format: date-time }, left: { type: integer, example: 4 }, green: { type: boolean, description: A van already in the street. } } }
+          /slots/{id}/hold:
+            post:
+              summary: Hold a slot for ten minutes
+              parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+              responses: { '200': { description: Held until the given time } }
+    documentation: { languages: [en], defaultLanguage: en }
+---
+apiVersion: otoroshi-apim.io/v1
+kind: Api
+metadata:
+  name: hubs
+spec:
+  version: 1.2.0
+  name: Hubs
+  description: Our twelve cold-chain hubs — their hours, their capacity, and the carbon of every route out of them.
+  team: Logistics team
+  tags: [delivery, sustainability]
+  visibility: public
+  draft:
+    entrypoint: { domain: bramble-hubs.oto.tools, contextPath: /v1 }
+    backends:
+      - { id: backend_echo, name: echo, targets: [{ hostname: echo, port: 8080, tls: false, weight: 1 }] }
+    flows:
+      - { id: flow_main, name: Main flow, plugins: [{ plugin: cp:otoroshi.next.plugins.OverrideHost }] }
+    resources:
+      - { id: res_hubs, name: Hubs, path: /hubs, methods: [GET], backendId: backend_echo, flowId: flow_main }
+    plans:
+      - id: plan_bb_hubs_open
+        name: Open data
+        description: Published as open data — no key, a fair pace.
+        status: published
+        auth: { kind: keyless }
+        rateLimit: { enabled: true, calls: 30, windowMs: 60000 }
+    openapi:
+      format: yaml
+      content: |
+        openapi: 3.0.3
+        info: { title: Hubs, version: 1.2.0, description: Twelve cold-chain hubs. }
+        servers: [{ url: 'http://bramble-hubs.oto.tools:8080/v1' }]
+        paths:
+          /hubs:
+            get:
+              summary: The hubs
+              responses:
+                '200':
+                  description: The hubs
+                  content:
+                    application/json:
+                      schema:
+                        type: array
+                        items: { type: object, properties: { id: { type: string, example: hub_nantes }, city: { type: string }, opens: { type: string, example: '05:00' }, closes: { type: string, example: '22:00' }, capacity_crates: { type: integer, example: 9000 }, solar: { type: boolean } } }
+          /hubs/{id}/routes:
+            get:
+              summary: The routes out of a hub, and their carbon
+              parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+              responses: { '200': { description: The routes } }
+    documentation: { languages: [en], defaultLanguage: en }
+---
+apiVersion: otoroshi-apim.io/v1
+kind: Api
+metadata:
+  name: recipes
+spec:
+  version: 1.1.0
+  name: Recipes
+  description: Six thousand seasonal recipes, each matched to what our hubs hold today.
+  team: Marketplace team
+  tags: [content, seasonal]
+  visibility: public
+  draft:
+    entrypoint: { domain: bramble-recipes.oto.tools, contextPath: /v1 }
+    backends:
+      - { id: backend_echo, name: echo, targets: [{ hostname: echo, port: 8080, tls: false, weight: 1 }] }
+    flows:
+      - { id: flow_main, name: Main flow, plugins: [{ plugin: cp:otoroshi.next.plugins.OverrideHost }] }
+    resources:
+      - { id: res_recipes, name: Recipes, path: /recipes, methods: [GET], backendId: backend_echo, flowId: flow_main }
+    plans:
+      - id: plan_bb_recipes_free
+        name: Free
+        description: Every recipe, with its photo and its basket — credit Bramble & Bay beside it.
+        status: published
+        auth: { kind: apikey }
+        rateLimit: { enabled: true, calls: 10, windowMs: 1000 }
+        quota: { daily: 10000 }
+        validation: auto
+    openapi:
+      format: yaml
+      content: |
+        openapi: 3.0.3
+        info: { title: Recipes, version: 1.1.0, description: Seasonal recipes, matched to the stock. }
+        servers: [{ url: 'http://bramble-recipes.oto.tools:8080/v1' }]
+        paths:
+          /recipes:
+            get:
+              summary: Search the recipes
+              parameters:
+                - { name: q, in: query, schema: { type: string, example: tart } }
+                - { name: in_stock_at, in: query, schema: { type: string, example: hub_nantes }, description: Only the recipes whose basket a hub holds. }
+                - { name: diet, in: query, schema: { type: string, enum: [vegetarian, vegan, gluten-free] } }
+              responses: { '200': { description: The recipes } }
+          /recipes/{id}/basket:
+            get:
+              summary: The basket of a recipe
+              description: Its ingredients as products of the catalogue, for a number of guests.
+              parameters:
+                - { name: id, in: path, required: true, schema: { type: string } }
+                - { name: guests, in: query, schema: { type: integer, default: 4 } }
+              responses: { '200': { description: The products and their quantities } }
+    documentation: { languages: [en], defaultLanguage: en }
+---
+apiVersion: otoroshi-apim.io/v1
+kind: Api
+metadata:
+  name: loyalty
+spec:
+  version: 3.0.0
+  name: Loyalty
+  description: Points, rewards and member tiers — open to the partners we work with, on request.
+  team: Loyalty team
+  tags: [members]
+  visibility: semi_public
+  draft:
+    entrypoint: { domain: bramble-loyalty.oto.tools, contextPath: /v3 }
+    backends:
+      - { id: backend_echo, name: echo, targets: [{ hostname: echo, port: 8080, tls: false, weight: 1 }] }
+    flows:
+      - { id: flow_main, name: Main flow, plugins: [{ plugin: cp:otoroshi.next.plugins.OverrideHost }] }
+    resources:
+      - { id: res_members, name: Members, path: /members, methods: [GET, POST], backendId: backend_echo, flowId: flow_main }
+    plans:
+      - id: plan_bb_loyalty_partner
+        name: Partner
+        description: Earn and burn points for our members, in your shop.
+        status: published
+        auth: { kind: apikey }
+        rateLimit: { enabled: true, calls: 20, windowMs: 1000 }
+        validation: manual
+    openapi:
+      format: yaml
+      content: |
+        openapi: 3.0.3
+        info: { title: Loyalty, version: 3.0.0, description: Points and rewards. }
+        servers: [{ url: 'http://bramble-loyalty.oto.tools:8080/v3' }]
+        paths:
+          /members/{id}:
+            get:
+              summary: A member, their tier and points
+              parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+              responses: { '200': { description: The member } }
+          /members/{id}/points:
+            post:
+              summary: Earn or burn points
+              parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+              responses: { '200': { description: The new balance } }
+    documentation: { languages: [en], defaultLanguage: en }
