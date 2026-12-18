@@ -27,7 +27,8 @@ mise run install    # the dependencies of the product and of the documentation
 mise run up         # builds the uis; starts postgres :5442, otoroshi :8080, an echo backend, a
                     # development OIDC provider, a catalog source, a Redis, a fake OpenAI server and the
                     # product :9000; waits for them
-mise run demo       # demo apis, the gitops and showcase workspaces, the data exporter, activity
+mise run demo       # demo apis, the gitops and showcase workspaces, the data exporter, activity,
+                    # and the two portals of examples/portals (mise run demo:portals: them alone)
 ```
 
 `mise tasks` lists the others — `logs`, `ps`, `psql`, `open`, `watch`, `restart`, `down`, `reset`…

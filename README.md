@@ -50,7 +50,9 @@ Two faces of one thing, plus the two services that carry them:
   AI API or an MCP server from their browser (the apps of its tools shown in the conversation: MCP Apps), follow their consumption, key by key, and write to the
   workspace, the team of the API answering; the
   people who join it answer its questions and, when the workspace wants it, wait for an
-  administrator's approval; they leave it when they want, their account going with their last portal;
+  administrator's approval; they leave it when they want, their account going with their last portal.
+  Its design is the workspace's: the product's, themed, or written as templates — two fictional
+  companies show how far it goes (`examples/portals`);
 - **an admin API** (`/api`) — the only way to do anything; the console uses the very same router;
 - **an ingester** (`/ingest`) — receives Otoroshi events and stores them computed (attributed to
   api, plan, subscription, application) and, optionally, raw.
@@ -102,7 +104,8 @@ its configuration. Without it, the product starts for production and requires it
 (documentation › Install › Configuration).
 
 - console: <http://localhost:9000/backoffice/> — `admin@otoroshi.io` / `password`
-- portal: <http://localhost:9000/default/>
+- portal: <http://localhost:9000/default/> — and two designed as far as it goes, <http://localhost:9000/bramble/>
+  (themed) and <http://localhost:9000/kosmora/> (templates)
 - admin api: `curl -H 'Authorization: Bearer apim-admin-token' localhost:9000/api/me`
 - otoroshi: <http://otoroshi.oto.tools:8080> — `admin@otoroshi.io` / `password`
 
@@ -250,7 +253,7 @@ the product's model. The ones still open are the documentation's **known limitat
 | `deploy/` | the Helm chart and the Kubernetes manifests |
 | `documentation/` | the user documentation (Docusaurus) |
 | `scripts/` | the demo data, the screens tour and the tutorial captures, the executable's build, the checks, a release |
-| `examples/` | declarative api documents, a remote catalog |
+| `examples/` | declarative api documents, a remote catalog, two portals designed as far as it goes |
 
 ## Licence
 

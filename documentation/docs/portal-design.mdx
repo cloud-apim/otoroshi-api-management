@@ -19,6 +19,9 @@ In every mode, the pages where a consumer **acts** — subscribing, its applicat
 credentials, its usage, signing in and up — stay the product's, themed: their behaviour, their
 security and their translations are not the design's to change.
 
+How far each mode goes — two fictional companies, a themed portal and a portal written as templates, their
+style sheets, templates and script — is shown in [Two portals, as far as the design goes](./portal-gallery.mdx).
+
 ![A themed portal](/img/screens/portal-themed-home.png)
 
 The design is edited in the console — **Developer portal**, in the sidebar, below Applications —,
@@ -135,6 +138,21 @@ with their line, the published portal leaves the tag out.
 A variable is not read in a code span (`` `{% $api.baseUrl %}` `` is shown as it is): write it as
 text.
 
+### Beyond the tags
+
+A template is Markdoc, and keeps what Markdoc gives:
+
+| | |
+|---|---|
+| `# Title {% .hero %}`, `Text {% .lead %}`, `## Plans {% #plans %}` | a class, an id, on a heading, a paragraph, an item of a list — for the style sheet, or an anchor (`href="#plans"`) |
+| `{% if $user.signedIn %}…{% else /%}…{% /if %}` | a part shown or not |
+| `equals(a, b)`, `not(x)`, `and(x, y)`, `or(x, y)` | in a condition: `{% if equals($api.slug, "books") %}` — one template of an API that varies with the API |
+| `{% plans api=$api.slug /%}` | a variable as the value of an attribute |
+| `{% table %}…{% /table %}` | a table whose cells hold lists, tags, several paragraphs |
+
+The tags of the portal take no class: a group of `{% columns %}` is reached by what it holds —
+`.pt-columns:has(.hero)` —, which makes it the layout of a section.
+
 ### An example
 
 The home of a portal written as a template:
@@ -224,7 +242,7 @@ emails:
 |---|---|
 | Kinds | images (png, jpg, gif, webp, avif, ico, svg), fonts (woff2, woff, ttf, otf), style sheets (css) |
 | Size | 2 MB an asset, 20 MB for a portal |
-| Referenced | by its path, `assets/<name>`: the logo, the favicon, an image in Markdown or a template, an `url()` of the style sheet |
+| Referenced | by its path, `assets/<name>`: the logo, the favicon, an image in Markdown or a template, an `url()` or an `@import` of the style sheet of the design (a style sheet that is an asset reads its own `url()` relative to itself) |
 | Served | by the portal, by their digest, cached for good, never sniffed; an svg is a document of its own, sandboxed |
 
 A **script is never an asset**: the script of a design is its own field, and it is served only where

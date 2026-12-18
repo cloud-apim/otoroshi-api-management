@@ -154,6 +154,16 @@ The notes of each release: the section of a version is the body of its GitHub re
 - **The workspace selector, for many workspaces**: its list scrolls inside a menu no taller than
   the window, a search above it past eight workspaces — by name or slug, the arrows and Enter —, and
   **New workspace** below it, always in reach.
+- **Two portals, as far as the design goes** (`examples/portals`): Bramble & Bay, a marketplace of farms, themed
+  — its fonts, its illustration, each block of its home styled, an icon for each API —, and Kosmora, a company of
+  Earth observation, written as templates — classes on the elements of its templates, a template of an API that
+  varies with each, a script drawing its stars. Their APIs, designs, images and fonts are in the repository, loaded
+  by `mise run demo:portals` (and `mise run demo`); documentation › *Two portals, as far as the design goes*, which
+  also says where a design stops. The design of a portal documents what its templates keep of Markdoc: classes and
+  ids, conditions, functions, variables as attributes.
+- **The assets named in the style sheet of a portal are found**: `url(assets/…)` and `@import "assets/…"` were read
+  from the url of the page, and a font or an image of the design never loaded; they are the urls the portal serves
+  them at.
 
 ### Upgrades
 

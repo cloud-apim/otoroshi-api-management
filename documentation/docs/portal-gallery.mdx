@@ -1,0 +1,177 @@
+---
+sidebar_position: 6.3
+title: Two portals, as far as the design goes
+description: Bramble & Bay, a themed portal, and Kosmora, a portal written as templates with a script — two fictional companies, their APIs and their designs, in the examples of the repository.
+---
+
+# Two portals, as far as the design goes
+
+Two fictional companies, each with a workspace, its APIs and a developer portal designed as far as
+[the design of a portal](./portal-design.mdx) goes:
+
+| | Bramble & Bay | Kosmora |
+|---|---|---|
+| What it is | a marketplace of farms and makers | a company of Earth observation |
+| Mode | **themed**: the pages of the product, a home of blocks | **templates**: the home, the overview of an API and the pages in Markdoc |
+| Its look | warm, editorial — Fraunces and Plus Jakarta Sans, blackberry and sage | dark, technical — Space Grotesk and JetBrains Mono, an aurora |
+| Beyond the theme | a style sheet that styles each block of the home, an icon for each API | classes on the elements of its templates, a template that varies with each API, a script |
+| APIs | 6, free, paid, reviewed, keyless and on request | 5, free, paid and reviewed |
+
+Both are in English and in French, in a light and a dark theme, and their emails are written in their
+layout. Everything they are made of is in the repository, in
+[`examples/portals`](https://github.com/cloud-apim/otoroshi-api-management/tree/main/examples/portals):
+the API documents, the folder of each design, their images and fonts.
+
+## Loading them
+
+```bash
+mise run demo:portals            # both, on the development stack — or `mise run demo`, which loads them too
+mise run demo:portals kosmora    # one of them
+```
+
+The command makes what the documents do not carry — the workspace, its teams, the categories of its portal,
+where each API stands in the catalogue, an announcement or two, the scripts allowed on Kosmora —, then
+applies the documents with the [CLI](./gitops/cli.mdx), as anyone would:
+
+```bash
+otoroshi-apim apply bramble -f examples/portals/bramble-and-bay/apis.yaml --publish --deploy
+otoroshi-apim portal push bramble examples/portals/bramble-and-bay/portal --publish
+```
+
+The APIs call the echo server of the development stack; their paid plans are sold through its fake Stripe
+account. On another installation, change their targets, and link a Stripe account to the workspace or make the
+plans free.
+
+## Bramble & Bay — themed
+
+![Bramble & Bay, a themed portal](/img/screens/portal-gallery-bramble-home.png)
+
+The theme gives the accent, the logo and the favicon (SVG assets), the font, large corners and the five
+colors of each theme. The [style sheet](https://github.com/cloud-apim/otoroshi-api-management/blob/main/examples/portals/bramble-and-bay/portal/styles.css)
+does the rest:
+
+- **Fonts of its own**, assets of the design declared with `@font-face` — a serif for what is read first:
+
+  ```css
+  @font-face { font-family: 'Fraunces'; src: url(assets/fonts/fraunces.woff2) format('woff2'); font-weight: 100 900; }
+  h1, h2, h3, .pt-hero-title, .pt-brand-name, .pt-price { font-family: 'Fraunces', Georgia, serif; }
+  ```
+
+- **The tokens the theme does not name** — `--surface-2`, `--hover`, `--shadow`, `--pre-bg` — set for each
+  theme, `:root` and `:root[data-theme='dark']`.
+- **An illustration beside the hero**, an asset drawn by `.pt-hero > .pt-container::after`.
+- **Each block of the home, styled on its own**. A block has no class: it is reached by its place, in the
+  home only — the main element whose first child is the hero. The figures are a Markdown list, drawn as tiles;
+  the three steps an ordered list, drawn as cards; the last block a band, its links drawn as buttons:
+
+  ```css
+  .pt-main:has(> .pt-hero) > .pt-section:nth-child(2) .md ul { display: grid; grid-template-columns: repeat(4, 1fr); }
+  .pt-main:has(> .pt-hero) > .pt-section:nth-child(7) .card { background: linear-gradient(120deg, #4f1f47, #8b3a75); }
+  ```
+
+- **An icon for each API** on the cards of the catalogue: a card links to its API, `…/apis/<slug>`.
+
+  ```css
+  a.pt-api-card[href$='/apis/products'] .pt-api-icon { background-image: url(assets/icons/leaf.svg), linear-gradient(140deg, #93b886, #5d8455); color: transparent; }
+  ```
+
+- **A text in the language of the page**: the plan most chosen is marked so, `:root:lang(fr)` saying it in
+  French.
+
+![Bramble & Bay — the plans of an API](/img/screens/portal-gallery-bramble-plans.png)
+
+Its pages — a guide, the pricing, a changelog, its terms — are Markdown, with images of the design and links
+to its pages (`page:pricing`) and its APIs. Its dark theme is its own palette, the illustration dimmed by the
+style sheet:
+
+![Bramble & Bay — its dark theme, in French](/img/screens/portal-gallery-bramble-dark.png)
+
+## Kosmora — templates
+
+![Kosmora, a portal written as templates](/img/screens/portal-gallery-kosmora-home.png)
+
+The [templates](https://github.com/cloud-apim/otoroshi-api-management/tree/main/examples/portals/kosmora/portal/templates)
+are Markdoc, and Markdoc goes further than the tags of the portal:
+
+- **Classes and ids on the elements**, by an annotation at the end of a line — on a heading, a paragraph, an
+  item of a list:
+
+  ```markdown
+  # The planet, as an API. {% .k-hero %}
+
+  Search fourteen years of scenes of the whole Earth… {% .k-lead %}
+
+  ## Plans {% #plans .k-section %}
+  ```
+
+- **`{% columns %}` as a layout**: the style sheet reaches a group of columns by what it holds — the hero and
+  its art, the strip of figures, the steps as cards, a block of code beside its text, the band of the call to
+  action:
+
+  ```css
+  .pt-columns:has(.k-hero) { grid-template-columns: 1.15fr 1fr; min-height: 560px; }
+  .pt-columns:has(.k-num) > .pt-column + .pt-column { border-left: 1px solid var(--border); }
+  ```
+
+- **Conditions**: a word of welcome to the consumer signed in, the call to sign up to the others —
+  `{% if $user.signedIn %}`, `{% if not($user.signedIn) %}`.
+- **One template for every API, that varies with it**: the template of an API shows the scene of each,
+  `{% if equals($api.slug, "imagery") %}…{% else equals($api.slug, "tasking") /%}…{% /if %}`, a warning on
+  the plans of Tasking, the figures of Imagery — and its plans, a variable as the attribute of a tag:
+  `{% plans api=$api.slug /%}`.
+
+![Kosmora — the overview of an API](/img/screens/portal-gallery-kosmora-api.png)
+
+- **The components of the portal in its pages**: the quickstart subscribes to a plan named
+  (`{% subscribe api="imagery" plan="plan_ko_imagery_explorer" label="Get a free Explorer key" /%}`); the
+  pricing shows the live plans of three APIs, then a table and questions.
+
+![Kosmora — a page of pricing](/img/screens/portal-gallery-kosmora-pricing.png)
+
+- **A script**, allowed by the administrators of the workspace: a field of stars behind the home, in the dark
+  theme. [It](https://github.com/cloud-apim/otoroshi-api-management/blob/main/examples/portals/kosmora/portal/script.js)
+  reads and sends nothing; it follows the portal from page to page (a `MutationObserver`: the stars come and go
+  with the home), draws the same sky at every visit, and stays still for the visitors who ask for less motion —
+  so does the floating of the planet, in the style sheet.
+
+![Kosmora — its light theme](/img/screens/portal-gallery-kosmora-light.png)
+
+## Both: their emails
+
+The design of each portal writes the footer of its emails and the text of a few kinds, in both languages —
+Bramble & Bay its welcome to a plan and the confirmation of an address, Kosmora its welcome and its
+announcements:
+
+```yaml
+emails:
+  kinds:
+    subscription.accept:
+      en:
+        subject: 'Cleared for launch: {% $application %} on {% $plan %}'
+        body: |
+          **{% $application %}** can now call our APIs on the plan **{% $plan %}**. Its key is in *My apps*.
+
+          {% button href=$link %}Open my key{% /button %}
+```
+
+## What a design does not do (yet)
+
+Going this far shows where the design stops:
+
+- **The blocks of a themed home have no class**: a style sheet reaches them by their place, and a block added
+  or moved shifts it.
+- **An API has no image of its own**: its card shows its first letter; Bramble & Bay draws an icon over it from
+  its style sheet, by the link of the card. **The page of an API** names it by its id only: a style sheet cannot
+  tell one API from another there.
+- **The name and the description of an API have one language**: a page in French shows them as written.
+- **The tags of the templates take no class**: a `callout`, a `button`, a group of `columns` is reached by what
+  it holds (`:has()`); a template has no section of its own, and the home is as wide as the pages — a band from
+  one edge of the window to the other is a trick of the style sheet.
+- **The header and the footer are the product's**: the title beside the logo, the © line and *Powered by*
+  are styled, not written.
+- **The theme a portal opens in** is the visitor's — their choice, or their system: Kosmora, drawn dark, opens
+  light on a light system.
+- **A plan on request is shown as free**: a price is free or paid.
+- **Not every part of a portal is a document**: the workspace, its teams, the categories of its portal, where
+  an API stands in the catalogue, its announcements and the permission of scripts are set from the console,
+  the admin API or the CLI — hence the command that loads the examples.
