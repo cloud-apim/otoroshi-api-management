@@ -328,6 +328,15 @@ async function pullPortal(w, dir) {
   out.spec.home = { ...spec.home, markdown: texts(spec.home?.markdown, 'home'), blocks: (spec.home?.blocks || []).map((b, i) => (b.content ? { ...b, content: texts(b.content, `home/block-${i + 1}`) } : b)) };
   out.spec.pages = (spec.pages || []).map((p) => ({ ...p, content: texts(p.content, `pages/${p.slug}`) }));
   out.spec.templates = Object.fromEntries(Object.entries(spec.templates || {}).map(([k, v]) => [k, texts(v, `templates/${k}`)]));
+  // the emails: the text of each kind in each language a file (its subject beside it), the footer of their layout too
+  if (spec.emails) {
+    out.spec.emails = {
+      layout: { ...spec.emails.layout, footer: texts(spec.emails.layout?.footer, 'emails/footer') },
+      kinds: Object.fromEntries(
+        Object.entries(spec.emails.kinds || {}).map(([kind, byLang]) => [kind, Object.fromEntries(Object.entries(byLang || {}).map(([lang, t]) => [lang, { subject: t.subject, body: put(`emails/${kind}.${lang}.md`, t.body) }]))])
+      ),
+    };
+  }
   out.spec.css = spec.css ? put('styles.css', spec.css) : '';
   out.spec.script = spec.script ? put('script.js', spec.script) : '';
   out.spec.assets = [];

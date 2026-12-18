@@ -79,6 +79,7 @@ spec:
     - { path: assets/fonts/space-grotesk.woff2, file: assets/fonts/space-grotesk.woff2 }
     - { path: assets/fonts/jetbrains-mono.woff2, file: assets/fonts/jetbrains-mono.woff2 }
 
+  # the emails of the portal: the text of each kind, each language, a file of the folder; its subject here
   emails:
     layout:
       footer:
@@ -88,24 +89,11 @@ spec:
       subscription.accept:
         en:
           subject: 'Cleared for launch: {% $application %} on {% $plan %}'
-          body: |
-            **{% $application %}** can now call our APIs on the plan **{% $plan %}**. Its key is in *My apps*.
-
-            The quickstart puts a first scene on a map in ten minutes.
-
-            {% button href=$link %}Open my key{% /button %}
+          body: { file: emails/subscription.accept.en.md }
         fr:
           subject: 'Paré au décollage : {% $application %} sur {% $plan %}'
-          body: |
-            **{% $application %}** peut désormais appeler nos API avec le plan **{% $plan %}**. Sa clé est dans *Mes apps*.
-
-            Le démarrage met une première scène sur une carte en dix minutes.
-
-            {% button href=$link %}Ouvrir ma clé{% /button %}
+          body: { file: emails/subscription.accept.fr.md }
       api.announcement:
         en:
           subject: '{% $api %} · {% $title %}'
-          body: |
-            {% $excerpt %}
-
-            {% button href=$link %}Read it on the portal{% /button %}
+          body: { file: emails/api.announcement.en.md }

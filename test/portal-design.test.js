@@ -168,6 +168,7 @@ describe('the design of a portal', () => {
         ...doc.spec,
         mode: 'templates',
         templates: { home: { en: '# {% $portal.title %}' } },
+        emails: { layout: { footer: { en: 'From the team of {% $portal %}' } }, kinds: { 'subscription.accept': { en: { subject: 'Welcome aboard', body: '**{% $application %}** is on {% $plan %}.' } } } },
         assets: [...doc.spec.assets, { path: 'assets/banner.png', contentType: 'image/png', data: PNG }],
       },
     };
@@ -195,7 +196,11 @@ describe('the design of a portal', () => {
     try {
       const pulled = await cli('portal', 'pull', WS, dir);
       expect(pulled.code).toBe(0);
-      for (const f of ['portal.yaml', 'templates/home.en.md', 'assets/logo.png', 'assets/banner.png']) expect(existsSync(join(dir, f))).toBe(true);
+      for (const f of ['portal.yaml', 'templates/home.en.md', 'assets/logo.png', 'assets/banner.png', 'emails/footer.en.md', 'emails/subscription.accept.en.md']) expect(existsSync(join(dir, f))).toBe(true);
+      // the text of an email, a file; its subject beside it, in portal.yaml
+      expect(await readFile(join(dir, 'emails/subscription.accept.en.md'), 'utf8')).toBe('**{% $application %}** is on {% $plan %}.');
+      expect(await readFile(join(dir, 'portal.yaml'), 'utf8')).toContain('file: emails/subscription.accept.en.md');
+      await writeFile(join(dir, 'emails/subscription.accept.en.md'), '**{% $application %}** may call {% $plan %} now.');
       expect(await readFile(join(dir, 'templates/home.en.md'), 'utf8')).toBe('# {% $portal.title %}');
       expect(await readFile(join(dir, 'portal.yaml'), 'utf8')).toContain('file: templates/home.en.md');
       await writeFile(join(dir, 'templates/home.en.md'), '# Built from a folder');
@@ -208,6 +213,7 @@ describe('the design of a portal', () => {
       const pushed = await cli('portal', 'push', WS, dir, '--force', '--publish');
       expect(pushed.out).toMatch(new RegExp(`portal ${WS}: draft updated, version \\d+`));
       expect((await portal()).design.templates.home.en).toBe('# Built from a folder');
+      expect((await ok('GET', ws('/portal/design'))).draft.emails.kinds['subscription.accept'].en).toEqual({ subject: 'Welcome aboard', body: '**{% $application %}** may call {% $plan %} now.' });
       // its assets were known: none was sent again
       expect(await uploads()).toBe(before);
       // pushed by hand, the design is no longer owned by the catalog

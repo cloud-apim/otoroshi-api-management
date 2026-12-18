@@ -286,7 +286,9 @@ reader gets the language they last used, the default one of the portal otherwise
 producers, in the console, stay the product's. The admin API: `GET …/portal/emails` (the kinds, their
 variables, the product's text in each language), `POST …/portal/emails/preview` (`{"kind", "lang",
 "subject", "body"}`); the design carries them as `emails` — `layout.footer` and `kinds.<kind>.<lang>` —,
-and so does its folder, in `portal.yaml`.
+and so does its folder: in `portal.yaml`, the text of an email — and the footer of their layout — given inline or as
+a file of the folder (`body: { file: emails/subscription.accept.fr.md }`), its subject beside it. `portal pull`
+writes the texts as files.
 
 ```yaml
 emails:
@@ -364,6 +366,9 @@ portal/
   pages/guide.en.md           # a page, per language
   templates/home.en.md        # the templates
   templates/api.en.md
+  templates/footer.en.md
+  emails/subscription.accept.fr.md   # the text of an email, per kind and language
+  emails/footer.en.md         # the footer of the emails
   styles.css
   script.js
   assets/logo.png

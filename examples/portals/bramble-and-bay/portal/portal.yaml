@@ -102,6 +102,7 @@ spec:
     - { path: assets/icons/star.svg, file: assets/icons/star.svg }
 
   # the emails to the consumers, in the layout of the portal (its logo, its accent, this footer)
+  # the emails of the portal: the text of each kind, each language, a file of the folder; its subject here
   emails:
     layout:
       footer:
@@ -111,30 +112,14 @@ spec:
       subscription.accept:
         en:
           subject: '{% $application %} is in: welcome to {% $plan %} 🫐'
-          body: |
-            Good news from the farms: **{% $application %}** can call our APIs on the plan **{% $plan %}**.
-
-            Your key is waiting in *My apps*. The guide takes about fifteen minutes from there to a first order.
-
-            {% button href=$link %}See my key{% /button %}
+          body: { file: emails/subscription.accept.en.md }
         fr:
           subject: '{% $application %} est acceptée : bienvenue sur {% $plan %} 🫐'
-          body: |
-            Bonne nouvelle des fermes : **{% $application %}** peut appeler nos API avec le plan **{% $plan %}**.
-
-            Votre clé vous attend dans *Mes apps*. Le guide vous mène de là à une première commande en quinze minutes.
-
-            {% button href=$link %}Voir ma clé{% /button %}
+          body: { file: emails/subscription.accept.fr.md }
       account.verify:
         en:
           subject: One click, and the farms are yours
-          body: |
-            Welcome to {% $portal %}! Confirm your address to finish your account — the link works for a day.
-
-            {% button href=$link %}Confirm my address{% /button %}
+          body: { file: emails/account.verify.en.md }
         fr:
           subject: Un clic, et les fermes sont à vous
-          body: |
-            Bienvenue sur {% $portal %} ! Confirmez votre adresse pour terminer votre compte — le lien vaut une journée.
-
-            {% button href=$link %}Confirmer mon adresse{% /button %}
+          body: { file: emails/account.verify.fr.md }

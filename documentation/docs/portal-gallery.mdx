@@ -198,7 +198,7 @@ are Markdoc, and Markdoc goes further than the tags of the portal:
 
 The design of each portal writes the footer of its emails and the text of a few kinds, in both languages —
 Bramble & Bay its welcome to a plan and the confirmation of an address, Kosmora its welcome and its
-announcements:
+announcements —, each text a file of the folder of the design, its subject in `portal.yaml`:
 
 ```yaml
 emails:
@@ -206,10 +206,13 @@ emails:
     subscription.accept:
       en:
         subject: 'Cleared for launch: {% $application %} on {% $plan %}'
-        body: |
-          **{% $application %}** can now call our APIs on the plan **{% $plan %}**. Its key is in *My apps*.
+        body: { file: emails/subscription.accept.en.md }
+```
 
-          {% button href=$link %}Open my key{% /button %}
+```markdown
+**{% $application %}** can now call our APIs on the plan **{% $plan %}**. Its key is in *My apps*.
+
+{% button href=$link %}Open my key{% /button %}
 ```
 
 ## What a design does not do (yet)

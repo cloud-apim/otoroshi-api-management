@@ -43,8 +43,8 @@ export async function inlinePageFiles(doc, read, readBytes = null) {
   return doc;
 }
 
-// A portal document names files too — its home, its pages, its templates, its style sheet, its
-// script as text, its assets as bytes —, read the same way, from paths relative to the document
+// A portal document names files too — its home, its pages, its templates, the text of its footer, its emails, its
+// style sheet, its script as text, its assets as bytes —, read the same way, from paths relative to the document
 const ASSET_EXT = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', avif: 'image/avif', ico: 'image/x-icon', svg: 'image/svg+xml', woff2: 'font/woff2', woff: 'font/woff', ttf: 'font/ttf', otf: 'font/otf', css: 'text/css' };
 export const MAX_ASSET_FILE = 2 * 1024 * 1024;
 
@@ -76,6 +76,16 @@ export async function inlinePortalFiles(doc, { readText, readBytes }) {
   for (const p of spec.pages || []) if (p?.content) p.content = await localized(p.content, `page ${p.slug}`);
   for (const k of Object.keys(spec.templates || {})) spec.templates[k] = await localized(spec.templates[k], `the template ${k}`);
   if (spec.footer?.text) spec.footer.text = await localized(spec.footer.text, 'the text of the footer');
+  // the emails: the footer of their layout, and the subject and the text of each kind, each language, files too
+  if (spec.emails && typeof spec.emails === 'object') {
+    if (spec.emails.layout?.footer) spec.emails.layout.footer = await localized(spec.emails.layout.footer, 'the footer of the emails');
+    for (const [kind, byLang] of Object.entries(spec.emails.kinds || {}))
+      for (const [lang, t] of Object.entries(byLang || {})) {
+        if (!t || typeof t !== 'object') continue;
+        if (isFile(t.subject)) t.subject = (await text(t.subject, `the subject of the email ${kind} (${lang})`)).trim();
+        if (isFile(t.body)) t.body = await text(t.body, `the email ${kind} (${lang})`);
+      }
+  }
   if (spec.css) spec.css = await text(spec.css, 'the style sheet');
   if (spec.script) spec.script = await text(spec.script, 'the script');
   if (Array.isArray(spec.assets))

@@ -199,6 +199,9 @@ The notes of each release: the section of a version is the body of its GitHub re
   need; `otoroshi-apim documents <ws>` (`GET …/documents`) writes every document of a workspace, applied back
   unchanged; the remote catalogs reconcile the workspace and the announcements, and preview them. The example portals
   are loaded from documents only.
+- **The emails of a portal, files of its folder**: in `portal.yaml`, the text of an email of a kind in a language —
+  and the footer of their layout — may be a file beside it (`body: { file: emails/subscription.accept.fr.md }`),
+  read by `portal push` and the remote catalogs; `portal pull` writes them so.
 - **The theme a portal opens in**, for a visitor who chose none: their system's, light or dark
   (`theme.default`, themed and templates) — written into the page served, so that a portal that opens dark is dark
   from its first paint. The switch of the header stays the visitor's. Console: Developer portal › Design › Opens in.
