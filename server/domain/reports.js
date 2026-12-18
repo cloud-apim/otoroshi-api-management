@@ -420,7 +420,7 @@ export function table(report) {
     ...(priced
       ? [
           { header: 'Plan price', format: 'decimal', value: (r) => (r.price?.kind === 'paid' ? r.price.amount : null) },
-          { header: 'Per', value: (r) => (r.price?.kind === 'paid' ? (r.price.term ? `${r.price.term.length} ${r.price.term.unit}${r.price.term.length > 1 ? 's' : ''}, once` : r.price.interval) : r.price ? 'free' : '') },
+          { header: 'Per', value: (r) => (r.price?.kind === 'paid' ? (r.price.term ? `${r.price.term.length} ${r.price.term.unit}${r.price.term.length > 1 ? 's' : ''}, once` : r.price.interval) : r.price?.kind === 'quote' ? 'on quote' : r.price ? 'free' : '') },
           { header: 'Price per call', format: 'decimal', value: (r) => r.price?.unit_amount },
           { header: 'Calls billed', value: (r) => r.price?.counts || '' },
         ]

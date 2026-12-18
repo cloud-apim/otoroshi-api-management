@@ -107,6 +107,8 @@ function publicPlan(p, draft) {
             usage: p.pricing.usage.enabled ? { unit_amount: Number(p.pricing.usage.unitAmount) || 0, counts: p.pricing.usage.counts } : null,
           }
         : null,
+    // a price on quote: agreed with each consumer, its label by language (empty: the portal says so in its words)
+    quote: p.pricing.kind === 'quote' ? { label: p.pricing.label } : null,
   };
 }
 

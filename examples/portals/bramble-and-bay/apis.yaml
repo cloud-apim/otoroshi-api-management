@@ -48,6 +48,7 @@ spec:
         auth: { kind: apikey }
         rateLimit: { enabled: true, calls: 200, windowMs: 1000 }
         validation: manual
+        pricing: { kind: quote, label: { en: Revenue share — let's talk, fr: Partage des revenus — parlons-en } }
         usageStatement: { enabled: true, required: true, prompt: Where will our products be sold, and to whom? }
     openapi:
       format: yaml

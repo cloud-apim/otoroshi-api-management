@@ -181,6 +181,25 @@ describe('usage price', () => {
   });
 });
 
+describe('a price on quote', () => {
+  const quoted = (extra = {}) => defaultPlan({ name: 'enterprise', status: 'published', validation: 'manual', pricing: { kind: 'quote', label: { en: 'From 499 € / month', fr: 'À partir de 499 € / mois' } }, ...extra });
+  test('agreed with each consumer: always reviewed, never billed, its label kept by language — and never on the gateway', () => {
+    const errors = (p) => validateDraft(draft([p])).errors.map((e) => e.path);
+    expect(errors(quoted())).toEqual([]);
+    expect(errors(quoted({ validation: 'steps', steps: [{ kind: 'team' }] }))).not.toContain('plans[0].validation');
+    // subscribed without a review, it would be a free plan
+    expect(errors(quoted({ validation: 'auto' }))).toEqual(['plans[0].validation']);
+    // given by its team only, no review to have
+    expect(errors(quoted({ validation: 'auto', subscribable: false }))).toEqual([]);
+    expect(errors(defaultPlan({ name: 'odd', status: 'published', pricing: { kind: 'barter' } }))).toEqual(['plans[0].pricing.kind']);
+    expect(errors(quoted({ pricing: { kind: 'quote', label: 'x'.repeat(201) } }))).toEqual(['plans[0].pricing.label']);
+    // a label is a text for every language, or one per language; nothing else is kept
+    expect(normalizeDraft(draft([quoted({ pricing: { kind: 'quote', label: 'Ask us' } })])).plans[0].pricing.label).toBe('Ask us');
+    expect(normalizeDraft(draft([quoted({ pricing: { kind: 'quote', label: { fr: 'Sur devis', '<x>': 'y', en: 3 } } })])).plans[0].pricing.label).toEqual({ fr: 'Sur devis' });
+    expect(JSON.stringify(buildOtoroshiApi({ api: { id: 'a', name: 'x', version: '1', workspace_id: 'ws' }, draft: draft([quoted()]) }))).not.toContain('499');
+  });
+});
+
 describe('the term of a plan', () => {
   const termed = (term, extra = {}) => defaultPlan({ id: 'p_term', name: 'trial', status: 'published', term, ...extra });
 

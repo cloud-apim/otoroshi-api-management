@@ -47,6 +47,8 @@ spec:
         auth: { kind: apikey }
         rateLimit: { enabled: true, calls: 300, windowMs: 1000 }
         validation: manual
+        # a price agreed with each customer: never billed by the payment provider, always reviewed
+        pricing: { kind: quote, label: { en: From €1,900 / month, fr: À partir de 1 900 € / mois } }
         usageStatement: { enabled: true, required: true, prompt: What will you build, over which places? }
     openapi:
       format: yaml
@@ -165,6 +167,8 @@ spec:
         auth: { kind: apikey }
         rateLimit: { enabled: true, calls: 50, windowMs: 1000 }
         validation: manual
+        # on quote, without a label: the portal says "Custom pricing" (« Sur devis »)
+        pricing: { kind: quote }
         usageStatement: { enabled: true, required: true, prompt: Which emergencies do you answer, and where? }
     openapi:
       format: yaml

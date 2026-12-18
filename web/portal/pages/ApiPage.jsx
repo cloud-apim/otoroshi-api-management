@@ -5,7 +5,7 @@ import { ListToolbar, Pager, useLocalPaging } from '../../shared/lists.jsx';
 import { api, usePortal } from '../context.jsx';
 import { pickLang, useI18n, usePortalText } from '../i18n.jsx';
 import { Template } from '../design.jsx';
-import { AccessFacts, LifecycleBadge, SmallPager, SmallSearch, aiBudgetLabel, windowsLabel, authLabel, priceLabel, quotaLabel, rateLabel, snippets, termLabel, typedSnippets } from '../common.jsx';
+import { AccessFacts, LifecycleBadge, SmallPager, SmallSearch, aiBudgetLabel, windowsLabel, authLabel, planPrice, quotaLabel, rateLabel, snippets, termLabel, typedSnippets } from '../common.jsx';
 import { SubscribeModal } from './Subscribe.jsx';
 import { TEST_KEY, TestKeyHint, tryOptions } from './TryWith.jsx';
 import { Reviews } from './Reviews.jsx';
@@ -554,7 +554,8 @@ function OpenApiReference({ a }) {
 
 export function PlanCard({ plan, onSubscribe, user, access = null, onAsk = null }) {
   const { t, lang } = useI18n();
-  const { person } = usePortal();
+  const { person, portal } = usePortal();
+  const text = usePortalText(portal);
   // listed on request (the API or the plan): subscribing needs the access one of the teams of the reader obtained;
   // out of self-service: the plan is asked for
   const info = access?.plans?.[plan.id];
@@ -569,7 +570,7 @@ export function PlanCard({ plan, onSubscribe, user, access = null, onAsk = null 
             <h3 className="grow">{plan.name}</h3>
             {plan.status === 'deprecated' && <Badge kind="warning">{t('lifecycle.deprecated')}</Badge>}
           </div>
-          <div className="pt-price">{priceLabel(t, plan.pricing, plan.term)}</div>
+          <div className={`pt-price${plan.quote ? ' quote' : ''}`}>{planPrice(t, text, plan)}</div>
           {plan.description && <p className="muted small mt-8">{plan.description}</p>}
         </div>
         <dl className="pt-plan-facts">
@@ -777,11 +778,12 @@ function AskModal({ a, plan, kind, access, onClose, onDone }) {
 
 function Plans({ a }) {
   const { t } = useI18n();
-  const { user, person } = usePortal();
+  const { user, person, portal } = usePortal();
+  const text = usePortalText(portal);
   const { navigate, path } = useRouter();
   const [params, setParams] = useQuery();
   const wanted = params.get('subscribe');
-  const page = useLocalPaging(a.plans, { prefix: 'pl', size: 25, text: (p) => `${p.name} ${p.description || ''} ${authLabel(p.auth_kind)} ${priceLabel(t, p.pricing, p.term)}` });
+  const page = useLocalPaging(a.plans, { prefix: 'pl', size: 25, text: (p) => `${p.name} ${p.description || ''} ${authLabel(p.auth_kind)} ${planPrice(t, text, p)}` });
   const [plan, setPlan] = useState(null);
   const [asking, setAsking] = useState(null);
   // listed on request, out of self-service: where the teams of the reader stand

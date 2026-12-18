@@ -134,7 +134,9 @@ function PlanSummary({ p, draft }) {
           ? p.term?.length
             ? ` · ${tr('{0} {1} for {2}', [p.pricing.amount, p.pricing.currency, termText(p.term)])}`
             : ` · ${p.pricing.amount} ${p.pricing.currency}/${tr(p.pricing.interval)}${p.pricing.usage?.enabled ? tr(' + usage') : ''}`
-          : tr(' · free')}
+          : p.pricing.kind === 'quote'
+            ? tr(' · on quote')
+            : tr(' · free')}
         {p.term?.length && p.pricing.kind !== 'paid' ? ` · ${tr('ends after {0}', [termText(p.term)])}` : ''}
         {p.term?.length && p.term.renewal?.enabled ? ` · ${tr('renewable')}` : ''}
       </div>
@@ -473,7 +475,13 @@ function PlanEditor({ value, draft, api, section: openedAt, onSave, onClose }) {
   const rights = accessTabLabel(draft.type);
   const accessOptions = useAccessOptions(rights ? api?.id : null);
   // what its plans may reference on the gateway: the entities usable in the workspace
-  const { wapi, slug } = useWs();
+  const { wapi, slug, ws } = useWs();
+  // the languages of the portal: a price on quote is labelled in each, the default first
+  const portalLanguages = (() => {
+    const langs = ws?.portal?.languages?.length ? ws.portal.languages : ['en'];
+    const def = langs.includes(ws?.portal?.defaultLanguage) ? ws.portal.defaultLanguage : langs[0];
+    return [def, ...langs.filter((l) => l !== def)];
+  })();
   const refs = useLoad(() => wapi.get('/gateway-references').catch(() => ({ jwtVerifiers: [], authModules: [], keyPairs: [], cas: [] })), [slug]);
   const subFields = useMetadataFields('subscription');
   const metaFields = useMetadataFields('plan');
@@ -856,8 +864,43 @@ function PlanEditor({ value, draft, api, section: openedAt, onSave, onClose }) {
             {tr('The product decides access; Stripe decides the money, on the Stripe account the workspace links (Workspace settings › Payments). A paid subscription waits for the payment before its key is projected. Frozen in the snapshot: changing a price is a publication.')}
           </Callout>
           <Setting label={tr('Pricing')}>
-            <Select value={p.pricing.kind} onChange={(v) => setIn('pricing', { kind: v })} options={[{ value: 'free', label: tr('Free') }, { value: 'paid', label: tr('Paid') }]} />
+            <Select
+              value={p.pricing.kind}
+              onChange={(v) => (v === 'quote' && p.validation === 'auto' ? set({ pricing: { ...p.pricing, kind: v }, validation: 'manual' }) : setIn('pricing', { kind: v }))}
+              options={[
+                { value: 'free', label: tr('Free') },
+                { value: 'paid', label: tr('Paid') },
+                { value: 'quote', label: tr('On quote') },
+              ]}
+            />
           </Setting>
+          {p.pricing.kind === 'quote' && (
+            <>
+              <Callout kind="info">{tr('A price agreed with each consumer, outside the product: never billed by the payment provider. Its subscriptions are always reviewed — manual validation or steps.')}</Callout>
+              <Setting label={tr('What the portal shows')} help={tr('in each language of the portal; empty, the portal says "Custom pricing". One text alone is shown in every language')}>
+                <div className="col gap-6">
+                  {portalLanguages.map((lang) => (
+                    <div key={lang} className="row">
+                      <span className="mono small faint" style={{ width: 24 }}>
+                        {lang}
+                      </span>
+                      <Input
+                        value={typeof p.pricing.label === 'string' ? (lang === portalLanguages[0] ? p.pricing.label : '') : p.pricing.label?.[lang] || ''}
+                        onChange={(v) => {
+                          const current = typeof p.pricing.label === 'string' ? { [portalLanguages[0]]: p.pricing.label } : { ...(p.pricing.label || {}) };
+                          if (v) current[lang] = v;
+                          else delete current[lang];
+                          setIn('pricing', { label: current });
+                        }}
+                        placeholder={tr('e.g. From 499 € / month')}
+                        aria-label={tr('label of the price ({0})', [lang])}
+                      />
+                    </div>
+                  ))}
+                </div>
+              </Setting>
+            </>
+          )}
           {p.pricing.kind === 'paid' && p.term?.length > 0 && (
             <>
               <Callout kind="info">

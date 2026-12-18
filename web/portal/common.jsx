@@ -250,6 +250,12 @@ export const termLabel = (t, term) => (term?.length ? t(`plan.term.${['day', 'mo
 
 // the price of a plan as it applies: free, a recurring price, a price per call billed by its usage, or both —
 // or, for a plan with a term, a price paid once for it
+// the price of a plan as the portal says it: on quote, its label in the language of the reader, or the portal's words
+export function planPrice(t, text, plan) {
+  if (plan?.quote) return text(plan.quote.label) || t('plan.quote');
+  return priceLabel(t, plan?.pricing, plan?.term);
+}
+
 export function priceLabel(t, pricing, term) {
   if (!pricing) return t('plan.free');
   if (term?.length) return t('plan.priceTerm', { amount: pricing.amount, currency: pricing.currency, term: termLabel(t, term) });

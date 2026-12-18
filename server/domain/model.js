@@ -254,6 +254,14 @@ export function termEnd(start, term) {
 // how long a term lasts, to compare two of them (none: forever)
 export const termMs = (term) => (term?.length ? new Date(termEnd('2000-01-01T00:00:00.000Z', term)).getTime() - Date.parse('2000-01-01T00:00:00.000Z') : Infinity);
 
+export const PRICING_KINDS = ['free', 'paid', 'quote'];
+// the label of a price on quote: a text for every language, or one per language
+function priceLabelText(v) {
+  if (typeof v === 'string') return v;
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return {};
+  return Object.fromEntries(Object.entries(v).filter(([lang, t]) => /^[a-z]{2}(-[A-Za-z]{2})?$/.test(lang) && typeof t === 'string'));
+}
+
 export function defaultPlan(overrides = {}) {
   const kind = overrides?.auth?.kind || 'apikey';
   return {
@@ -301,8 +309,10 @@ export function defaultPlan(overrides = {}) {
     requestDays: 30,
     terms: { enabled: false, url: '', pageSlug: '' },
     usageStatement: { enabled: false, required: false, prompt: 'What do you plan to build with this API?' },
-    // free, or a price held by a payment provider. Frozen in the snapshot, never projected.
-    pricing: { kind: 'free', amount: 0, currency: 'EUR', interval: 'month', provider: 'stripe', priceRef: '', graceDays: 7, usage: defaultUsagePricing() },
+    // free, a price held by a payment provider (paid), or a price agreed with each consumer (quote: never billed by
+    // the provider, always reviewed — its label, by language, says what the portal shows). Frozen in the snapshot,
+    // never projected.
+    pricing: { kind: 'free', amount: 0, currency: 'EUR', interval: 'month', provider: 'stripe', priceRef: '', graceDays: 7, usage: defaultUsagePricing(), label: {} },
     // a fixed term for its subscriptions (empty: until they are closed); a paid one is paid once for it
     term: defaultTerm(),
     metadata: {},
@@ -482,6 +492,7 @@ export function normalizeDraft(input = {}) {
     plan.usageStatement = { ...defaultPlan().usageStatement, ...(p.usageStatement || {}) };
     plan.pricing = { ...defaultPlan().pricing, ...(p.pricing || {}) };
     plan.pricing.usage = { ...defaultUsagePricing(), ...(p.pricing?.usage || {}) };
+    plan.pricing.label = priceLabelText(plan.pricing.label);
     plan.term = normalizeTerm(p.term);
     plan.threatProtection = { ...defaultThreatProtection(), ...(p.threatProtection || {}) };
     plan.aiBudget = normalizeAiBudget(p.aiBudget);
@@ -667,6 +678,12 @@ export function validateDraft(draft) {
       if (!r) errors.push({ path: `plans[${i}].resourceFilter.endpoints`, message: `plan "${p.name}" gives access to ${e.endpoint} of an unknown resource` });
       else if (!known.includes(e.endpoint)) errors.push({ path: `plans[${i}].resourceFilter.endpoints`, message: `plan "${p.name}": ${e.endpoint} is not an endpoint of the backend of resource "${r.name}"` });
     });
+    if (!PRICING_KINDS.includes(p.pricing.kind)) errors.push({ path: `plans[${i}].pricing.kind`, message: `plan "${p.name}": its price is one of ${PRICING_KINDS.join(', ')}` });
+    // a price on quote is agreed with each consumer before they get the plan: never subscribed without a review
+    if (p.pricing.kind === 'quote' && p.subscribable !== false && p.validation === 'auto')
+      errors.push({ path: `plans[${i}].validation`, message: `plan "${p.name}": its price is on quote, agreed with each consumer — its subscriptions are reviewed (manual or steps), never automatic` });
+    const labels = typeof p.pricing.label === 'string' ? [p.pricing.label] : Object.values(p.pricing.label);
+    if (labels.some((t) => t.length > 200)) errors.push({ path: `plans[${i}].pricing.label`, message: `plan "${p.name}": the label of its price is 200 characters at most` });
     const usage = p.pricing.usage;
     if (usage.enabled) {
       if (p.pricing.kind !== 'paid') errors.push({ path: `plans[${i}].pricing.usage`, message: `plan "${p.name}": a usage price is the price of a paid plan` });
