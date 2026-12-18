@@ -107,9 +107,18 @@ function blocks(list) {
   if (list === undefined || list === null) return DEFAULT_BLOCKS;
   if (!Array.isArray(list)) throw badRequest('the blocks of the home are a list');
   if (list.length > LIMITS.blocks) throw badRequest(`the home holds ${LIMITS.blocks} blocks at most`);
+  const names = new Set();
   return list.map((b, i) => {
     if (!BLOCK_KINDS.includes(b?.kind)) throw badRequest(`block #${i + 1} of the home: its kind is one of ${BLOCK_KINDS.join(', ')}`);
     const out = { kind: b.kind };
+    // a name of its own, for the style sheet ([data-block=<name>]): its place may change, its name not
+    if (b.name !== undefined && b.name !== null && b.name !== '') {
+      const name = String(b.name);
+      if (!/^[a-z][a-z0-9-]{0,39}$/.test(name)) throw badRequest(`block #${i + 1} of the home: its name is made of lowercase letters, digits and dashes, a letter first, 40 at most`);
+      if (names.has(name)) throw badRequest(`two blocks of the home are named ${name}`);
+      names.add(name);
+      out.name = name;
+    }
     if (b.kind === 'hero') Object.assign(out, { title: localized(b.title, LIMITS.text, 'the title of the hero'), tagline: localized(b.tagline, LIMITS.text, 'the tagline of the hero') });
     if (b.kind === 'markdown') out.content = localized(b.content, LIMITS.markdown, `block #${i + 1} of the home`);
     if (['featured', 'catalogue'].includes(b.kind)) out.limit = Math.max(1, Math.min(24, parseInt(b.limit, 10) || 6));

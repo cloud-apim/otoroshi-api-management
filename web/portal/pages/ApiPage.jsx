@@ -64,7 +64,7 @@ function ApiView({ a, tab, page }) {
   ];
   return (
     <>
-      <div className="pt-api-head">
+      <div className="pt-api-head" data-api={a.slug}>
         <div className="pt-container">
           <Link to="/apis" className="link small row gap-4" style={{ display: 'inline-flex', marginBottom: 12 }}>
             <Icon name="arrowLeft" size={14} />
@@ -134,7 +134,7 @@ function ApiView({ a, tab, page }) {
           </nav>
         </div>
       </div>
-      <div className="pt-container pt-section">
+      <div className="pt-container pt-section" data-api={a.slug}>
         {a.lifecycle === 'deprecated' && (
           <div className="mb-16">
             <Callout kind="warning">{t('api.deprecated')}</Callout>
@@ -562,7 +562,7 @@ export function PlanCard({ plan, onSubscribe, user, access = null, onAsk = null 
   const withAccess = (info?.teams || []).some((x) => x.has);
   const asked = (kind) => (access?.requests || []).some((r) => r.status === 'pending' && r.kind === kind && (kind === 'subscription' ? r.plan_id === plan.id : (r.plan_id || null) === (plan.on_request ? plan.id : null)));
   return (
-    <div className="card pt-plan">
+    <div className="card pt-plan" data-plan={plan.id}>
       <div className="card-body col gap-16" style={{ height: '100%' }}>
         <div>
           <div className="row gap-6 wrap">

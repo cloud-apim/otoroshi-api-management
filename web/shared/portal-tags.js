@@ -14,8 +14,10 @@ export const PORTAL_TAGS = [
   { name: 'callout', selfClosing: false, attributes: { type: 'string', title: 'string' }, description: 'a highlighted note (type: info, warning, success, danger)', example: '{% callout type="info" title="Good to know" %}…{% /callout %}' },
   { name: 'columns', selfClosing: false, attributes: {}, description: 'columns side by side, each a {% column %}', example: '{% columns %}{% column %}…{% /column %}{% column %}…{% /column %}{% /columns %}' },
   { name: 'column', selfClosing: false, attributes: {}, description: 'a column of {% columns %}', example: '{% column %}…{% /column %}' },
+  { name: 'section', selfClosing: false, attributes: { full: 'boolean' }, description: 'a part of the page to style as one; full: as wide as the window, its content as wide as the page', example: '{% section full=true .band %}…{% /section %}' },
 ];
 
+// every tag also takes a class and an id, as Markdoc writes them: {% callout .note #intro %}, {% columns .hero %}
 export const PORTAL_VARIABLES = [
   { name: '$portal.title', description: 'the title of the portal, in the language of the page' },
   { name: '$portal.tagline', description: 'its tagline' },

@@ -213,6 +213,12 @@ function TagsHelp({ scope }) {
         <p className="faint tiny" style={{ margin: 0 }}>
           <Tr text={'A variable in a text: {0}; as the value of an attribute: {1}.'} args={[<code className="mono">{'{% $portal.title %}'}</code>, <code className="mono">{'api=$api.slug'}</code>]} />
         </p>
+        <p className="faint tiny" style={{ margin: 0 }}>
+          <Tr
+            text={'A class and an id, for the style sheet, on every tag, heading, paragraph: {0}, {1}. A part shown or not: {2}.'}
+            args={[<code className="mono">{'{% callout .note #intro %}'}</code>, <code className="mono">{'## Plans {% .wide %}'}</code>, <code className="mono">{'{% if equals($api.slug, "books") %}…{% /if %}'}</code>]}
+          />
+        </p>
       </div>
     </aside>
   );
@@ -712,6 +718,16 @@ function BlocksEditor({ blocks, onChange, ro, L, categories }) {
               <span className="faint mono small">{i + 1}</span>
               <Badge kind="accent">{kinds[b.kind]?.label || b.kind}</Badge>
               <span className="muted small grow">{kinds[b.kind]?.help}</span>
+              <Input
+                value={b.name || ''}
+                onChange={(v) => update(i, { name: v || undefined })}
+                placeholder={tr('name, for the style sheet')}
+                title={tr('the style sheet reaches the block by [data-block=<name>]: lowercase letters, digits, dashes')}
+                aria-label={tr('name of block {0}', [i + 1])}
+                disabled={ro}
+                mono
+                style={{ width: 210 }}
+              />
               {!ro && (
                 <>
                   <button className="btn ghost sm icon" aria-label={tr('move up')} disabled={i === 0} onClick={() => move(i, -1)}>

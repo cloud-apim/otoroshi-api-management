@@ -71,6 +71,9 @@ describe('the design of a portal', () => {
     expect((await call('PUT', ws('/portal/design'), { navigation: { header: [{ label: { en: 'x' }, href: 'javascript:alert(1)' }] } })).status).toBe(400);
     expect((await call('PUT', ws('/portal/design'), { theme: { accent: 'red; background: url(x)' } })).status).toBe(400);
     expect((await call('PUT', ws('/portal/design'), { home: { blocks: [{ kind: 'iframe' }] } })).status).toBe(400);
+    // the name of a block, for the style sheet: a word of lowercase letters, digits and dashes, one per block
+    expect((await call('PUT', ws('/portal/design'), { home: { blocks: [{ kind: 'hero', name: 'Hero!' }] } })).status).toBe(400);
+    expect((await call('PUT', ws('/portal/design'), { home: { blocks: [{ kind: 'hero', name: 'top' }, { kind: 'categories', name: 'top' }] } })).status).toBe(400);
     expect((await call('PUT', ws('/portal/design'), { mode: 'themed', css: 'a{}</style><script>' })).status).toBe(400);
   });
 
@@ -96,7 +99,7 @@ describe('the design of a portal', () => {
       texts: { title: { en: 'Acme developers' } },
       theme: { accent: '#ff5500', logo: 'assets/logo.png', radius: 'large', colors: { dark: { background: '#101010' } } },
       navigation: { header: [{ label: { en: 'Status' }, href: 'https://status.example' }, { label: { en: 'Guide' }, href: 'page:guide' }] },
-      home: { blocks: [{ kind: 'hero' }, { kind: 'catalogue', limit: 3 }, { kind: 'markdown', content: { en: '# Welcome' } }] },
+      home: { blocks: [{ kind: 'hero', name: 'top' }, { kind: 'catalogue', limit: 3 }, { kind: 'markdown', name: 'welcome', content: { en: '# Welcome' } }] },
       assets: { 'assets/logo.png': state.logo.hash },
     });
     expect((await ok('POST', ws('/portal/publish'), { comment: 'first theme' })).number).toBe(1);
@@ -104,6 +107,7 @@ describe('the design of a portal', () => {
     const d = (await portal()).design;
     expect(d).toMatchObject({ mode: 'themed', number: 1, texts: { title: { en: 'Acme developers' } }, theme: { accent: '#ff5500', logo: `_design/assets/${state.logo.hash}` } });
     expect(d.home.blocks.map((b) => b.kind)).toEqual(['hero', 'catalogue', 'markdown']);
+    expect(d.home.blocks.map((b) => b.name)).toEqual(['top', undefined, 'welcome']);
   });
 
   test('the draft is shown through a preview link only; a version is restored into the draft', async () => {

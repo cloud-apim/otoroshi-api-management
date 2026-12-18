@@ -3262,5 +3262,10 @@
   "Declined: it stays where it is": "Refusée : elle reste où elle est",
   "The hand-over cancelled": "Transfert annulé",
   "Cancel the hand-over": "Annuler le transfert",
-  "the producers of this team edit the api, every version of it, and answer for it": "les producteurs de cette équipe modifient l’API, toutes ses versions, et en répondent"
+  "the producers of this team edit the api, every version of it, and answer for it": "les producteurs de cette équipe modifient l’API, toutes ses versions, et en répondent",
+  "A class and an id, for the style sheet, on every tag, heading, paragraph: {0}, {1}. A part shown or not: {2}.": "Une classe et un id, pour la feuille de style, sur chaque tag, titre, paragraphe : {0}, {1}. Une partie affichée ou non : {2}.",
+  "name, for the style sheet": "nom, pour la feuille de style",
+  "the style sheet reaches the block by [data-block=<name>]: lowercase letters, digits, dashes": "la feuille de style atteint le bloc par [data-block=<nom>] : minuscules, chiffres, tirets",
+  "name of block {0}": "nom du bloc {0}",
+  "a part of the page to style as one; full: as wide as the window, its content as wide as the page": "une partie de la page à styler d’un tenant ; full : aussi large que la fenêtre, son contenu aussi large que la page"
 }

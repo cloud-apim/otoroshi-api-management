@@ -137,6 +137,11 @@ const RENDER = (name) =>
     .map((w) => w[0].toUpperCase() + w.slice(1))
     .join('');
 
+// the class and the id a template gives a tag ({% callout .note #intro %}): on the element the tag draws. Markdoc
+// checks them, and hands the class over as className
+const cx = (...names) => names.filter(Boolean).join(' ');
+const hookOf = (props) => ({ className: typeof props?.className === 'string' ? props.className : '', id: typeof props?.id === 'string' ? props.id : undefined });
+
 const CONFIG = {
   tags: Object.fromEntries(
     PORTAL_TAGS.map((t) => [
@@ -155,16 +160,16 @@ function useApis() {
 }
 const latestOf = (list) => Object.values((list || []).reduce((acc, a) => ({ ...acc, [a.slug]: a }), {}));
 
-function Cards({ apis }) {
+function Cards({ apis, hook = {} }) {
   const t = useT();
   if (!apis.length)
     return (
-      <div className="card">
+      <div className={cx('card', hook.className)} id={hook.id}>
         <div className="empty">{t('catalogue.none')}</div>
       </div>
     );
   return (
-    <div className="pt-grid">
+    <div className={cx('pt-grid', hook.className)} id={hook.id}>
       {apis.map((a) => (
         <ApiCard key={a.id} api={a} />
       ))}
@@ -172,26 +177,27 @@ function Cards({ apis }) {
   );
 }
 
-function TagCatalogue({ category, tag, limit }) {
+function TagCatalogue({ category, tag, limit, ...rest }) {
   const state = useApis();
   const list = latestOf(state.data).filter((a) => (!category || (a.categories || []).includes(category)) && (!tag || (a.tags || []).includes(tag)));
-  return state.loading && !state.data ? <Loading /> : <Cards apis={list.slice(0, limit || 6)} />;
+  return state.loading && !state.data ? <Loading /> : <Cards apis={list.slice(0, limit || 6)} hook={hookOf(rest)} />;
 }
 
-function TagFeatured({ limit }) {
+function TagFeatured({ limit, ...rest }) {
   const state = useApis();
   const latest = latestOf(state.data);
   const list = (latest.some((a) => a.featured) ? latest.filter((a) => a.featured) : latest).slice(0, limit || 6);
-  return state.loading && !state.data ? <Loading /> : <Cards apis={list} />;
+  return state.loading && !state.data ? <Loading /> : <Cards apis={list} hook={hookOf(rest)} />;
 }
 
-function TagCategories() {
+function TagCategories(props) {
   const { portal } = usePortal();
   const text = usePortalText(portal);
   const cats = portal?.categories || [];
+  const hook = hookOf(props);
   if (!cats.length) return null;
   return (
-    <div className="row wrap gap-6">
+    <div className={cx('row wrap gap-6 pt-categories', hook.className)} id={hook.id}>
       {cats.map((c) => (
         <Link key={c.slug} to={`/apis?category=${encodeURIComponent(c.slug)}`} className="btn">
           {text(c.name)}
@@ -205,29 +211,33 @@ function useApi(slug) {
   return useLoad(() => (slug ? api.get(`/apis/${encodeURIComponent(slug)}`) : Promise.resolve(null)), [slug]);
 }
 
-function TagApiCard({ api: slug }) {
+function TagApiCard({ api: slug, ...rest }) {
   const state = useApi(slug);
-  return state.data ? <Cards apis={[state.data]} /> : state.loading ? <Loading /> : null;
+  return state.data ? <Cards apis={[state.data]} hook={hookOf(rest)} /> : state.loading ? <Loading /> : null;
 }
 
-function TagApiReference({ api: slug }) {
+function TagApiReference({ api: slug, ...rest }) {
   const state = useApi(slug);
   const spec = useLoad(() => (state.data ? api.get(`/apis/${state.data.id}/openapi`) : Promise.resolve(null)), [state.data?.id]);
+  const hook = hookOf(rest);
   if (!spec.data) return spec.loading || state.loading ? <Loading /> : null;
   return (
-    <Suspense fallback={<Loading />}>
-      <ApiReference spec={spec.data} />
-    </Suspense>
+    <div className={cx('pt-tag-reference', hook.className)} id={hook.id} data-api={state.data?.slug}>
+      <Suspense fallback={<Loading />}>
+        <ApiReference spec={spec.data} />
+      </Suspense>
+    </div>
   );
 }
 
-function TagPlans({ api: slug }) {
+function TagPlans({ api: slug, ...rest }) {
   const state = useApi(slug);
   const { user } = usePortal();
   const { navigate } = useRouter();
+  const hook = hookOf(rest);
   if (!state.data) return state.loading ? <Loading /> : null;
   return (
-    <div className="pt-grid">
+    <div className={cx('pt-grid', hook.className)} id={hook.id} data-api={state.data.slug}>
       {(state.data.plans || []).map((p) => (
         <PlanCard key={p.id} plan={p} user={user} onSubscribe={() => navigate(`/apis/${state.data.slug}/plans?subscribe=${encodeURIComponent(p.id)}`)} />
       ))}
@@ -235,38 +245,64 @@ function TagPlans({ api: slug }) {
   );
 }
 
-function TagSubscribe({ api: slug, plan, label }) {
+function TagSubscribe({ api: slug, plan, label, ...rest }) {
   const t = useT();
+  const hook = hookOf(rest);
   const to = `/apis/${encodeURIComponent(slug || '')}/plans${plan ? `?subscribe=${encodeURIComponent(plan)}` : ''}`;
   return (
-    <Link to={to} className="btn primary">
+    <Link to={to} className={cx('btn primary', hook.className)} id={hook.id}>
       {label || t('api.seePlans')}
     </Link>
   );
 }
 
-function TagButton({ href, kind, children }) {
+function TagButton({ href, kind, children, ...rest }) {
+  const hook = hookOf(rest);
   return (
-    <DesignLink href={href} className={`btn ${kind === 'secondary' ? '' : 'primary'}`}>
+    <DesignLink href={href} className={cx(`btn ${kind === 'secondary' ? '' : 'primary'}`, hook.className)} id={hook.id}>
       {children}
     </DesignLink>
   );
 }
 
 const CALLOUT = { info: 'info', warning: 'warning', success: 'positive', danger: 'negative' };
-function TagCallout({ type, title, children }) {
+function TagCallout({ type, title, children, ...rest }) {
+  const hook = hookOf(rest);
   return (
-    <Callout kind={CALLOUT[type] || 'info'} title={title}>
-      {children}
-    </Callout>
+    <div className={cx('pt-callout', hook.className)} id={hook.id}>
+      <Callout kind={CALLOUT[type] || 'info'} title={title}>
+        {children}
+      </Callout>
+    </div>
   );
 }
 
-function TagColumns({ children }) {
-  return <div className="pt-columns">{children}</div>;
+function TagColumns({ children, ...rest }) {
+  const hook = hookOf(rest);
+  return (
+    <div className={cx('pt-columns', hook.className)} id={hook.id}>
+      {children}
+    </div>
+  );
 }
-function TagColumn({ children }) {
-  return <div className="pt-column">{children}</div>;
+function TagColumn({ children, ...rest }) {
+  const hook = hookOf(rest);
+  return (
+    <div className={cx('pt-column', hook.className)} id={hook.id}>
+      {children}
+    </div>
+  );
+}
+
+// a section of a template: a part to style as one, as wide as the page — or, full, as the window, its content
+// still as wide as the page
+function TagSection({ full, children, ...rest }) {
+  const hook = hookOf(rest);
+  return (
+    <section className={cx('pt-tsection', full && 'full', hook.className)} id={hook.id}>
+      <div className="pt-tsection-inner">{children}</div>
+    </section>
+  );
 }
 
 function MdLink({ href, title, children }) {
@@ -289,7 +325,7 @@ function MdImage({ src, alt, title }) {
   return <img src={url} alt={alt || ''} title={title} style={{ maxWidth: '100%' }} />;
 }
 
-const COMPONENTS = { TagCatalogue, TagFeatured, TagCategories, TagApiCard, TagApiReference, TagPlans, TagSubscribe, TagButton, TagCallout, TagColumns, TagColumn, MdLink, MdImage };
+const COMPONENTS = { TagCatalogue, TagFeatured, TagCategories, TagApiCard, TagApiReference, TagPlans, TagSubscribe, TagButton, TagCallout, TagColumns, TagColumn, TagSection, MdLink, MdImage };
 
 // a template rendered: its variables, its tags; its errors shown in a preview of the draft only
 export function Template({ source, variables = {} }) {
@@ -329,7 +365,7 @@ function Hero({ block }) {
   const { navigate } = useRouter();
   const [q, setQ] = useState('');
   return (
-    <section className="pt-hero">
+    <section className="pt-hero" data-kind="hero" data-block={block?.name || undefined}>
       <div className="pt-container">
         <div className="pt-hero-inner">
           <div className="pt-eyebrow">{workspace?.name}</div>
@@ -375,7 +411,7 @@ export function BlocksHome({ blocks }) {
         b.kind === 'hero' ? (
           <Hero key={i} block={b} />
         ) : (
-          <div key={i} className="pt-container pt-section">
+          <div key={i} className="pt-container pt-section" data-kind={b.kind} data-block={b.name || undefined}>
             {b.kind === 'featured' && (
               <>
                 <BlockTitle block={b} fallback={t('home.featured')} />

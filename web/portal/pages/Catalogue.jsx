@@ -22,7 +22,7 @@ export function TypeTag({ type }) {
 export function ApiCard({ api: a }) {
   const t = useT();
   return (
-    <Link to={`/apis/${a.slug}`} className="card pt-api-card">
+    <Link to={`/apis/${a.slug}`} className="card pt-api-card" data-api={a.slug}>
       <div className="row top gap-6">
         <span className="pt-api-icon" aria-hidden="true">
           {a.name.slice(0, 1).toUpperCase()}

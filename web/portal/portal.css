@@ -16,7 +16,7 @@
 }
 
 .pt-app { min-height: 100%; display: flex; flex-direction: column; }
-.pt-main { flex: 1; }
+.pt-main { flex: 1; overflow-x: clip; }
 .pt-container { width: 100%; max-width: 1180px; margin: 0 auto; padding: 0 24px; }
 @media (max-width: 640px) { .pt-container { padding: 0 16px; } }
 .pt-section { padding-top: 32px; padding-bottom: 56px; }
@@ -145,6 +145,11 @@ a.pt-announce:hover { border-color: var(--accent-border); box-shadow: var(--shad
 .pt-template > * + * { margin-top: 16px; }
 .pt-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 20px; }
 .pt-column > * + * { margin-top: 12px; }
+/* a section of a template; full, as wide as the window — its content as wide as the page */
+.pt-tsection > .pt-tsection-inner > * + * { margin-top: 16px; }
+.pt-tsection.full { width: 100vw; margin-left: calc(50% - 50vw); }
+.pt-tsection.full > .pt-tsection-inner { max-width: 1180px; margin: 0 auto; padding: 0 24px; }
+@media (max-width: 640px) { .pt-tsection.full > .pt-tsection-inner { padding: 0 16px; } }
 /* the components a template inserts are not prose: no underline, their own spacing */
 .pt-template .pt-api-card,
 .pt-template .pt-api-card *,
