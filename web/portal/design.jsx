@@ -7,6 +7,7 @@ import Markdoc from '@markdoc/markdoc';
 import { Link, useRouter } from '../shared/router.jsx';
 import { Callout, Icon, Loading, Markdown, useLoad } from '../shared/ui.jsx';
 import { PORTAL_TAGS } from '../shared/portal-tags.js';
+import { designCss } from '../shared/design-css.js';
 import { api, runtime, usePortal } from './context.jsx';
 import { useI18n, usePortalText, useT } from './i18n.jsx';
 import { ApiCard } from './pages/Catalogue.jsx';
@@ -106,7 +107,8 @@ export function applyDesign(design, { preview } = {}) {
   }
   // as text, never parsed as html: a style sheet cannot end its element
   styleElement('apim-design-theme').textContent = css;
-  styleElement('apim-design-css').textContent = themed ? design.css || '' : '';
+  // its assets named by their path (url(assets/…)) where the portal serves them
+  styleElement('apim-design-css').textContent = themed ? designCss(design.css, (path) => design.assets?.[path] && assetUrl(path, design)) : '';
   const favicon = themed && design.theme?.favicon ? assetUrl(design.theme.favicon, design) : '';
   let icon = document.querySelector('link[rel="icon"][data-design]');
   if (favicon) {
