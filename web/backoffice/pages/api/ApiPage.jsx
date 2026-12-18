@@ -24,6 +24,7 @@ import { ExportModal } from './Export.jsx';
 import { KeysResync } from './SubscriptionFields.jsx';
 import { OtoroshiLink } from '../../otoroshi.jsx';
 import { tr, Tr } from '../../../shared/i18n.jsx';
+import { TransferCallout } from './Team.jsx';
 
 // console context: replay a request through this api on the gateway
 function TestTab({ api, draft }) {
@@ -49,7 +50,8 @@ function TestTab({ api, draft }) {
   );
 }
 
-const IDENTITY = ['name', 'description', 'tags', 'visibility', 'acl', 'team_id', 'metadata'];
+// the team is not saved with the draft: it changes on its own, every version with it (Team.jsx)
+const IDENTITY = ['name', 'description', 'tags', 'visibility', 'acl', 'metadata'];
 
 function pick(obj, keys) {
   return Object.fromEntries(keys.map((k) => [k, obj[k]]));
@@ -254,6 +256,7 @@ function ApiEditor({ api, tab, item, reload }) {
       ) : (
         readOnly && <Callout kind="info">{tr('You can read this API but not change it: you are not a producer of its team.')}</Callout>
       )}
+      <TransferCallout api={api} reload={reload} />
       {tab === 'overview' && api.pending_subscriptions > 0 && (
         <Callout kind="warning" icon="inbox" title={api.pending_subscriptions === 1 ? tr('A subscription request is waiting for review') : tr('{0} subscription requests are waiting for review', [api.pending_subscriptions])}>
           <Link className="link" to={`/ws/${slug}/apis/${api.id}/subscriptions?status=pending`}>

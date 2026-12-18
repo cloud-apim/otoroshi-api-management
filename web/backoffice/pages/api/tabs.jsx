@@ -17,6 +17,7 @@ import { domainAllowed } from '../../../shared/domains.js';
 import { PublicAccessCard, PublicBadge, ResourcePublic, usePluginEndpoints } from './public.jsx';
 import { OpenapiWizard } from './OpenapiWizard.jsx';
 import { OtoroshiLink } from '../../otoroshi.jsx';
+import { OwningTeam } from './Team.jsx';
 
 const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'];
 const rid = (p) => `${p}_${Math.random().toString(36).slice(2, 10)}${Date.now().toString(36)}`;
@@ -976,12 +977,11 @@ export function FlowsTab({ draft, setDraft, readOnly }) {
 
 // ---------------------------------------------------------------- settings: identity, lifecycle, technical details, danger zone
 
-export function SettingsTab({ api, draft, setDraft, identity, setIdent, readOnly, reload }) {
+export function SettingsTab({ api, draft, setDraft, identity, setIdent, readOnly, reload, dirty }) {
   const { wapi, slug } = useWs();
   const { navigate } = useRouter();
   const toast = useToast();
   const confirm = useConfirm();
-  const teams = useLoad(() => wapi.get('/teams?side=console'), [slug]);
   const metaFields = useMetadataFields('api');
   const projection = useLoad(() => wapi.get(`/apis/${api.id}/projection`), [api.id]);
   const gwPage = useLocalPaging(projection.data?.gateway_deployments, { prefix: 'gwdeps', size: 10, text: (d) => `${d.snapshot_number != null ? `#${d.snapshot_number}` : ''} ${d.ref || ''} ${d.owner || ''} ${fmtDate(d.at)} ${d.id}` });
@@ -1009,8 +1009,8 @@ export function SettingsTab({ api, draft, setDraft, identity, setIdent, readOnly
           <Setting label={tr('Tags')} help={tr('business classification — domain, exposure, criticality — never a governance axis')}>
             <TagsInput value={identity.tags} onChange={(v) => setIdent({ tags: v })} />
           </Setting>
-          <Setting label={tr('Owning team')} help={tr('the producers of this team can edit the api')}>
-            <Select value={identity.team_id || ''} onChange={(v) => setIdent({ team_id: v || null })} options={[{ value: '', label: tr('no team') }, ...(teams.data || []).map((t) => ({ value: t.id, label: t.name }))]} disabled={readOnly} />
+          <Setting label={tr('Owning team')} help={tr('the producers of this team edit the api, every version of it, and answer for it')}>
+            <OwningTeam api={api} reload={reload} dirty={dirty} />
           </Setting>
           <Setting label={tr('Catalogue visibility')} help={tr('who sees the api on the portal. Never projected on the gateway.')}>
             <Select
