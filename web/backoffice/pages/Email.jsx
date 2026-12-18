@@ -57,6 +57,7 @@ export const KIND_LABELS = () => ({
   'subscription.step.failed': tr('a step of the validation of a request failed'),
   'validation.ask': tr('a request to decide, to an external validator'),
   'application.move': tr('an application moved to another team'),
+  'api.move': tr('an API given to another team, or to none'),
   'access.request': tr('a team that asks for the access to an API or a plan listed on request, or for a plan'),
   'access.accept': tr('a request for access accepted'),
   'access.reject': tr('a request for access declined'),

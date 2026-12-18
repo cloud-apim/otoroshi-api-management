@@ -73,6 +73,11 @@ const en = {
   'team.owner': (v) => ({ title: `You are an owner of the team ${v.team}`, body: `${v.person}, its last owner, left: you manage it now — its members, their roles, who sees its secrets.` }),
   'team.leave': (v) => ({ title: `${v.person} left the team ${v.team}`, body: v.email || '' }),
   'application.move': (v) => ({ title: v.here ? `${v.application} moved here from ${v.from}` : `${v.application} moved to ${v.to}`, body: `By ${v.by}: its subscriptions and their keys go with it.` }),
+  // an api given to another team (here: told to the team that takes it), or to none: its administrators answer
+  'api.move': (v) => ({
+    title: !v.to ? `${v.api} has no team any more` : v.here ? (v.from ? `${v.api} moved here from ${v.from}` : `${v.api} moved here`) : `${v.api} moved to ${v.to}`,
+    body: v.to ? `By ${v.by}: its requests to review and the conversations about it go with it.` : `By ${v.by}: the administrators of the workspace answer its requests and its conversations now.`,
+  }),
   // ---- access on request
   'access.request': (v) => ({
     title: v.kind === 'subscription' ? `${v.api} — ${v.team} asks for ${v.plan} for ${v.application}` : `${v.api} — ${v.team} asks for the access${v.plan ? ` to ${v.plan}` : ''}`,
@@ -139,6 +144,10 @@ const fr = {
   'team.owner': (v) => ({ title: `Vous êtes propriétaire de l’équipe ${v.team}`, body: `${v.person}, son dernier propriétaire, est parti : vous la gérez désormais — ses membres, leurs rôles, qui voit ses secrets.` }),
   'team.leave': (v) => ({ title: `${v.person} a quitté l’équipe ${v.team}`, body: v.email || '' }),
   'application.move': (v) => ({ title: v.here ? `${v.application} est arrivée ici depuis ${v.from}` : `${v.application} est partie dans ${v.to}`, body: `Par ${v.by} : ses souscriptions et leurs clés la suivent.` }),
+  'api.move': (v) => ({
+    title: !v.to ? `${v.api} n’a plus d’équipe` : v.here ? (v.from ? `${v.api} est arrivée ici depuis ${v.from}` : `${v.api} est arrivée ici`) : `${v.api} est partie dans ${v.to}`,
+    body: v.to ? `Par ${v.by} : ses demandes à examiner et les conversations à son sujet la suivent.` : `Par ${v.by} : les administrateurs du workspace répondent désormais à ses demandes et à ses conversations.`,
+  }),
   'access.request': (v) => ({
     title: v.kind === 'subscription' ? `${v.api} — ${v.team} demande ${v.plan} pour ${v.application}` : `${v.api} — ${v.team} demande l’accès${v.plan ? ` à ${v.plan}` : ''}`,
     body: v.message || '',

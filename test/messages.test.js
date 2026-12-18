@@ -1,7 +1,8 @@
 // Messages, against a real server: a person of the portal opens a conversation with the workspace —
 // about an API, a subscription of theirs, or nothing —, routed to the team that answers, the
 // administrators seeing them all and another team none; each side told of the other's message, its
-// unread marks following; closed, and reopened when the person writes again.
+// unread marks following; closed, and reopened when the person writes again; following their API when it is
+// given to another team.
 //
 // Needs the docker stack (mise run up): the API is deployed, the subscription projected.
 
@@ -71,6 +72,7 @@ beforeAll(async () => {
   ids.api = api.id;
   ids.slug = api.slug;
   const app = (await portal('alice', 'POST', '/applications', { name: 'Alice app' })).body;
+  ids.aliceTeam = app.team_id;
   ids.sub = (await portal('alice', 'POST', '/subscriptions', { api_id: api.id, plan_id: draft.plans[0].id, application_id: app.id })).body.id;
 });
 
@@ -134,8 +136,10 @@ describe('a conversation', () => {
   test('about a subscription of theirs only, or about nothing — the administrators answer —; closed, reopened when the person writes; checked', async () => {
     const about = await portal('alice', 'POST', '/conversations', { title: 'My key', body: 'Rotated by mistake?', subject: { kind: 'subscription', id: ids.sub } });
     expect(about.body).toMatchObject({ subject_label: 'Alice app → Atlas 1.0.0', team_id: ids.makers });
+    ids.about = about.body.id;
     expect((await portal('eve', 'POST', '/conversations', { title: 'Not mine', body: 'x', subject: { kind: 'subscription', id: ids.sub } })).status).toBe(403);
     const general = (await portal('eve', 'POST', '/conversations', { title: 'An invoice', body: 'Where are the invoices?' })).body;
+    ids.general = general.id;
     expect(general.team_id).toBeNull();
     expect((await inbox('bob')).items.map((c) => c.id)).not.toContain(general.id);
     expect((await inbox('ada')).items.map((c) => c.id)).toContain(general.id);
@@ -150,5 +154,44 @@ describe('a conversation', () => {
     expect((await ok('bob', 'GET', `/workspaces/${WS}/conversations/${ids.conv}`)).status).toBe('open');
     const trail = await ok('admin', 'GET', `/workspaces/${WS}/audit?action=conversation.open`);
     expect((trail.items || trail).map((e) => e.summary)).toContain(`conversation "A higher quota for a batch" opened by ${email('alice')}, about Atlas 1.0.0`);
+  });
+
+  test('its API given to another team: the conversations about it and its subscriptions follow, both teams told; given to none, the administrators answer', async () => {
+    const teamOf = async (id) => (await db`select team_id from conversations where id = ${id}`)[0].team_id;
+    // an edit that keeps the team moves nothing
+    await ok('bob', 'PUT', `/workspaces/${WS}/apis/${ids.api}`, { description: 'Maps of the world' });
+    expect(await told('api.move', {})).toEqual([]);
+    // a team of the portal never owns an API
+    expect((await as('bob', 'PUT', `/workspaces/${WS}/apis/${ids.api}`, { team_id: ids.aliceTeam })).status).toBe(400);
+
+    await ok('bob', 'PUT', `/workspaces/${WS}/apis/${ids.api}`, { team_id: ids.others });
+    expect([await teamOf(ids.conv), await teamOf(ids.about), await teamOf(ids.general)]).toEqual([ids.others, ids.others, null]);
+    expect((await inbox('carl')).items.map((c) => c.id).sort()).toEqual([ids.conv, ids.about].sort());
+    expect((await inbox('bob')).items).toEqual([]);
+    expect((await as('bob', 'GET', `/workspaces/${WS}/conversations/${ids.conv}`)).status).toBe(403);
+    expect((await told('api.move', { team: ids.makers })).map((n) => [n.title, n.face, n.link])).toEqual([['Atlas 1.0.0 moved to Others', 'console', `/apis/${ids.api}`]]);
+    expect((await told('api.move', { team: ids.others })).map((n) => [n.title, n.body])).toEqual([
+      ['Atlas 1.0.0 moved here from Makers', 'By bob: its requests to review and the conversations about it go with it.'],
+    ]);
+    // the person writes again: the team that took it is told, no longer the one it left
+    const before = (await told('message.received', { team: ids.makers })).length;
+    await portal('alice', 'POST', `/conversations/${ids.conv}/messages`, { body: 'Who answers now?' });
+    expect((await told('message.received', { team: ids.others })).length).toBe(1);
+    expect((await told('message.received', { team: ids.makers })).length).toBe(before);
+
+    // given to none: the administrators of the workspace answer
+    await ok('carl', 'PUT', `/workspaces/${WS}/apis/${ids.api}`, { team_id: null });
+    expect([await teamOf(ids.conv), await teamOf(ids.about)]).toEqual([null, null]);
+    expect((await inbox('carl')).items).toEqual([]);
+    expect((await inbox('ada')).items.map((c) => c.id)).toEqual(expect.arrayContaining([ids.conv, ids.about, ids.general]));
+    expect((await told('api.move', { user: ids.ada })).map((n) => [n.title, n.body])).toEqual([
+      ['Atlas 1.0.0 has no team any more', 'By carl: the administrators of the workspace answer its requests and its conversations now.'],
+    ]);
+    expect((await told('api.move', { team: ids.others })).map((n) => n.title)).toContain('Atlas 1.0.0 has no team any more');
+    const trail = await ok('admin', 'GET', `/workspaces/${WS}/audit?action=api.move`);
+    expect((trail.items || trail).map((e) => e.summary).sort()).toEqual([
+      'api Atlas 1.0.0 moved from Makers to Others, with 2 conversation(s)',
+      'api Atlas 1.0.0 moved from Others to no team, with 2 conversation(s)',
+    ]);
   });
 });

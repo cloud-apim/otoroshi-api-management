@@ -1098,6 +1098,17 @@ create table validation_links (
 create index validation_links_sub on validation_links (subscription_id, step_id);
 `,
   },
+  {
+    version: '0048_conversations_follow_api',
+    sql: `
+-- the conversations about an API, or about a subscription to it, go to the team of the API now: those left with
+-- the team it had when they were opened, before it was given to another
+update conversations c set team_id = a.team_id from apis a
+  where c.subject_kind = 'api' and c.subject_id = a.id and c.team_id is distinct from a.team_id;
+update conversations c set team_id = a.team_id from subscriptions s join apis a on a.id = s.api_id
+  where c.subject_kind = 'subscription' and c.subject_id = s.id and c.team_id is distinct from a.team_id;
+`,
+  },
 ];
 
 export const analyticsMigrations = [

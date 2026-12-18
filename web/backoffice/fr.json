@@ -3053,6 +3053,7 @@
   "team": "équipe",
   "Move to another team": "Déplacer vers une autre équipe",
   "an application moved to another team": "une application déplacée vers une autre équipe",
+  "an API given to another team, or to none": "une API confiée à une autre équipe, ou à aucune",
   "the name its consumer gives it": "le nom que lui donne son consommateur",
   "Suspended by": "Suspendue par",
   "{0}, its consumer: they resume it": "{0}, son consommateur : c’est lui qui la reprend",
