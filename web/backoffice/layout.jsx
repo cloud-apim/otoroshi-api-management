@@ -320,6 +320,111 @@ function GatewayPill() {
   );
 }
 
+// the workspace selector: its list scrolls inside a menu no taller than the window, a search above it
+// once there are more than a few, and the creation of a workspace below it, in reach whatever the list
+function WorkspaceSwitch({ workspaces, workspace, canCreate }) {
+  const { navigate } = useRouter();
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState('');
+  const [at, setAt] = useState(-1);
+  const ref = useRef(null);
+  const list = useRef(null);
+  const searchable = workspaces.length > 8;
+  // every word typed, in its name or its slug, in any order
+  const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const needle = words.length > 0;
+  const shown = needle ? workspaces.filter((w) => words.every((x) => `${w.name} ${w.slug}`.toLowerCase().includes(x))) : workspaces;
+  const close = () => (setOpen(false), setQ(''), setAt(-1));
+  // scrolls the list only: scrollIntoView would scroll the sidebar and the page with it
+  const reveal = (el, center) => {
+    const l = list.current;
+    if (!l || !el) return;
+    const top = el.offsetTop;
+    const bottom = top + el.offsetHeight;
+    if (center) l.scrollTop = top - (l.clientHeight - el.offsetHeight) / 2;
+    else if (top < l.scrollTop) l.scrollTop = top;
+    else if (bottom > l.scrollTop + l.clientHeight) l.scrollTop = bottom - l.clientHeight;
+  };
+  const go = (to) => (close(), navigate(to));
+  useEffect(() => {
+    if (!open) return;
+    const out = (e) => !ref.current?.contains(e.target) && close();
+    const esc = (e) => e.key === 'Escape' && close();
+    document.addEventListener('mousedown', out);
+    document.addEventListener('keydown', esc);
+    // the current workspace in view, however far down the list
+    reveal(list.current?.querySelector('[aria-selected=true]'), true);
+    return () => (document.removeEventListener('mousedown', out), document.removeEventListener('keydown', esc));
+  }, [open]);
+  // the one the arrows reach stays in view
+  useEffect(() => {
+    if (at >= 0) reveal(list.current?.children[at]);
+  }, [at]);
+  const keys = (e) => {
+    if (e.key === 'ArrowDown') (e.preventDefault(), setAt(Math.min(at + 1, shown.length - 1)));
+    else if (e.key === 'ArrowUp') (e.preventDefault(), setAt(Math.max(at - 1, 0)));
+    else if (e.key === 'Enter' && shown[Math.max(at, 0)]) go(`/ws/${shown[Math.max(at, 0)].slug}`);
+  };
+  return (
+    <div ref={ref} style={{ position: 'relative' }}>
+      <button className="ws-switch" onClick={() => (open ? close() : setOpen(true))} aria-label={tr('switch workspace')} aria-haspopup="listbox" aria-expanded={open}>
+        <span className="ws-avatar">{(workspace?.name || '?').slice(0, 1).toUpperCase()}</span>
+        <span className="grow" style={{ minWidth: 0 }}>
+          <span className="tiny faint" style={{ display: 'block' }}>
+            {tr('Workspace')}
+          </span>
+          <span className="bold ellipsis" style={{ display: 'block' }}>
+            {workspace?.name || tr('Select…')}
+          </span>
+        </span>
+        <Icon name="chevronDown" />
+      </button>
+      {open && (
+        <div className="card ws-menu">
+          {searchable && (
+            <div className="ws-menu-search">
+              <Icon name="search" />
+              <input
+                autoFocus
+                value={q}
+                onChange={(e) => (setQ(e.target.value), setAt(e.target.value.trim() ? 0 : -1))}
+                onKeyDown={keys}
+                placeholder={tr('search workspaces, slugs')}
+                aria-label={tr('search workspaces, slugs')}
+              />
+              <span className="faint tiny">{needle ? `${shown.length}/${workspaces.length}` : workspaces.length}</span>
+            </div>
+          )}
+          <div className="ws-menu-list" role="listbox" ref={list} aria-label={tr('Workspace')}>
+            {shown.map((w, i) => (
+              <button
+                key={w.id}
+                role="option"
+                aria-selected={w.slug === workspace?.slug}
+                className={`ws-menu-item${i === at ? ' at' : ''}`}
+                title={w.slug}
+                onMouseEnter={() => setAt(i)}
+                onClick={() => go(`/ws/${w.slug}`)}
+              >
+                <Icon name={w.slug === workspace?.slug ? 'check' : 'box'} />
+                <span className="ellipsis">{w.name}</span>
+              </button>
+            ))}
+            {!shown.length && <div className="faint small ws-menu-none">{tr('No workspace matches')}</div>}
+          </div>
+          {canCreate && (
+            <div className="ws-menu-foot">
+              <MenuItem icon="plus" onClick={() => go('/settings/workspaces')}>
+                {tr('New workspace')}
+              </MenuItem>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function Layout({ children }) {
   const { user, workspaces, workspace, me } = useSession();
   // the language of the console, the last one the person used: their notifications and emails are written in it
@@ -393,35 +498,7 @@ export function Layout({ children }) {
         </Link>
         {/* the workspace selector opens the sidebar: it sets the context of everything below. A
             single-workspace installation has none */}
-        {!single && (workspaces.length > 1 || user.is_admin) ? (
-          <Dropdown
-            trigger={({ toggle }) => (
-              <button className="ws-switch" onClick={toggle} aria-label={tr('switch workspace')}>
-                <span className="ws-avatar">{(workspace?.name || '?').slice(0, 1).toUpperCase()}</span>
-                <span className="grow">
-                  <span className="tiny faint" style={{ display: 'block' }}>
-                    {tr('Workspace')}
-                  </span>
-                  <span className="bold ellipsis" style={{ display: 'block' }}>
-                    {workspace?.name || tr('Select…')}
-                  </span>
-                </span>
-                <Icon name="chevronDown" />
-              </button>
-            )}
-          >
-            {workspaces.map((w) => (
-              <MenuItem key={w.id} icon={w.slug === ws ? 'check' : 'box'} onClick={() => navigate(`/ws/${w.slug}`)}>
-                {w.name}
-              </MenuItem>
-            ))}
-            {user.is_admin && (
-              <MenuItem icon="plus" onClick={() => navigate('/settings/workspaces')}>
-                {tr('New workspace')}
-              </MenuItem>
-            )}
-          </Dropdown>
-        ) : null}
+        {!single && (workspaces.length > 1 || user.is_admin) ? <WorkspaceSwitch workspaces={workspaces} workspace={workspace} canCreate={user.is_admin} /> : null}
         <button className="search-trigger" onClick={() => setSearch(true)}>
           <Icon name="search" />
           <span className="grow" style={{ textAlign: 'left' }}>

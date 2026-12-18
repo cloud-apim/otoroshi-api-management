@@ -151,6 +151,9 @@ The notes of each release: the section of a version is the body of its GitHub re
   exposed from the console, subscribed to on the portal, called through the gateway, its traffic seen from
   both sides —, and a teaser of 30 seconds — the console, the portal, the AI APIs, the MCP servers and the
   event channels. Made again by `mise run video:tutorial` and `mise run video:teaser` (`scripts/video/`).
+- **The workspace selector, for many workspaces**: its list scrolls inside a menu no taller than
+  the window, a search above it past eight workspaces — by name or slug, the arrows and Enter —, and
+  **New workspace** below it, always in reach.
 
 ### Upgrades
 
