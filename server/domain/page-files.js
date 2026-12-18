@@ -6,8 +6,19 @@
 import { badRequest } from '../http/router.js';
 
 export const MAX_PAGE_FILE = 1024 * 1024;
+const MAX_IMAGE_FILE = 1024 * 1024;
 
-export async function inlinePageFiles(doc, read) {
+// its image too, a file beside it read as bytes (`image: { file: assets/orders.svg }`), when the reader can read bytes
+export async function inlinePageFiles(doc, read, readBytes = null) {
+  const image = doc?.spec?.image;
+  if (image && typeof image === 'object' && 'file' in image && readBytes) {
+    const file = String(image.file || '');
+    if (!file || file.startsWith('/') || /^[a-z][a-z0-9+.-]*:/i.test(file) || file.split(/[\\/]/).includes('..'))
+      throw badRequest(`the image of the api is a path relative to the document, within its source (${file})`);
+    const bytes = Buffer.from(await readBytes(file));
+    if (bytes.length > MAX_IMAGE_FILE) throw badRequest(`the image of the api: ${file} is larger than ${MAX_IMAGE_FILE / 1024} KB`);
+    doc.spec.image = { path: file, data: bytes.toString('base64') };
+  }
   for (const page of doc?.spec?.pages || []) {
     for (const [lang, c] of Object.entries(page.content || {})) {
       if (!c || typeof c !== 'object' || !('file' in c)) continue;

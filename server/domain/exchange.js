@@ -2,6 +2,7 @@
 // (a version is an api): one document per api, carrying its plans, with the documentation pages
 // beside it and its snapshot history.
 
+import { identityTexts } from './api-identity.js';
 import { db, newId, slugify } from '../db/index.js';
 import { badRequest, forbidden } from '../http/router.js';
 import { isTeamMember } from './identity.js';
@@ -39,8 +40,10 @@ export async function apiDocument(api) {
     metadata: { workspace: (await db`select slug from workspaces where id = ${api.workspace_id}`)[0]?.slug, name: api.slug, id: api.id },
     spec: {
       version: api.version,
-      name: api.name,
-      description: api.description,
+      // a text, or a text per language
+      ...identityTexts(api),
+      // an url, or an image kept by the installation (by its digest: a file beside the document moves it elsewhere)
+      ...(api.image ? { image: api.image.url || { hash: api.image.hash, contentType: api.image.contentType } } : {}),
       team: team?.name || null,
       tags: api.tags,
       visibility: api.visibility,
@@ -81,6 +84,7 @@ export async function applyApiDocument(ctx, ws, doc, { managedBy = null, checkMa
   for (const page of spec.pages || [])
     for (const [lang, c] of Object.entries(page.content || {}))
       if (c && typeof c === 'object') throw badRequest(`page ${page.slug}: its content in ${lang} is a file — the client that holds the file inlines it (apim apply, a remote catalog do)`);
+  if (spec.image?.file) throw badRequest(`its image is a file (${spec.image.file}) — the client that holds the file inlines it (apim apply, a remote catalog do)`);
   let teamId = null;
   if (spec.team) {
     const t = (await db`select id from teams where workspace_id = ${ws.id} and (id = ${spec.team} or name = ${spec.team})`)[0];
@@ -100,6 +104,7 @@ export async function applyApiDocument(ctx, ws, doc, { managedBy = null, checkMa
       slug,
       version,
       description: spec.description || '',
+      image: spec.image,
       team_id: teamId,
       tags: spec.tags || [],
       visibility: spec.visibility || 'public',
@@ -114,8 +119,10 @@ export async function applyApiDocument(ctx, ws, doc, { managedBy = null, checkMa
     if (existing.managed_by && managedBy && existing.managed_by !== managedBy)
       throw badRequest(`this api is managed by ${existing.managed_by}, not ${managedBy}`);
     api = await updateApi(ctx, existing, {
-      name: spec.name ?? existing.name,
-      description: spec.description ?? existing.description,
+      // what the document does not say is kept: the texts by language with the name
+      name: spec.name,
+      description: spec.description,
+      image: spec.image === undefined ? undefined : spec.image,
       tags: spec.tags ?? existing.tags,
       visibility: spec.visibility ?? existing.visibility,
       acl: spec.acl ?? existing.acl,

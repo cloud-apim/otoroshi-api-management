@@ -44,9 +44,14 @@ spec:
                   type: string
                   description: the version this resource describes (an api-version is an api), 1.0.0 by default
                 name:
-                  type: string
+                  description: a text, or a text per language ({en, fr, …}) — one text alone is the text of every language
+                  x-kubernetes-preserve-unknown-fields: true
                 description:
-                  type: string
+                  description: a text, or a text per language, as the name
+                  x-kubernetes-preserve-unknown-fields: true
+                image:
+                  description: its image on the portal — an https url, or {hash, contentType} of an image the installation keeps
+                  x-kubernetes-preserve-unknown-fields: true
                 team:
                   type: string
                   description: the name (or the id) of the team that owns the api

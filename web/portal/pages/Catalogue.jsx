@@ -5,7 +5,7 @@ import { Stars } from '../../shared/stars.jsx';
 import { Pager, usePaging } from '../../shared/lists.jsx';
 import { api, usePortal } from '../context.jsx';
 import { usePortalText, useT } from '../i18n.jsx';
-import { LifecycleBadge, PageHeader } from '../common.jsx';
+import { ApiIcon, LifecycleBadge, PageHeader, useApiText } from '../common.jsx';
 import { API_TYPE_IDS, API_TYPE_META, apiTypeOf } from '../../shared/api-types.js';
 
 // the type of an api, where it is not plain HTTP
@@ -19,14 +19,13 @@ export function TypeTag({ type }) {
   );
 }
 
-export function ApiCard({ api: a }) {
+export function ApiCard({ api }) {
   const t = useT();
+  const a = useApiText().localize(api);
   return (
     <Link to={`/apis/${a.slug}`} className="card pt-api-card" data-api={a.slug}>
       <div className="row top gap-6">
-        <span className="pt-api-icon" aria-hidden="true">
-          {a.name.slice(0, 1).toUpperCase()}
-        </span>
+        <ApiIcon a={a} />
         <div className="grow">
           <div className="row gap-6 wrap">
             <h3 className="ellipsis">{a.name}</h3>
@@ -93,9 +92,12 @@ export function Catalogue() {
   useEffect(() => setText(q), [q]);
   const state = useLoad(() => api.get(`/apis?sort=${sort}`), [sort]);
   const tags = useMemo(() => [...new Set((state.data || []).flatMap((a) => a.tags || []))].sort(), [state.data]);
+  const texts = useApiText();
   const filtered = (state.data || []).filter((a) => {
     const s = q.toLowerCase();
-    const okQ = !s || a.name.toLowerCase().includes(s) || (a.description || '').toLowerCase().includes(s) || (a.tags || []).some((x) => x.toLowerCase().includes(s));
+    // searched in the language of the reader, and in the reference
+    const words = `${texts.name(a)} ${texts.description(a)} ${a.name} ${a.description || ''}`.toLowerCase();
+    const okQ = !s || words.includes(s) || (a.tags || []).some((x) => x.toLowerCase().includes(s));
     return okQ && (!tag || (a.tags || []).includes(tag)) && (!category || (a.categories || []).includes(category)) && (!type || apiTypeOf(a) === type);
   });
   // the types of the catalogue, offered once it has more than one

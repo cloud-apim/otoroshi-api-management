@@ -5,7 +5,7 @@ import { ListToolbar, Pager, useLocalPaging } from '../../shared/lists.jsx';
 import { api, usePortal } from '../context.jsx';
 import { pickLang, useI18n, usePortalText } from '../i18n.jsx';
 import { Template } from '../design.jsx';
-import { AccessFacts, LifecycleBadge, SmallPager, SmallSearch, aiBudgetLabel, windowsLabel, authLabel, planPrice, quotaLabel, rateLabel, snippets, termLabel, typedSnippets } from '../common.jsx';
+import { AccessFacts, ApiIcon, LifecycleBadge, useApiText, SmallPager, SmallSearch, aiBudgetLabel, windowsLabel, authLabel, planPrice, quotaLabel, rateLabel, snippets, termLabel, typedSnippets } from '../common.jsx';
 import { SubscribeModal } from './Subscribe.jsx';
 import { TEST_KEY, TestKeyHint, tryOptions } from './TryWith.jsx';
 import { Reviews } from './Reviews.jsx';
@@ -27,6 +27,7 @@ export function ApiPage({ id, tab, page }) {
   const { user } = usePortal();
   const state = useLoad(() => api.get(`/apis/${id}`), [id, user?.id]);
   const { t } = useI18n();
+  const texts = useApiText();
   if (state.error?.status === 404)
     return (
       <div className="pt-container pt-section">
@@ -37,7 +38,7 @@ export function ApiPage({ id, tab, page }) {
     );
   return (
     <Loader state={state}>
-      {(a) => <ApiView a={a} tab={tab} page={page} />}
+      {(a) => <ApiView a={texts.localize(a)} tab={tab} page={page} />}
     </Loader>
   );
 }
@@ -71,9 +72,7 @@ function ApiView({ a, tab, page }) {
             {t('catalogue.title')}
           </Link>
           <div className="row top wrap gap-16">
-            <span className="pt-api-icon lg" aria-hidden="true">
-              {a.name.slice(0, 1).toUpperCase()}
-            </span>
+            <ApiIcon a={a} large />
             <div className="grow">
               <div className="row wrap gap-6">
                 <h1>{a.name}</h1>

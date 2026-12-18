@@ -360,7 +360,7 @@ async function pushPortal(w, dir, { publish = false, comment = '', force = false
 // the documents of a file, the content of their pages given by file read beside it
 async function readApiDocs(file) {
   const docs = readDocs(file);
-  for (const d of docs) await inlinePageFiles(d, async (f) => readFileSync(join(dirname(file), f), 'utf8'));
+  for (const d of docs) await inlinePageFiles(d, async (f) => readFileSync(join(dirname(file), f), 'utf8'), async (f) => readFileSync(join(dirname(file), f)));
   return docs;
 }
 

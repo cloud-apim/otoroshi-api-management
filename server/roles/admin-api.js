@@ -13,6 +13,7 @@ import * as decisionEndpoints from '../domain/decision-endpoints.js';
 import * as workflow from '../domain/workflow.js';
 import * as portalDesign from '../domain/portal-design.js';
 import * as apis from '../domain/apis.js';
+import { portalLanguage, splitText } from '../domain/api-identity.js';
 import * as apiTransfers from '../domain/api-transfers.js';
 import * as deployments from '../domain/deployments.js';
 import * as applications from '../domain/applications.js';
@@ -1210,7 +1211,7 @@ r.put('/workspaces/:ws/apis/:api', async ({ ctx, params, body, query }) => {
   const c = await ws(ctx, params);
   const api = await apiOf(c, params, { manage: true });
   if (query.get('dry_run') === 'true') {
-    const after = { ...api, ...(body.name !== undefined ? { name: body.name } : {}), metadata: body.metadata !== undefined ? body.metadata : api.metadata };
+    const after = { ...api, ...(body.name !== undefined ? { name: splitText(body.name, await portalLanguage(c.workspace.id)).text } : {}), metadata: body.metadata !== undefined ? body.metadata : api.metadata };
     return { dry_run: true, keys: await subscriptionFields.followComputed(c, c.workspace.id, 'api', [api.id], changedPaths('api', api, after), { dryRun: true }) };
   }
   const updated = await apis.updateApi(c, api, body);

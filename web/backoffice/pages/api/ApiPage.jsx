@@ -7,6 +7,7 @@ import { confirmKeys } from './SubscriptionFields.jsx';
 import { useWs } from '../../context.jsx';
 import { PageHead } from '../../layout.jsx';
 import { OverviewTab, ResourcesTab, BackendsTab, FlowsTab, SettingsTab } from './tabs.jsx';
+import { refText, textsOf, usePortalLanguages } from './Identity.jsx';
 import { AdoptedRoutesTab } from './AdoptedRoutes.jsx';
 import { TypeBadge } from '../../api-type.jsx';
 import { TypedBackendsTab } from './TypedBackends.jsx';
@@ -51,10 +52,11 @@ function TestTab({ api, draft }) {
 }
 
 // the team is not saved with the draft: it changes on its own, every version with it (Team.jsx)
-const IDENTITY = ['name', 'description', 'tags', 'visibility', 'acl', 'metadata'];
+const IDENTITY = ['name', 'description', 'tags', 'visibility', 'acl', 'metadata', 'image'];
 
+// the identity the form edits: the name and the description by language when the api has them
 function pick(obj, keys) {
-  return Object.fromEntries(keys.map((k) => [k, obj[k]]));
+  return { ...Object.fromEntries(keys.map((k) => [k, obj[k] ?? null])), name: textsOf(obj, 'name'), description: textsOf(obj, 'description') };
 }
 
 // `item`: the page of an element of a tab — an announcement, a snapshot
@@ -75,6 +77,7 @@ function ApiEditor({ api, tab, item, reload }) {
   const confirm = useConfirm();
   const [draft, setDraftState] = useState(api.draft);
   const [identity, setIdentity] = useState(pick(api, IDENTITY));
+  const langs = usePortalLanguages();
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [validation, setValidation] = useState(api.validation);
@@ -198,7 +201,7 @@ function ApiEditor({ api, tab, item, reload }) {
         crumbs={[{ label: tr('APIs'), to: `/ws/${slug}/apis` }, { label: `${api.name} ${api.version}` }]}
         title={
           <span className="row">
-            {identity.name}
+            {refText(identity.name, langs[0]) || api.name}
             {api.versions?.length > 1 ? (
               <Dropdown
                 trigger={({ toggle }) => (
@@ -221,7 +224,7 @@ function ApiEditor({ api, tab, item, reload }) {
             {api.managed_by && <Badge kind="info"><Tr text={'managed by {0}'} args={[api.managed_by]} /></Badge>}
           </span>
         }
-        sub={identity.description}
+        sub={refText(identity.description, langs[0])}
         actions={
           <>
             <InsightLinks slug={slug} context={{ api: api.id }} />

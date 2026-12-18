@@ -123,7 +123,7 @@ describe('projection', () => {
     const d = draft([plan]);
     d.asyncapi = { content: 'asyncapi: 3.0.0\ninfo:\n  title: SECRET-CHANNELS\n  version: 1.0.0', format: 'yaml' };
     d.mcpDescriptor = { content: JSON.stringify({ tools: [{ name: 'SECRET-TOOL', inputSchema: { type: 'object' } }] }) };
-    const e = buildOtoroshiApi({ api: { id: 'api_1', name: 'Pets', version: '1.0.0', workspace_id: 'ws', tags: [] }, draft: d }, { snapshotId: 'snap_1', snapshotNumber: 3 });
+    const e = buildOtoroshiApi({ api: { id: 'api_1', name: 'Pets', version: '1.0.0', workspace_id: 'ws', tags: [], translations: { name: { fr: 'SECRET-ANIMAUX' } }, image: { url: 'https://SECRET-IMAGE' } }, draft: d }, { snapshotId: 'snap_1', snapshotNumber: 3 });
     expect(e.metadata.created_by).toBe('external=otoroshi-api-management');
     expect(e.metadata.deployment_ref).toBe('snap_1');
     expect(e.contextPath).toBe('/v1');
@@ -132,6 +132,9 @@ describe('projection', () => {
     expect(JSON.stringify(e)).not.toContain('SECRET-PROMPT');
     expect(JSON.stringify(e)).not.toContain('SECRET-CHANNELS');
     expect(JSON.stringify(e)).not.toContain('SECRET-TOOL');
+    // what the portal shows of it beside its name: its name by language, its image
+    expect(JSON.stringify(e)).not.toContain('SECRET-ANIMAUX');
+    expect(JSON.stringify(e)).not.toContain('SECRET-IMAGE');
     expect(JSON.stringify(e.plans)).not.toContain('"price"');
     expect(e.routes.map((r) => r.frontend.domains[0])).toEqual(['/pets', '/store']);
   });

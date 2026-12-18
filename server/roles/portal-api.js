@@ -3,6 +3,7 @@
 // run on the gateway, so it stays readable during a gateway incident.
 
 import * as portalDesign from '../domain/portal-design.js';
+import { imageUrl } from '../domain/api-identity.js';
 import { readCertificate } from '../domain/pki.js';
 import { Router, badRequest, forbidden, notFound, unauthorized } from '../http/router.js';
 import { pageParams } from '../http/paging.js';
@@ -178,6 +179,9 @@ async function apiView(entry, { full = false, sig = null } = {}) {
     name: c.api.name,
     version: c.api.version,
     description: c.api.description,
+    // its name and its description by language (the portal picks the reader's), its image — as published
+    ...(c.api.translations ? { translations: c.api.translations } : {}),
+    image: imageUrl(c.api.image),
     tags: c.api.tags,
     lifecycle: row.lifecycle,
     snapshot: row.number,
@@ -926,6 +930,7 @@ r.get('/subscriptions', async ({ ctx }) => {
     application_name: s.application_name,
     api_id: s.api_id,
     api_name: s.api_name,
+    ...(s.api_translations?.name ? { api_names: s.api_translations.name } : {}),
     api_version: s.api_version,
     plan_name: s.request?.plan_name || s.plan_id,
     shares_credential: !!s.shares_credential,

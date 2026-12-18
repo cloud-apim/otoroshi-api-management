@@ -6,7 +6,7 @@ import { fmtDate, fmtNumber } from '../../shared/lib.js';
 import { ListToolbar, Pager, useLocalPaging, usePaging } from '../../shared/lists.jsx';
 import { api } from '../context.jsx';
 import { useI18n } from '../i18n.jsx';
-import { AccessFacts, CredentialView, aiBudgetLabel, quotaLabel, rateLabel, windowsLabel, PageHeader, RequireUser, SmallPager, SmallSearch, SubStatus, authLabel, snippets, termLabel } from '../common.jsx';
+import { AccessFacts, CredentialView, useApiText, aiBudgetLabel, quotaLabel, rateLabel, windowsLabel, PageHeader, RequireUser, SmallPager, SmallSearch, SubStatus, authLabel, snippets, termLabel } from '../common.jsx';
 import { CertificateList } from '../../shared/certificates.jsx';
 
 const TOKEN_KINDS = ['jwt', 'mtls', 'oauth2-remote'];
@@ -183,6 +183,7 @@ export function AppDetail({ id }) {
 
 function AppDetailView({ id }) {
   const { t } = useI18n();
+  const texts = useApiText();
   const toast = useToast();
   const confirm = useConfirm();
   const { navigate } = useRouter();
@@ -190,7 +191,7 @@ function AppDetailView({ id }) {
   const subs = useLocalPaging(state.data?.subscriptions, {
     prefix: 'subs',
     size: 10,
-    text: (s) => `${s.api_name} v${s.api_version} ${s.request?.plan_name || s.plan_id} ${authLabel(s.auth_kind)} ${t(`status.${s.status}`)} ${(s.credentials || []).map((c) => c.client_id).join(' ')}`,
+    text: (s) => `${texts.subName(s)} ${s.api_name} v${s.api_version} ${s.request?.plan_name || s.plan_id} ${authLabel(s.auth_kind)} ${t(`status.${s.status}`)} ${(s.credentials || []).map((c) => c.client_id).join(' ')}`,
   });
   const [form, setForm] = useState(null);
   // back from the Checkout of Stripe
@@ -727,6 +728,7 @@ function NameSubscription({ sub, onClose, onDone }) {
 }
 
 function SubscriptionCard({ sub, app, onChange }) {
+  const texts = useApiText();
   const { t, lang } = useI18n();
   const toast = useToast();
   const confirm = useConfirm();
@@ -804,7 +806,7 @@ function SubscriptionCard({ sub, app, onChange }) {
           {sub.name && <div className="bold mb-8">{sub.name}</div>}
           <div className="row wrap gap-6">
             <Link to={`/apis/${sub.api_id}`} className={sub.name ? 'link' : 'bold link'}>
-              {sub.api_name} v{sub.api_version}
+              {texts.subName(sub)} v{sub.api_version}
             </Link>
             <span className="muted">·</span>
             <span>{sub.request?.plan_name || sub.plan_id}</span>

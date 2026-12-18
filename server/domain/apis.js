@@ -15,6 +15,7 @@ import { resolveResources } from './resources.js';
 import { threatWarnings } from '../otoroshi/threats.js';
 import { TYPES, typeAvailable, typeWarnings } from '../otoroshi/api-types.js';
 import { checkValues, listFields, validateValues } from './metadata.js';
+import { hasTranslations, identityTexts, normalizeImage, portalLanguage, splitText } from './api-identity.js';
 
 export function apiSummary(row) {
   if (!row) return null;
@@ -25,7 +26,7 @@ export function apiSummary(row) {
 export async function listApis(workspaceId, { q, teamId, lifecycle, type } = {}) {
   const like = q ? `%${q.toLowerCase()}%` : null;
   return db`select a.id, a.workspace_id, a.team_id, a.slug, a.name, a.version, a.description, a.tags, a.visibility, a.acl,
-      a.lifecycle, a.previous_version_id, a.managed_by, a.categories, a.featured, a.created_at, a.updated_at, a.draft_updated_at,
+      a.lifecycle, a.previous_version_id, a.managed_by, a.categories, a.featured, a.created_at, a.updated_at, a.draft_updated_at, a.image, a.translations,
       t.name as team_name,
       (select max(number) from api_snapshots s where s.api_id = a.id) as last_snapshot,
       (select jsonb_build_object('status', d.status, 'snapshot_id', d.snapshot_id, 'action', d.action, 'at', d.finished_at)
@@ -37,7 +38,7 @@ export async function listApis(workspaceId, { q, teamId, lifecycle, type } = {})
       (select count(*)::int from subscriptions s where s.api_id = a.id and s.status = 'pending') as pending_subscriptions
     from apis a left join teams t on t.id = a.team_id
     where a.workspace_id = ${workspaceId}
-      and (${like}::text is null or lower(a.name) like ${like} or lower(a.description) like ${like} or a.tags::text ilike ${like})
+      and (${like}::text is null or lower(a.name) like ${like} or lower(a.description) like ${like} or a.tags::text ilike ${like} or a.translations::text ilike ${like})
       and (${teamId || null}::text is null or a.team_id = ${teamId || null})
       and (${lifecycle || null}::text is null or a.lifecycle = ${lifecycle || null})
       and (${type || null}::text is null or coalesce(a.draft->>'type', 'http') = ${type || null})
@@ -74,9 +75,26 @@ async function requireAllowedDomain(workspaceId, domain) {
   if (!domainAllowed(patterns, domain)) throw badRequest(notAllowed(domain, patterns), { path: 'entrypoint.domain', allowed: patterns });
 }
 
+// the name and the description given — a text, or a text per language — to the reference and the translations
+async function identityOf(workspaceId, input, current = {}) {
+  const lang = await portalLanguage(workspaceId);
+  const translations = { ...(current.translations || {}) };
+  const out = {};
+  for (const k of ['name', 'description']) {
+    if (input[k] === undefined) continue;
+    const { text, byLang } = splitText(input[k], lang, `the ${k} of the api`);
+    out[k] = text;
+    if (Object.keys(byLang).length) translations[k] = byLang;
+    else delete translations[k];
+  }
+  return { ...out, translations };
+}
+
 export async function createApi(ctx, workspaceId, input) {
-  const name = (input.name || '').trim();
+  const texts = await identityOf(workspaceId, { name: input.name ?? '', description: input.description ?? '' });
+  const name = texts.name;
   if (!name) throw badRequest('name is required');
+  const image = (await normalizeImage(workspaceId, input.image)) ?? null;
   const version = (input.version || '1.0.0').trim();
   const slug = slugify(input.slug || name);
   const exists = await db`select 1 from apis where workspace_id = ${workspaceId} and slug = ${slug} and version = ${version}`;
@@ -112,10 +130,10 @@ export async function createApi(ctx, workspaceId, input) {
   if (input.visibility && !VISIBILITIES.includes(input.visibility)) throw badRequest('invalid visibility');
   const id = input.id || newId('api');
   const rows = await db`insert into apis (id, workspace_id, team_id, slug, name, version, description, tags, visibility, acl,
-      previous_version_id, draft, draft_updated_by, managed_by, metadata)
-    values (${id}, ${workspaceId}, ${teamId}, ${slug}, ${name}, ${version}, ${input.description || ''},
+      previous_version_id, draft, draft_updated_by, managed_by, metadata, image, translations)
+    values (${id}, ${workspaceId}, ${teamId}, ${slug}, ${name}, ${version}, ${texts.description},
       ${input.tags || []}, ${input.visibility || 'public'}, ${input.acl || []}, ${input.previous_version_id || null},
-      ${draft}, ${ctx.user?.id || null}, ${input.managed_by || null}, ${input.metadata || {}}) returning *`;
+      ${draft}, ${ctx.user?.id || null}, ${input.managed_by || null}, ${input.metadata || {}}, ${image}, ${texts.translations}) returning *`;
   await audit(ctx, { action: 'api.create', workspaceId, entityKind: 'api', entityId: id, summary: `api ${name} ${version} created` });
   if (input.pages?.length) {
     for (const p of input.pages) await createPage(ctx, rows[0], p, { silent: true });
@@ -132,7 +150,7 @@ export async function createApi(ctx, workspaceId, input) {
   return rows[0];
 }
 
-const IDENTITY_FIELDS = ['name', 'description', 'tags', 'visibility', 'acl', 'team_id', 'metadata'];
+const IDENTITY_FIELDS = ['tags', 'visibility', 'acl', 'team_id', 'metadata'];
 
 export async function updateApi(ctx, api, patch) {
   if (api.managed_by && !patch.force) throw conflict(`this api is managed by ${api.managed_by}: edit it at its source of truth`, { managed_by: api.managed_by });
@@ -140,6 +158,10 @@ export async function updateApi(ctx, api, patch) {
   IDENTITY_FIELDS.forEach((k) => {
     if (patch[k] !== undefined) next[k] = patch[k];
   });
+  // its name and its description, a text or a text per language; its image
+  Object.assign(next, await identityOf(api.workspace_id, patch, api));
+  if (!String(next.name || '').trim()) throw badRequest('name is required', { path: 'name' });
+  if (patch.image !== undefined) next.image = await normalizeImage(api.workspace_id, patch.image);
   if (!VISIBILITIES.includes(next.visibility)) throw badRequest('invalid visibility');
   next.team_id = next.team_id || null;
   const moved = next.team_id !== (api.team_id || null);
@@ -152,6 +174,7 @@ export async function updateApi(ctx, api, patch) {
   // a domain changed is one of the workspace's; the one it had before the list was set is kept as is
   if (patch.draft && next.draft.entrypoint.domain !== normalizeDraft(api.draft).entrypoint.domain) await requireAllowedDomain(api.workspace_id, next.draft.entrypoint.domain);
   const rows = await db`update apis set name = ${next.name}, description = ${next.description}, tags = ${next.tags},
+      image = ${next.image || null}, translations = ${next.translations || {}},
       visibility = ${next.visibility}, acl = ${next.acl}, team_id = ${next.team_id}, metadata = ${next.metadata},
       draft = ${next.draft}, draft_updated_at = now(), draft_updated_by = ${ctx.user?.id || null}, updated_at = now()
     where id = ${api.id} returning *`;
@@ -322,6 +345,9 @@ function draftView(row) {
       visibility: row.visibility,
       acl: row.acl,
       previous_version_id: row.previous_version_id,
+      // what the portal shows beside its name, when it has them: older snapshots lack them, and are no different
+      ...(row.image ? { image: row.image } : {}),
+      ...(hasTranslations(row.translations) ? { translations: row.translations } : {}),
     },
     draft: normalizeDraft(row.draft),
   };
@@ -463,10 +489,10 @@ export async function newVersion(ctx, api, { version }) {
   draft.plans = draft.plans.map((p) => ({ ...p, id: (renamed[p.id] = newId('plan')), status: p.status === 'closed' ? 'closed' : 'staging' }));
   const pages = await listPages(api.id, { withContent: true });
   const created = await createApi(ctx, api.workspace_id, {
-    name: api.name,
+    ...identityTexts(api),
+    image: api.image,
     slug: api.slug,
     version,
-    description: api.description,
     team_id: api.team_id,
     tags: api.tags,
     visibility: api.visibility,

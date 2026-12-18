@@ -3,8 +3,33 @@ import { useRouter, Link } from '../shared/router.jsx';
 import { Badge, Icon, Loading, Secret } from '../shared/ui.jsx';
 import { AUTH_LABELS, fmtNumber } from '../shared/lib.js';
 import { MiniPager, SearchInput } from '../shared/lists.jsx';
-import { usePortal } from './context.jsx';
-import { useI18n, windowLabel } from './i18n.jsx';
+import { runtime, usePortal } from './context.jsx';
+import { useI18n, usePortalText, windowLabel } from './i18n.jsx';
+
+// the name and the description of an api in the language of the reader: its text in that language, or in the
+// default one of the portal, or the one text it has; a subscription names its api the same way
+export function useApiText() {
+  const { portal } = usePortal();
+  const text = usePortalText(portal);
+  const name = (a) => text(a?.translations?.name) || a?.name || '';
+  const description = (a) => text(a?.translations?.description) || a?.description || '';
+  return {
+    name,
+    description,
+    localize: (a) => (a ? { ...a, name: name(a), description: description(a) } : a),
+    subName: (s) => text(s?.api_names || s?.api_translations?.name) || s?.api_name || '',
+  };
+}
+
+// the image of an api, or the first letter of its name
+export function ApiIcon({ a, large = false }) {
+  const src = a?.image ? (/^https?:\/\//i.test(a.image) ? a.image : `${runtime.base}/${a.image}`) : null;
+  return (
+    <span className={`pt-api-icon${large ? ' lg' : ''}${src ? ' has-image' : ''}`} aria-hidden="true">
+      {src ? <img src={src} alt="" loading="lazy" /> : (a?.name || '?').slice(0, 1).toUpperCase()}
+    </span>
+  );
+}
 
 // a page of the members: a person signed in who is not one goes to join the portal first
 export function RequireUser({ children }) {

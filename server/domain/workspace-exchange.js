@@ -121,6 +121,9 @@ export async function exportWorkspace(workspace, { passphrase = null } = {}) {
       tags: a.tags,
       visibility: a.visibility,
       acl: a.acl,
+      // its name and its description by language, its image (an url, or a file of the portal, exported with them)
+      ...(Object.keys(a.translations || {}).length ? { translations: a.translations } : {}),
+      ...(a.image ? { image: a.image } : {}),
       // listed on request: the teams that obtained the access, to the API and to its plans
       ...(a.authorized_teams?.api?.length || Object.keys(a.authorized_teams?.plans || {}).length ? { authorized_teams: a.authorized_teams } : {}),
       // its testers on the portal: the LLM of its chat, its test key — their secrets sealed with the passphrase
@@ -442,11 +445,11 @@ export async function importWorkspace(ctx, ws, input) {
       const testers = { ...(a.testers || {}) };
       if (testers.chat) testers.chat = { ...testers.chat, apiKey: sealedAgain(testers.chat.apiKey, wasTesters.chat?.apiKey) };
       if (testers.test_key?.client_secret) testers.test_key = { ...testers.test_key, client_secret: sealedAgain(testers.test_key.client_secret, wasTesters.test_key?.client_secret) };
-      await tx`insert into apis (id, workspace_id, team_id, slug, name, version, description, tags, visibility, acl, lifecycle, previous_version_id, draft, metadata, categories, featured, managed_by, draft_updated_by, authorized_teams, testers)
+      await tx`insert into apis (id, workspace_id, team_id, slug, name, version, description, tags, visibility, acl, lifecycle, previous_version_id, draft, metadata, categories, featured, managed_by, draft_updated_by, authorized_teams, testers, image, translations)
         values (${a.id}, ${ws.id}, ${a.team_id || null}, ${a.slug}, ${a.name}, ${a.version}, ${a.description || ''}, ${a.tags || []}, ${a.visibility || 'public'},
           ${a.acl || []}, ${a.lifecycle || 'created'}, ${a.previous_version_id || null}, ${draft}, ${a.metadata || {}}, ${a.categories || []}, ${!!a.featured},
-          ${a.managed_by || null}, ${await personOf(a.draft_updated_by)}, ${a.authorized_teams || {}}, ${testers})
-        on conflict (id) do update set name = excluded.name, description = excluded.description, tags = excluded.tags, visibility = excluded.visibility,
+          ${a.managed_by || null}, ${await personOf(a.draft_updated_by)}, ${a.authorized_teams || {}}, ${testers}, ${a.image || null}, ${a.translations || {}})
+        on conflict (id) do update set name = excluded.name, description = excluded.description, image = excluded.image, translations = excluded.translations, tags = excluded.tags, visibility = excluded.visibility,
           acl = excluded.acl, draft = excluded.draft, team_id = excluded.team_id, categories = excluded.categories, featured = excluded.featured,
           lifecycle = excluded.lifecycle, metadata = excluded.metadata, authorized_teams = excluded.authorized_teams, testers = excluded.testers, draft_updated_at = now()`;
       count('apis');

@@ -1155,6 +1155,16 @@ update conversations c set team_id = a.team_id from subscriptions s join apis a 
   where c.subject_kind = 'subscription' and c.subject_id = s.id and c.team_id is distinct from a.team_id;
 `,
   },
+  {
+    version: '0050_api_image_translations',
+    sql: `
+-- the image of an API — an url, or an image kept with the files of its portal ({hash, contentType}) —, and its name
+-- and its description by language ({name: {en, fr}, description: {…}}): the columns name and description hold the
+-- reference, the text of the default language of the portal. Shown by the portal, published with the version
+alter table apis add column image jsonb;
+alter table apis add column translations jsonb not null default '{}'::jsonb;
+`,
+  },
 ];
 
 export const analyticsMigrations = [

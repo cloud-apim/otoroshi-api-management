@@ -5,7 +5,7 @@ import { ListToolbar, Pager, usePaging } from '../../shared/lists.jsx';
 import { fmtDate, fmtRelative } from '../../shared/lib.js';
 import { api } from '../context.jsx';
 import { useI18n } from '../i18n.jsx';
-import { PageHeader, RequireUser } from '../common.jsx';
+import { PageHeader, RequireUser, useApiText } from '../common.jsx';
 
 // The conversations of a person with the workspace: an inbox, about an API or a subscription of theirs —
 // what routes it to the team that answers —, or about nothing. The text of a message is Markdown.
@@ -83,6 +83,7 @@ function Inbox() {
 // ?about=subscription:<id> —, its first message
 function NewConversation() {
   const { t } = useI18n();
+  const texts = useApiText();
   const toast = useToast();
   const { navigate } = useRouter();
   const [params] = useQuery();
@@ -95,8 +96,8 @@ function NewConversation() {
   const latest = Object.values((apis.data || []).reduce((acc, a) => ({ ...acc, [a.slug]: a }), {}));
   const options = [
     { value: '', label: t('messages.nosubject') },
-    ...latest.map((a) => ({ value: `api:${a.slug}`, label: t('messages.aboutApi', { name: `${a.name} ${a.version}` }) })),
-    ...(subs.data || []).filter((s) => !['rejected'].includes(s.status)).map((s) => ({ value: `subscription:${s.id}`, label: t('messages.aboutSub', { name: `${s.application_name} → ${s.api_name} ${s.api_version} · ${s.plan_name}` }) })),
+    ...latest.map((a) => ({ value: `api:${a.slug}`, label: t('messages.aboutApi', { name: `${texts.name(a)} ${a.version}` }) })),
+    ...(subs.data || []).filter((s) => !['rejected'].includes(s.status)).map((s) => ({ value: `subscription:${s.id}`, label: t('messages.aboutSub', { name: `${s.application_name} → ${texts.subName(s)} ${s.api_version} · ${s.plan_name}` }) })),
   ];
   const send = async (e) => {
     e.preventDefault();

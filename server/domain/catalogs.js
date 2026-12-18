@@ -19,6 +19,7 @@ import { diff } from './diff.js';
 import { normalizeDraft } from './model.js';
 import { API_KIND, apiDocument, applyApiDocument, docKey, inlinePageFiles } from './exchange.js';
 import { inlinePortalFiles } from './page-files.js';
+import { comparableImage, comparableText } from './api-identity.js';
 import { PORTAL_KIND, applyPortalDocument, draftOf, normalizeDesign } from './portal-design.js';
 import { createHash } from 'node:crypto';
 import { refsToIds } from './references.js';
@@ -108,7 +109,7 @@ async function fetchHttp(cat) {
   };
   const readText = async (file) => (await read(file)).text();
   const readBytes = async (file) => Buffer.from(await (await read(file)).arrayBuffer());
-  for (const d of docs) await (d?.kind === PORTAL_KIND ? inlinePortalFiles(d, { readText, readBytes }) : inlinePageFiles(d, readText));
+  for (const d of docs) await (d?.kind === PORTAL_KIND ? inlinePortalFiles(d, { readText, readBytes }) : inlinePageFiles(d, readText, readBytes));
   return { docs, revision: res.headers.get('etag') || res.headers.get('last-modified') || null };
 }
 
@@ -147,7 +148,7 @@ export async function fetchGit(cat) {
       const readText = async (file) => readFile(target(file), 'utf8');
       const readBytes = async (file) => readFile(target(file));
       for (const d of parseDocuments(await readFile(f, 'utf8'), f))
-        docs.push({ ...(await (d?.kind === PORTAL_KIND ? inlinePortalFiles(d, { readText, readBytes }) : inlinePageFiles(d, readText))), _source: relative(dir, f) });
+        docs.push({ ...(await (d?.kind === PORTAL_KIND ? inlinePortalFiles(d, { readText, readBytes }) : inlinePageFiles(d, readText, readBytes))), _source: relative(dir, f) });
     }
     return { docs, revision: rev };
   } finally {
@@ -188,7 +189,7 @@ export async function fetchS3(cat) {
     const readText = async (file) => client.file(keyOf(file)).text();
     const readBytes = async (file) => Buffer.from(await client.file(keyOf(file)).arrayBuffer());
     for (const d of parseDocuments(await client.file(o.key).text(), o.key))
-      docs.push({ ...(await (d?.kind === PORTAL_KIND ? inlinePortalFiles(d, { readText, readBytes }) : inlinePageFiles(d, readText))), _source: o.key });
+      docs.push({ ...(await (d?.kind === PORTAL_KIND ? inlinePortalFiles(d, { readText, readBytes }) : inlinePageFiles(d, readText, readBytes))), _source: o.key });
   }
   const revision = new Bun.CryptoHasher('sha256').update(files.map((o) => `${o.key}:${o.eTag}`).join('\n')).digest('hex').slice(0, 16);
   return { docs, revision };
@@ -211,8 +212,9 @@ async function fetchSource(cat) {
 async function specOf(workspaceId, doc, { pages = true } = {}) {
   const s = doc.spec || {};
   return {
-    name: s.name,
-    description: s.description || '',
+    name: comparableText(s.name),
+    description: comparableText(s.description),
+    image: comparableImage(s.image),
     tags: s.tags || [],
     visibility: s.visibility || 'public',
     acl: s.acl || [],

@@ -18,6 +18,7 @@ import { PublicAccessCard, PublicBadge, ResourcePublic, usePluginEndpoints } fro
 import { OpenapiWizard } from './OpenapiWizard.jsx';
 import { OtoroshiLink } from '../../otoroshi.jsx';
 import { OwningTeam } from './Team.jsx';
+import { ApiImageField, TextByLanguage } from './Identity.jsx';
 
 const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'];
 const rid = (p) => `${p}_${Math.random().toString(36).slice(2, 10)}${Date.now().toString(36)}`;
@@ -1000,11 +1001,14 @@ export function SettingsTab({ api, draft, setDraft, identity, setIdent, readOnly
     <div className="col gap-24">
       <div className="card">
         <div className="card-body">
-          <Setting label={tr('Name')}>
-            <Input value={identity.name} onChange={(v) => setIdent({ name: v })} disabled={readOnly} />
+          <Setting label={tr('Name')} help={tr('in each language of the portal; the console, the gateway and the emails use the one of its default language')}>
+            <TextByLanguage value={identity.name} onChange={(v) => setIdent({ name: v })} disabled={readOnly} label={tr('Name')} />
           </Setting>
-          <Setting label={tr('Description')} help={tr('shown in the catalogue')}>
-            <TextArea value={identity.description} onChange={(v) => setIdent({ description: v })} rows={3} disabled={readOnly} />
+          <Setting label={tr('Description')} help={tr('shown in the catalogue, in the language of the reader')}>
+            <TextByLanguage value={identity.description} onChange={(v) => setIdent({ description: v })} multiline disabled={readOnly} label={tr('Description')} />
+          </Setting>
+          <Setting label={tr('Image')} help={tr('on its card in the catalogue and at the head of its page on the portal: an image uploaded (1 MB at most), or an https url; none, the first letter of its name. Published with the version')}>
+            <ApiImageField value={identity.image} onChange={(v) => setIdent({ image: v })} disabled={readOnly} />
           </Setting>
           <Setting label={tr('Tags')} help={tr('business classification — domain, exposure, criticality — never a governance axis')}>
             <TagsInput value={identity.tags} onChange={(v) => setIdent({ tags: v })} />

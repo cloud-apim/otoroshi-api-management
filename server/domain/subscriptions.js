@@ -35,7 +35,7 @@ export const OPEN_STATUSES = ['pending', 'pending_payment', 'active', 'suspended
 export const PROJECTED_STATUSES = ['active', 'suspended', 'expired'];
 
 export async function listSubscriptions(workspaceId, { apiId, applicationId, status, userId, planId } = {}) {
-  return db`select s.*, a.name as api_name, a.version as api_version, a.slug as api_slug, app.name as application_name,
+  return db`select s.*, a.name as api_name, a.translations as api_translations, a.version as api_version, a.slug as api_slug, app.name as application_name,
       app.team_id as application_team_id, t.name as team_name, u.email as requested_by_email,
       (select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'client_id', c.client_id, 'kind', c.kind, 'status', c.status, 'shared', c.shared)), '[]')
          from credentials c where (c.subscription_id = s.id and c.kind <> 'alias')
@@ -52,7 +52,7 @@ export async function listSubscriptions(workspaceId, { apiId, applicationId, sta
 }
 
 export async function getSubscription(workspaceId, id) {
-  const rows = await db`select s.*, a.name as api_name, a.version as api_version, app.name as application_name, app.team_id as application_team_id
+  const rows = await db`select s.*, a.name as api_name, a.translations as api_translations, a.version as api_version, app.name as application_name, app.team_id as application_team_id
     from subscriptions s join apis a on a.id = s.api_id join applications app on app.id = s.application_id
     where s.workspace_id = ${workspaceId} and s.id = ${id}`;
   if (!rows[0]) throw notFound('subscription not found');

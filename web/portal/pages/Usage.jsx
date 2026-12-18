@@ -7,7 +7,7 @@ import { fmtBytes, fmtDate, fmtNumber } from '../../shared/lib.js';
 import { TypedUsage, typedUsageTitle } from '../../shared/typed-usage.jsx';
 import { api, runtime, usePortal } from '../context.jsx';
 import { useI18n } from '../i18n.jsx';
-import { PageHeader, RequireUser } from '../common.jsx';
+import { PageHeader, RequireUser, useApiText } from '../common.jsx';
 
 // the timeframes of the analytics of the portal: presets first, then a custom range; those that go
 // further back than the history of the portal are not offered
@@ -76,6 +76,7 @@ function UsageView() {
 
 function FilterBar({ filters, reset = {}, children }) {
   const { t } = useI18n();
+  const texts = useApiText();
   const { params, setParams, range, f, offered, days } = filters;
   const apps = useLoad(() => api.get('/applications'), []);
   const apis = useLoad(() => api.get('/apis'), []);
@@ -84,7 +85,7 @@ function FilterBar({ filters, reset = {}, children }) {
   const keys = useLoad(() => api.get('/subscriptions'), []);
   const keyOptions = (keys.data || [])
     .filter((k) => (!f.application || k.application_id === f.application) && (!f.api || k.api_id === f.api) && !['pending', 'pending_payment', 'rejected'].includes(k.status))
-    .map((k) => ({ value: k.id, label: `${k.api_name} ${k.api_version} · ${k.plan_name}${k.client_ids[0] ? ` — ${k.client_ids[0]}` : ''}${f.application ? '' : ` (${k.application_name})`}` }));
+    .map((k) => ({ value: k.id, label: `${texts.subName(k)} ${k.api_version} · ${k.plan_name}${k.client_ids[0] ? ` — ${k.client_ids[0]}` : ''}${f.application ? '' : ` (${k.application_name})`}` }));
   const earliest = localInput(new Date(Date.now() - days * 86400e3).toISOString());
   const [from, setFrom] = useState(localInput(params.get('from')));
   const [to, setTo] = useState(localInput(params.get('to')));
@@ -122,7 +123,7 @@ function FilterBar({ filters, reset = {}, children }) {
           value={f.api}
           onChange={(v) => setParams({ api: v || null, subscription: null, ...reset })}
           aria-label={t('usage.api')}
-          options={[{ value: '', label: t('usage.allapis') }, ...latest.map((a) => ({ value: a.id, label: `${a.name} ${a.version}` }))]}
+          options={[{ value: '', label: t('usage.allapis') }, ...latest.map((a) => ({ value: a.id, label: `${texts.name(a)} ${a.version}` }))]}
         />
       </div>
       <div style={{ minWidth: 240 }}>
