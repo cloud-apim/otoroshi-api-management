@@ -188,6 +188,9 @@ The notes of each release: the section of a version is the body of its GitHub re
   title; a text of its own in the footer, Markdown per language, instead of the © line; in the mode templates, the
   footer written as a template (`templates.footer`, `{% $year %}`); and *Powered by* shown or not
   (`footer.poweredBy`). Console: Developer portal › Navigation, › Templates.
+- **The Helm chart published with each release**, on the GitHub container registry as an OCI chart at the version of
+  the product: `helm install apim oci://ghcr.io/cloud-apim/charts/otoroshi-api-management --version <version>` — no
+  clone needed (Helm 3.8 or later). The release checks that the chart is at the version of the product, and lints it.
 - **The chat of an MCP server sends its model nothing it reasoned**: the conversation sent back kept the parts of an
   answer a model reasoned (thinking parts), and its messages reached the model as the browser wrote them. The product now sends the
   messages and the tools as chat completions take them — the tools not strict —, without reasoning fields, thinking

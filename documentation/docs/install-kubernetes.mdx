@@ -29,8 +29,11 @@ it on Kubernetes.
 
 - **A Kubernetes cluster** that serves `apiextensions.k8s.io/v1` and `networking.k8s.io/v1` (1.19
   and later), and `kubectl`.
-- **Helm 3**, for the chart. The chart is in the repository: install it from a clone, at the tag of
-  the version you install (`git clone --branch v0.5.0 https://github.com/cloud-apim/otoroshi-api-management`).
+- **Helm 3** (3.8 or later), for the chart. Each release publishes it on the GitHub container registry, as an OCI
+  chart at the version of the product — `oci://ghcr.io/cloud-apim/charts/otoroshi-api-management`, from the release
+  after 0.5.0 —; it is also in the repository, to install from a clone at the tag of the version you install
+  (`git clone --branch v0.5.0 https://github.com/cloud-apim/otoroshi-api-management`, the chart in
+  `deploy/helm/otoroshi-api-management`).
 - **Otoroshi 18.3.0** or later, its admin API reachable from the pods, and an **admin API key with every
   right** (see [what an installation needs](./install.mdx#what-an-installation-needs)).
 - **PostgreSQL 14** or later, reachable from the pods, with **two databases** owned by the user
@@ -140,7 +143,9 @@ ingress:
 ### 3. Install
 
 ```bash
-helm install apim deploy/helm/otoroshi-api-management -n apim -f values.yaml
+helm install apim oci://ghcr.io/cloud-apim/charts/otoroshi-api-management --version <version> -n apim -f values.yaml
+# or from a clone of the repository, at the tag of the version:
+#   helm install apim deploy/helm/otoroshi-api-management -n apim -f values.yaml
 kubectl -n apim rollout status deploy/apim-otoroshi-api-management
 kubectl -n apim rollout status deploy/apim-otoroshi-api-management-controller
 ```
@@ -525,8 +530,9 @@ ingress:
 ```
 
 ```bash
-helm install apim deploy/helm/otoroshi-api-management -n apim -f values.yaml
-helm install apim-portals deploy/helm/otoroshi-api-management -n apim -f values.yaml -f values-portals.yaml --skip-crds
+CHART=oci://ghcr.io/cloud-apim/charts/otoroshi-api-management   # or deploy/helm/otoroshi-api-management, from a clone
+helm install apim $CHART --version <version> -n apim -f values.yaml
+helm install apim-portals $CHART --version <version> -n apim -f values.yaml -f values-portals.yaml --skip-crds
 ```
 
 Both share the `Secret` and the databases. `config.ingestUrl` names the release that ingests: by

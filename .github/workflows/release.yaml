@@ -1,9 +1,9 @@
 name: release
 
 # A tag v<version> publishes the product: its executables for linux and macos, x64 and arm64, and
-# its documentation as a zip, attached to the GitHub release with their checksums, and its image for
-# linux/amd64 and linux/arm64 on the GitHub container registry. Run by hand, it builds all of them
-# and publishes nothing.
+# its documentation as a zip, attached to the GitHub release with their checksums, its image for
+# linux/amd64 and linux/arm64 and its Helm chart (an OCI artifact) on the GitHub container registry.
+# Run by hand, it builds all of them and publishes nothing.
 on:
   push:
     tags: ['v*']
@@ -153,3 +153,43 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  # the Helm chart, at the version of the product (scripts/release.js writes it in Chart.yaml), as an OCI
+  # artifact beside the image:
+  #   helm install apim oci://ghcr.io/<owner>/charts/otoroshi-api-management --version <version>
+  chart:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: azure/setup-helm@v4
+
+      - name: the chart is at the version of the package
+        run: |
+          version="$(node -p 'require("./package.json").version')"
+          grep -qx "version: $version" deploy/helm/otoroshi-api-management/Chart.yaml
+          grep -qx "appVersion: \"$version\"" deploy/helm/otoroshi-api-management/Chart.yaml
+
+      # rendered with the values it requires, the way an installation gives them
+      - name: lint
+        run: |
+          helm lint deploy/helm/otoroshi-api-management \
+            --set secrets.databaseUrl=postgres://apim@db/apim,secrets.otoroshiClientId=id,secrets.otoroshiClientSecret=secret \
+            --set secrets.adminToken=token,secrets.ingestToken=token,secrets.bootstrapPassword=password,secrets.secretsKey=key
+
+      - name: package
+        run: helm package deploy/helm/otoroshi-api-management --destination dist/chart
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chart
+          path: dist/chart/*.tgz
+
+      - name: push
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          OWNER: ${{ github.repository_owner }}
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$TOKEN" | helm registry login ghcr.io --username "${{ github.actor }}" --password-stdin
+          helm push dist/chart/otoroshi-api-management-*.tgz "oci://ghcr.io/${OWNER,,}/charts"
