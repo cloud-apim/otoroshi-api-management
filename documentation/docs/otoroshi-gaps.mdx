@@ -67,3 +67,20 @@ The events of the suite name the API a call reached, not the plan nor the subscr
 
 **Meanwhile:** the product finds the plan from the key that called; a caller not identified is the
 API's only.
+
+## Keys
+
+What [telling a consumer before it counts](./concepts/plans.mdx#told-before-it-counts) runs into.
+
+### The admin API does not say when the secret of a key rotates
+
+<p className="gap-meta">
+  <span className="badge badge--secondary">low</span>
+  <a href="https://github.com/MAIF/otoroshi/issues/3056">otoroshi#3056</a>
+</p>
+
+For a key whose secret rotates, the gateway keeps the start of the period to itself: its admin API says neither
+when the next secret is made nor when the current one stops working.
+
+**Meanwhile:** the product counts the grace period from the first time it sees the next secret, read every ten
+minutes: the end it tells the consumer — *around* a date — can be late by up to twenty minutes.
