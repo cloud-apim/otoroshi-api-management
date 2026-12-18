@@ -66,6 +66,7 @@ import * as sharedResources from '../domain/resources.js';
 import { deleteUser, isBootstrapAdmin } from '../domain/people.js';
 import { usageOf } from '../payments/usage.js';
 import * as reports from '../domain/reports.js';
+import { normalizeTimezone } from '../domain/timezone.js';
 import * as joining from '../domain/joining.js';
 import { locationOf } from '../domain/gateway-location.js';
 import { accessView, limitsView } from '../domain/subscription-overrides.js';
@@ -2095,9 +2096,12 @@ r.get('/workspaces/:ws/analytics/scope', async ({ ctx, params }) => {
 r.get('/workspaces/:ws/reports/usage', async ({ ctx, params, query }) => {
   const c = await ws(ctx, params, VIEW);
   const flag = (k) => ['true', '1', 'yes'].includes(String(query.get(k) || '').toLowerCase());
+  // the time zone asked for, or the workspace's, or UTC
+  const timezone = normalizeTimezone(query.get('timezone'), 'timezone') || c.workspace.timezone || 'UTC';
   const report = await reports.usageReport({
     workspaceId: c.workspace.id,
-    range: reports.reportRange({ period: query.get('period'), from: query.get('from'), to: query.get('to') }),
+    timezone,
+    range: reports.reportRange({ period: query.get('period'), from: query.get('from'), to: query.get('to') }, new Date(), timezone),
     by: query.get('by') || 'api',
     split: query.get('split') || 'none',
     compare: flag('compare'),

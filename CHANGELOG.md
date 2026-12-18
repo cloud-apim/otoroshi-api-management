@@ -188,6 +188,11 @@ The notes of each release: the section of a version is the body of its GitHub re
   title; a text of its own in the footer, Markdown per language, instead of the © line; in the mode templates, the
   footer written as a template (`templates.footer`, `{% $year %}`); and *Powered by* shown or not
   (`footer.poweredBy`). Console: Developer portal › Navigation, › Templates.
+- **The reports in a time zone**: the workspace has one (Workspace settings › General › Time zone,
+  `PUT …/workspaces/<ws>` `timezone`, `otoroshi-apim workspaces timezone`, its Workspace document), and a report may ask
+  for another (`timezone=`, `--timezone`, the console): its periods, its months, weeks and days are the zone's.
+  Exact while the rollups are hourly; a report that reads the days the retention compacted (days of UTC) in another
+  zone says it is approximate. Without a zone, UTC as before.
 - **A person withdraws their request to join a portal, or changes its answers**, from **Join**: withdrawn, it is
   closed — not a refusal, they ask again whenever they want —; with new answers, checked again, the review starts
   over at its first step when a step already decided, the same steps and deadline, the administrators told
@@ -256,7 +261,7 @@ The notes of each release: the section of a version is the body of its GitHub re
   request, the decision endpoints and the links of the validators; the hand-overs of the APIs; the
   conversations left with the former team of their API given to its team; the image of an API, its name and its
   description by language; the name of an announcement; the steps of a request to join a portal, and the links of
-  its validators.
+  its validators; the time zone of a workspace, the monthly emails of its reports.
 - **A request to join a portal now expires** after the days of the portal (30 by default; Settings › New members),
   the review of its administrators included; the requests waiting at the upgrade keep no deadline. Accepting or
   rejecting a request in steps (`POST …/membership-requests/<id>/accept|reject`) decides the step it waits at: the

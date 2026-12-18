@@ -64,6 +64,7 @@ ${SETUP_HELP}
   workspaces location <ws> [--tenant t [--teams a,b] | --default]
                                        where its entities land on the gateway: a tenant and its teams
                                        (installation administrators); what is deployed moves there
+  workspaces timezone <ws> [<zone> | --none]   the time zone of its reports (Europe/Paris…): printed, set, or none (UTC)
   workspaces domains <ws> [<domain>… | --none]
                                        the domains its APIs may be served on (api.example.com, *.example.com):
                                        printed, set, or none (any domain)
@@ -227,11 +228,12 @@ ${SETUP_HELP}
   drift <ws>                            run drift detection and print the reports
   reports usage <ws> [--period last-month | --from 2026-10-01 --to 2026-10-31]
           [--by api|plan|application|team|subscription] [--split month|week|day] [--compare]
-          [--api id] [--plan id] [--application id] [--team id] [--subscription id]
+          [--api id] [--plan id] [--application id] [--team id] [--subscription id] [--timezone Europe/Paris]
           [-o table|json|yaml|xlsx|csv] [--out file]
                                        the calls of a period, as the usage billing counts them, with the
                                        prices of the plans; xlsx and csv written to --out (or the name
-                                       the server gives) — the periods are in UTC
+                                       the server gives) — the periods in the time zone of the workspace
+                                       (UTC when it has none), or the one given
   analytics typed <ws> <api> [--from date] [--to date] [--subscription id]
                                        what an api of an extension did by its own figures: the tokens and
                                        cost of an AI api by model, the tool calls of an MCP server by tool,
@@ -472,7 +474,7 @@ async function main() {
     case 'reports': {
       if (sub !== 'usage') throw new Error('reports usage <ws> …');
       const q = new URLSearchParams();
-      for (const k of ['period', 'from', 'to', 'by', 'split', 'api', 'plan', 'application', 'team', 'subscription']) if (typeof flags[k] === 'string') q.set(k, flags[k]);
+      for (const k of ['period', 'from', 'to', 'by', 'split', 'api', 'plan', 'application', 'team', 'subscription', 'timezone']) if (typeof flags[k] === 'string') q.set(k, flags[k]);
       if (!q.has('period') && !q.has('from')) q.set('period', 'last-month');
       if (flags.compare) q.set('compare', 'true');
       const path = `${ws(a1)}/reports/usage`;
@@ -486,7 +488,9 @@ async function main() {
       }
       const r = await call('GET', `${path}?${q}`);
       if (OUTPUT !== 'table') return print(r);
-      console.log(`${r.period.from.slice(0, 10)} to ${r.period.to.slice(0, 10)} (UTC, excluded), by ${r.by}${r.previous ? `, against ${r.previous.from.slice(0, 10)} to ${r.previous.to.slice(0, 10)}` : ''}`);
+      const wall = (t) => new Intl.DateTimeFormat('sv-SE', { timeZone: r.timezone || 'UTC', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(t));
+      console.log(`${wall(r.period.from)} to ${wall(r.period.to)} (${r.timezone || 'UTC'}, excluded), by ${r.by}${r.previous ? `, against ${wall(r.previous.from)} to ${wall(r.previous.to)}` : ''}`);
+      for (const n of r.notes || []) console.log(`  approximate: ${n}`);
       const total = { names: { [r.by === 'subscription' ? 'application' : r.by === 'plan' ? 'api' : r.by]: 'Total' }, ...r.totals, previous: { calls: r.totals.previous_calls }, change: r.totals.previous_calls ? (r.totals.calls - r.totals.previous_calls) / r.totals.previous_calls : null };
       const name = (x) => Object.values(x.names).filter(Boolean).join(' › ');
       return print([...r.rows, total], [
@@ -579,6 +583,12 @@ async function main() {
       throw new Error('gateway-entities list|kinds|candidates|add|remove');
     }
     case 'workspaces': {
+      if (sub === 'timezone') {
+        const given = args[3];
+        const r = given || flags.none ? await call('PUT', ws(a1), { timezone: flags.none ? null : given }) : await call('GET', ws(a1));
+        if (OUTPUT !== 'table') return print({ timezone: r.timezone || null });
+        return console.log(r.timezone || 'UTC (none set)');
+      }
       if (sub === 'domains') {
         const given = args.slice(3);
         const r = given.length || flags.none ? await call('PUT', ws(a1), { api_domains: flags.none ? [] : given }) : await call('GET', ws(a1));

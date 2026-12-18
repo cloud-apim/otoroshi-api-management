@@ -20,11 +20,23 @@ its administrators.
 
 | Setting | What it is |
 |---|---|
-| **Period** | last month (the default), this month, last or this quarter, last or this year, the last 30 days — or from a day to a day, both included. **In UTC**, as the rollups |
+| **Period** | last month (the default), this month, last or this quarter, last or this year, the last 30 days — or from a day to a day, both included. In the [time zone](#its-time-zone) of the workspace, or the one asked; UTC when there is none |
 | **Grouped by** | API · plan (with its prices) · application (with its team) · team · subscription (with its application, team, API and plan) |
 | **Split** | the whole period, or month by month, week by week (from Monday), day by day: one column per month, week or day, the empty ones too |
 | **Compared with the period before** | the change of each row against the period before: the month before for a month, the quarter before for a quarter — as many whole months when the period is whole months, as many days otherwise. A row of the period before with no call in this one is in the report, at zero |
 | **Only…** | one API, one of its plans, one application, one team, one subscription |
+
+### Its time zone
+
+The months, weeks and days of a report are those of a **time zone**: the workspace's (**Workspace settings › General ›
+Time zone**, an IANA name — `Europe/Paris`, `America/New_York`), or the one a report asks for; UTC when neither says.
+November in Paris starts at 23:00 UTC on the 31st of October: its calls are November's.
+
+A report is **exact** in a time zone while its rollups are hours — 90 days by default (Gateway › Ingestion) — and when
+the zone is a whole number of hours from UTC. The days the retention compacted are days of UTC: a report that reads
+them in another zone counts their calls on the day of the zone their UTC day starts in, and says it is approximate
+(`exact: false`, its `notes`; a warning in the console; a line of the sheet *About*). A zone of half hours — India —
+reads its days to the hour.
 
 Everything the page shows is in its url: a report is a link to share, or to bookmark — *the last
 month of the Books API, by subscription*. A row leads to its dashboards, over the period of the
@@ -66,8 +78,8 @@ older than the request log (`retention.callsDays`, 30 days by default).
   numbers with their format, a frozen header, filters on every column;
 - with a split, **Calls by month** (or week, day), **Billed calls by month** and **Amount EUR by
   month** for each currency — a row per group, a column per month, a total;
-- **About**: the workspace, the period, the grouping, the filters, when and by whom it was made,
-  how it counts.
+- **About**: the workspace, its time zone, the period as its wall clock reads it, the grouping, the filters, when
+  and by whom it was made, how it counts — and what is approximate.
 
 The **CSV** is the first sheet, comma-separated, UTF-8 with a byte order mark so that a spreadsheet
 reads its accents; a text that would read as a formula starts with `'`.
@@ -88,10 +100,13 @@ curl -H 'Authorization: Bearer <token>' \
 | `compare` | `true`: the period before too |
 | `api`, `plan`, `application`, `team`, `subscription` | only that one |
 | `format` | `json` (default), `xlsx`, `csv` |
+| `timezone` | an IANA name: the months, weeks and days of the report — the workspace's by default, UTC when it has none |
 
 ```bash
 otoroshi-apim reports usage default --period last-quarter --by team --split month --compare
 otoroshi-apim reports usage default --from 2026-10-01 --to 2026-10-31 --by subscription -o xlsx --out october.xlsx
+otoroshi-apim reports usage default --period last-month --timezone America/New_York
+otoroshi-apim workspaces timezone default Europe/Paris     # the time zone of its reports
 ```
 
 A viewer makes a personal API token in the console (user menu › API tokens): it reads the reports and

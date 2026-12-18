@@ -178,6 +178,29 @@ describe('a usage report', () => {
     expect(byName(r, 'application').Ships).toMatchObject({ calls: 0, previous: { calls: 1040 }, change: -1 });
   });
 
+  test('in a time zone — of the workspace, or the one asked: its months and days; 23:00 UTC on the 31st of October is November in Paris', async () => {
+    const utc = await report({ from: '2026-10-01', to: '2026-10-31', by: 'api' });
+    const paris = await report({ from: '2026-10-01', to: '2026-10-31', by: 'api', timezone: 'Europe/Paris' });
+    expect([utc.timezone, paris.timezone]).toEqual(['UTC', 'Europe/Paris']);
+    expect(paris.period).toEqual({ from: '2026-09-30T22:00:00.000Z', to: '2026-10-31T23:00:00.000Z' });
+    expect([byName(utc, 'api')['Maps 2.0.0'].calls, byName(paris, 'api')['Maps 2.0.0'].calls]).toEqual([27, 7]);
+    // split by day: the days of the zone
+    const days = await report({ from: '2026-10-31', to: '2026-11-01', by: 'api', split: 'day', timezone: 'Europe/Paris' });
+    expect(days.buckets).toEqual(['2026-10-31', '2026-11-01']);
+    expect(byName(days, 'api')['Maps 2.0.0'].buckets['2026-11-01'].calls).toBe(20);
+    expect(byName(days, 'api')['Books 1.0.0'].buckets['2026-11-01'].calls).toBe(1000);
+    // the zone of the workspace, by default
+    await call('PUT', ws(''), { timezone: 'Europe/Paris' });
+    expect((await report({ from: '2026-10-01', to: '2026-10-31', by: 'api' })).period.from).toBe('2026-09-30T22:00:00.000Z');
+    expect((await call('PUT', ws(''), { timezone: 'Mars/Olympus' }, { raw: true })).status).toBe(400);
+    await call('PUT', ws(''), { timezone: null });
+    // long ago, the rollups are days of UTC: approximate, and said so; UTC, exact
+    const old = await report({ from: '2025-01-01', to: '2025-01-31', by: 'api', timezone: 'Europe/Paris' });
+    expect([old.exact, old.notes?.[0]]).toEqual([false, expect.stringContaining('days of UTC')]);
+    expect((await report({ from: '2025-01-01', to: '2025-01-31', by: 'api' })).exact).toBe(true);
+    expect((await call('GET', ws(`/reports/usage?${new URLSearchParams({ ...SEPT_OCT, timezone: 'Mars/Olympus' })}`), null, { raw: true })).status).toBe(400);
+  });
+
   test('refused: what it cannot group by, split by, or read as a period', async () => {
     for (const q of [{ ...SEPT_OCT, by: 'person' }, { ...SEPT_OCT, split: 'hour' }, { by: 'api' }, { ...SEPT_OCT, format: 'pdf' }]) expect((await call('GET', ws(`/reports/usage?${new URLSearchParams(q)}`), null, { raw: true })).status).toBe(400);
   });

@@ -10,6 +10,7 @@ import { normalizeCategories } from './discovery.js';
 import { normalizeDomainPatterns } from './model.js';
 import { enqueue } from './tasks.js';
 import { policy as ingestPolicy } from './ingest-policy.js';
+import { normalizeTimezone } from './timezone.js';
 import { checkedLocation, normalizeLocation, sameLocation } from './gateway-location.js';
 
 export function publicUser(u) {
@@ -293,8 +294,10 @@ export async function updateWorkspace(ctx, ws, patch) {
       relocated = true;
     }
   }
+  // the time zone of its reports — none: UTC
+  const timezone = patch.timezone !== undefined ? normalizeTimezone(patch.timezone) : ws.timezone ?? null;
   const rows = await db`update workspaces set name = ${name}, description = ${description}, portal = ${portal},
-    metadata = ${metadata}, api_domains = ${apiDomains}, allow_shared_resources = ${allowShared}, gateway_location = ${location}, updated_at = now() where id = ${ws.id} returning *`;
+    metadata = ${metadata}, api_domains = ${apiDomains}, allow_shared_resources = ${allowShared}, gateway_location = ${location}, timezone = ${timezone}, updated_at = now() where id = ${ws.id} returning *`;
   if (maintenanceChanged)
     await audit(ctx, { action: 'portal.maintenance', workspaceId: ws.id, entityKind: 'workspace', entityId: ws.id, summary: portal.maintenance?.enabled ? `the portal of ${name} put under maintenance: only its administrators sign in` : `the portal of ${name} open again`, data: { enabled: !!portal.maintenance?.enabled } });
   const where = normalizeLocation(location);

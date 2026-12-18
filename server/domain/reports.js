@@ -4,7 +4,9 @@
 // console, the admin api and the command line; as a spreadsheet (.xlsx) or CSV.
 //
 // Read from the computed path — the rollups, and the calls not rolled up yet —, which is exhaustive:
-// the reports count what the usage billing counts. The periods are in UTC, as the rollups.
+// the reports count what the usage billing counts. The periods are in a time zone — the workspace's, or the one a
+// report asks for, UTC by default —: exact while the rollups are hourly (and the zone a whole number of hours from
+// UTC); the days the retention compacted are days of UTC, which the report says.
 // Not an invoice: the payment provider makes those — these are the quantities and the prices they
 // come from.
 
@@ -15,6 +17,7 @@ import { deployedSnapshot } from './deployments.js';
 import { rolledUntil } from './retention.js';
 import { xlsx } from '../http/xlsx.js';
 import { csv as toCsv } from '../http/csv.js';
+import { UTC, isUtc, partsOf, wallClock, wholeHours, zoned } from './timezone.js';
 
 export const GROUPS = ['api', 'plan', 'application', 'team', 'subscription'];
 export const SPLITS = ['none', 'month', 'week', 'day'];
@@ -22,29 +25,26 @@ export const PERIODS = ['this-month', 'last-month', 'this-quarter', 'last-quarte
 const DAY = 86400e3;
 const MAX_DAYS = 3700;
 
-const utc = (y, m, d = 1) => new Date(Date.UTC(y, m, d));
-
-// a named period, from its first instant to the first instant after it, in UTC
-export function period(name, now = new Date()) {
-  const [y, m] = [now.getUTCFullYear(), now.getUTCMonth()];
+// a named period, from its first instant to the first instant after it, in a time zone
+export function period(name, now = new Date(), tz = UTC) {
+  const { y, m, d } = partsOf(tz, now);
   const q = Math.floor(m / 3) * 3;
+  const at = (yy, mm, dd = 1) => zoned(tz, yy, mm, dd);
   switch (name) {
     case 'this-month':
-      return { from: utc(y, m), to: utc(y, m + 1) };
+      return { from: at(y, m), to: at(y, m + 1) };
     case 'last-month':
-      return { from: utc(y, m - 1), to: utc(y, m) };
+      return { from: at(y, m - 1), to: at(y, m) };
     case 'this-quarter':
-      return { from: utc(y, q), to: utc(y, q + 3) };
+      return { from: at(y, q), to: at(y, q + 3) };
     case 'last-quarter':
-      return { from: utc(y, q - 3), to: utc(y, q) };
+      return { from: at(y, q - 3), to: at(y, q) };
     case 'this-year':
-      return { from: utc(y, 0), to: utc(y + 1, 0) };
+      return { from: at(y, 0), to: at(y + 1, 0) };
     case 'last-year':
-      return { from: utc(y - 1, 0), to: utc(y, 0) };
-    case 'last-30-days': {
-      const today = utc(y, m, now.getUTCDate());
-      return { from: new Date(today.getTime() - 29 * DAY), to: new Date(today.getTime() + DAY) };
-    }
+      return { from: at(y - 1, 0), to: at(y, 0) };
+    case 'last-30-days':
+      return { from: at(y, m, d - 29), to: at(y, m, d + 1) };
     default:
       throw badRequest(`period: one of ${PERIODS.join(', ')}`);
   }
@@ -52,12 +52,16 @@ export function period(name, now = new Date()) {
 
 const isDay = (v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v || ''));
 
-// what a report asks for: a named period, or from and to (a date is its whole day)
-export function reportRange({ period: name, from, to }, now = new Date()) {
-  if (name) return period(name, now);
-  const start = from ? new Date(from) : null;
+// what a report asks for: a named period, or from and to (a date is its whole day, in the time zone)
+export function reportRange({ period: name, from, to }, now = new Date(), tz = UTC) {
+  if (name) return period(name, now, tz);
+  const day = (v, plus = 0) => {
+    const [yy, mm, dd] = v.split('-').map(Number);
+    return zoned(tz, yy, mm - 1, dd + plus);
+  };
+  const start = from ? (isDay(from) ? day(from) : new Date(from)) : null;
   // to, a date: the day it names is in the report
-  const end = to ? new Date(isDay(to) ? new Date(to).getTime() + DAY : to) : null;
+  const end = to ? (isDay(to) ? day(to, 1) : new Date(to)) : null;
   if (!start || !end || Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) throw badRequest('a period (period=last-month…), or from and to');
   if (end <= start) throw badRequest('to comes after from');
   if (end - start > MAX_DAYS * DAY) throw badRequest(`a report covers ${MAX_DAYS} days at most`);
@@ -69,29 +73,35 @@ const label = (split, t) => {
   return split === 'month' ? d.toISOString().slice(0, 7) : d.toISOString().slice(0, 10);
 };
 
-// the buckets of a period, in order, the empty ones too
-function bucketsOf(split, from, to) {
+// a day of the calendar, its months and days rolled over: { y, m, d }
+const calendar = (y, m, d) => {
+  const n = new Date(Date.UTC(y, m, d));
+  return { y: n.getUTCFullYear(), m: n.getUTCMonth(), d: n.getUTCDate() };
+};
+
+// the buckets of a period, in order, the empty ones too — the months, weeks and days of its time zone
+function bucketsOf(split, from, to, tz = UTC) {
   if (split === 'none') return [];
   const out = [];
-  let t = new Date(from);
-  t = split === 'month' ? utc(t.getUTCFullYear(), t.getUTCMonth()) : utc(t.getUTCFullYear(), t.getUTCMonth(), t.getUTCDate());
+  const p = partsOf(tz, from);
+  let c = split === 'month' ? { y: p.y, m: p.m, d: 1 } : { y: p.y, m: p.m, d: p.d };
   // a week starts on Monday, as date_trunc says
-  if (split === 'week') t = new Date(t.getTime() - ((t.getUTCDay() + 6) % 7) * DAY);
-  while (t < to) {
-    out.push(label(split, t));
-    t = split === 'month' ? utc(t.getUTCFullYear(), t.getUTCMonth() + 1) : new Date(t.getTime() + (split === 'week' ? 7 : 1) * DAY);
+  if (split === 'week') c = calendar(c.y, c.m, c.d - ((new Date(Date.UTC(c.y, c.m, c.d)).getUTCDay() + 6) % 7));
+  while (zoned(tz, c.y, c.m, c.d) < to) {
+    out.push(label(split, Date.UTC(c.y, c.m, c.d)));
+    c = split === 'month' ? calendar(c.y, c.m + 1, 1) : calendar(c.y, c.m, c.d + (split === 'week' ? 7 : 1));
   }
   return out;
 }
 
-// the period before: as many whole months when the period is whole months — October against
-// September, a quarter against the one before —, as many days otherwise
-export function before({ from, to }) {
-  const months = (d) => d.getUTCFullYear() * 12 + d.getUTCMonth();
-  const whole = (d) => d.getUTCDate() === 1 && d.getUTCHours() === 0 && d.getUTCMinutes() === 0 && d.getUTCSeconds() === 0 && d.getUTCMilliseconds() === 0;
-  if (whole(from) && whole(to)) {
-    const n = months(to) - months(from);
-    return { from: utc(from.getUTCFullYear(), from.getUTCMonth() - n), to: from };
+// the period before: as many whole months when the period is whole months of its time zone — October against
+// September, a quarter against the one before —, as long otherwise
+export function before({ from, to }, tz = UTC) {
+  const [a, b] = [partsOf(tz, from), partsOf(tz, to)];
+  const whole = (p) => p.d === 1 && p.h === 0 && p.min === 0 && p.s === 0;
+  if (whole(a) && whole(b) && from.getTime() % 1000 === 0 && to.getTime() % 1000 === 0) {
+    const n = b.y * 12 + b.m - (a.y * 12 + a.m);
+    return { from: zoned(tz, a.y, a.m - n), to: from };
   }
   return { from: new Date(from.getTime() - (to - from)), to: from };
 }
@@ -101,11 +111,12 @@ async function aiRolledUntil() {
   return Number(row?.last_id || 0);
 }
 
-const bucketOf = (split) => (split === 'none' ? adb`null::timestamp` : adb`date_trunc(${split}, at at time zone 'UTC')`);
+// the bucket of an instant: the month, week or day of the time zone it falls in
+const bucketOf = (split, tz = UTC) => (split === 'none' ? adb`null::timestamp` : adb`date_trunc(${split}, at at time zone ${tz})`);
 
 // the calls of a range, by subscription and plan (and bucket): the rollups, and the calls not rolled
 // up yet. success: below 400, as the usage billing counts it; served: below 500 and not a 429
-async function counts({ workspaceId, from, to, split, apiId, planId, applicationIds, subscriptionId }) {
+async function counts({ workspaceId, from, to, split, tz, apiId, planId, applicationIds, subscriptionId }) {
   const rolled = await rolledUntil();
   const apps = applicationIds ? `{${applicationIds.join(',')}}` : null;
   const where = adb`workspace_id = ${workspaceId}
@@ -113,7 +124,7 @@ async function counts({ workspaceId, from, to, split, apiId, planId, application
     and (${planId || null}::text is null or plan_id = ${planId || null})
     and (${subscriptionId || null}::text is null or subscription_id = ${subscriptionId || null})
     and (${apps}::text[] is null or application_id = any(${apps}::text[]))`;
-  return adb`select ${bucketOf(split)} as bucket, api_id, plan_id, subscription_id, application_id,
+  return adb`select ${bucketOf(split, tz)} as bucket, api_id, plan_id, subscription_id, application_id,
       sum(calls)::float8 as calls,
       coalesce(sum(calls) filter (where status_class between 100 and 399), 0)::float8 as success,
       (coalesce(sum(calls) filter (where status_class between 100 and 499), 0) - coalesce(sum(rate_limited), 0))::float8 as served,
@@ -132,14 +143,14 @@ async function counts({ workspaceId, from, to, split, apiId, planId, application
 }
 
 // the AI usage of a range, by subscription (and bucket)
-async function aiCounts({ workspaceId, from, to, split, apiId, subscriptionId }) {
+async function aiCounts({ workspaceId, from, to, split, tz, apiId, subscriptionId }) {
   const rolled = await aiRolledUntil();
   const where = adb`workspace_id = ${workspaceId}
     and (${apiId || null}::text is null or api_id = ${apiId || null})
     and (${subscriptionId || null}::text is null or subscription_id = ${subscriptionId || null})`;
   // the completions of an AI api, the tool calls of an MCP server (an MCP audit that names a tool; the
   // rest of its protocol is not counted)
-  return adb`select ${bucketOf(split)} as bucket, api_id, subscription_id,
+  return adb`select ${bucketOf(split, tz)} as bucket, api_id, subscription_id,
       coalesce(sum(events) filter (where type = 'LLMUsageAudit'), 0)::float8 as ai_events,
       coalesce(sum(events) filter (where type = 'McpAudit' and tool is not null), 0)::float8 as tool_calls,
       sum(input_tokens)::float8 as input_tokens, sum(output_tokens)::float8 as output_tokens, sum(cost_micro_usd)::float8 as cost_micro_usd,
@@ -156,9 +167,9 @@ async function aiCounts({ workspaceId, from, to, split, apiId, subscriptionId })
 }
 
 // the events of the event broker apis of a range (their traffic reports, by hour), by subscription
-async function eventCounts({ workspaceId, from, to, split, apiId, planId, applicationIds, subscriptionId }) {
+async function eventCounts({ workspaceId, from, to, split, tz, apiId, planId, applicationIds, subscriptionId }) {
   const apps = applicationIds ? `{${applicationIds.join(',')}}` : null;
-  return adb`select ${bucketOf(split)} as bucket, nullif(api_id, '') as api_id, nullif(plan_id, '') as plan_id, nullif(subscription_id, '') as subscription_id,
+  return adb`select ${bucketOf(split, tz)} as bucket, nullif(api_id, '') as api_id, nullif(plan_id, '') as plan_id, nullif(subscription_id, '') as subscription_id,
       nullif(application_id, '') as application_id, sum(published)::float8 as events_published, sum(consumed)::float8 as events_consumed
     from (select hour as at, * from event_rollups where workspace_id = ${workspaceId} and hour >= ${from} and hour < ${to}
       and (${apiId || null}::text is null or api_id = ${apiId || null})
@@ -299,7 +310,8 @@ function finish(g, buckets) {
 }
 
 // the report: its rows, the most called first, their totals, the period before when asked
-export async function usageReport({ workspaceId, range, by = 'api', split = 'none', compare = false, apiId = null, planId = null, applicationId = null, teamId = null, subscriptionId = null }) {
+export async function usageReport({ workspaceId, range, by = 'api', split = 'none', compare = false, apiId = null, planId = null, applicationId = null, teamId = null, subscriptionId = null, timezone = UTC }) {
+  const tz = timezone || UTC;
   if (!GROUPS.includes(by)) throw badRequest(`by: one of ${GROUPS.join(', ')}`);
   if (!SPLITS.includes(split)) throw badRequest(`split: one of ${SPLITS.join(', ')}`);
   const { from, to } = range;
@@ -311,10 +323,10 @@ export async function usageReport({ workspaceId, range, by = 'api', split = 'non
     // a team without applications: no call is its
     if (!applicationIds.length) applicationIds = ['-'];
   }
-  const input = { workspaceId, apiId, planId, applicationIds, subscriptionId };
-  const buckets = bucketsOf(split, from, to);
+  const input = { workspaceId, apiId, planId, applicationIds, subscriptionId, tz };
+  const buckets = bucketsOf(split, from, to, tz);
   const groups = await grouped(input, cat, { from, to, split, by });
-  const previousRange = compare ? before(range) : null;
+  const previousRange = compare ? before(range, tz) : null;
   const previous = previousRange ? await grouped(input, cat, { ...previousRange, split: 'none', by }) : null;
   const rows = [...groups.values()].map((g) => finish(g, buckets));
   // the groups of the period before that had calls and have none now
@@ -329,9 +341,23 @@ export async function usageReport({ workspaceId, range, by = 'api', split = 'non
   const totals = zero();
   for (const r of rows) add(totals, { ...r, cost_micro_usd: r.cost_usd * 1e6 });
   const currencies = [...new Set(rows.flatMap((r) => Object.keys(r.amounts)))].sort();
+  // read in a zone that is not UTC: exact while its rollups are hours — and its offsets whole hours —, the days the
+  // retention compacted being days of UTC
+  const notes = [];
+  if (!isUtc(tz)) {
+    if (!wholeHours(tz)) notes.push(`${tz} is not a whole number of hours from UTC: its days are read to the hour of the rollups`);
+    const { dailyHorizon } = await import('./retention.js');
+    const { policy } = await import('./ingest-policy.js');
+    const horizon = dailyHorizon(await policy());
+    const earliest = previousRange ? previousRange.from : from;
+    if (horizon && earliest < horizon) notes.push(`before ${horizon.toISOString().slice(0, 10)} the rollups are days of UTC: the days of ${tz} are read from them`);
+  }
   return {
     by,
     split,
+    timezone: tz,
+    exact: notes.length === 0,
+    ...(notes.length ? { notes } : {}),
     period: { from: from.toISOString(), to: to.toISOString() },
     previous: previousRange ? { from: previousRange.from.toISOString(), to: previousRange.to.toISOString() } : null,
     filters: { api: apiId, plan: planId, application: applicationId, team: teamId, subscription: subscriptionId },
@@ -463,9 +489,11 @@ export function spreadsheet(report, { workspace, by: who }) {
     columns: [{ header: 'What', width: 28 }, { header: 'Value', width: 90 }],
     rows: [
       ['Workspace', workspace],
-      ['From (UTC)', new Date(report.period.from)],
-      ['To (UTC, excluded)', new Date(report.period.to)],
-      ...(report.previous ? [['Compared with', `${report.previous.from.slice(0, 10)} to ${report.previous.to.slice(0, 10)} (excluded)`]] : []),
+      ['Time zone', report.timezone || UTC],
+      ['From', wallClock(report.timezone || UTC, report.period.from)],
+      ['To (excluded)', wallClock(report.timezone || UTC, report.period.to)],
+      ...(report.previous ? [['Compared with', `${wallClock(report.timezone || UTC, report.previous.from)} to ${wallClock(report.timezone || UTC, report.previous.to)} (excluded)`]] : []),
+      ...(report.notes || []).map((n) => ['Approximate', n]),
       ['Grouped by', report.by],
       ['Split by', report.split],
       ...Object.entries(report.filters)

@@ -15,6 +15,7 @@ import { FieldFlags } from './api/SubscriptionFields.jsx';
 import { WorkspaceEmail } from './Email.jsx';
 import { WebhooksSettings } from './Webhooks.jsx';
 import { DecisionEndpoints } from './DecisionEndpoints.jsx';
+import { TIME_ZONES } from './Reports.jsx';
 
 // what a producer may read but not change: disabled, with the reason
 function ReadOnly({ when, children }) {
@@ -121,7 +122,7 @@ function GatewayLocation() {
 function General() {
   const { wapi, ws, session, isAdmin } = useWs();
   const toast = useToast();
-  const [f, setF] = useState({ name: ws.name, description: ws.description, api_domains: ws.api_domains || [], allow_shared_resources: ws.allow_shared_resources !== false });
+  const [f, setF] = useState({ name: ws.name, description: ws.description, api_domains: ws.api_domains || [], allow_shared_resources: ws.allow_shared_resources !== false, timezone: ws.timezone || '' });
   return (
     <ReadOnly when={!isAdmin}>
     <div className="card">
@@ -141,6 +142,14 @@ function General() {
         >
           <TagsInput value={f.api_domains} onChange={(v) => setF({ ...f, api_domains: v })} placeholder={tr('api.example.com, *.example.com')} />
         </Setting>
+        <Setting label={tr('Time zone')} help={tr('the months, weeks and days of its reports, and of their monthly emails — an IANA name: Europe/Paris, America/New_York. Empty: UTC')}>
+          <Input value={f.timezone} onChange={(v) => setF({ ...f, timezone: v.trim() })} list="ws-zones" placeholder="UTC" style={{ maxWidth: 260 }} />
+          <datalist id="ws-zones">
+            {TIME_ZONES.map((z) => (
+              <option key={z} value={z} />
+            ))}
+          </datalist>
+        </Setting>
         <Setting
           label={tr('Shared resources')}
           help={tr('whether its producers and administrators create shared resources — authorization servers, and shared entities written to the gateway (APIs › Shared resources). Off, the ones it has keep working: they are edited, published and deleted, and no other is created.')}
@@ -152,7 +161,7 @@ function General() {
             className="btn primary"
             onClick={async () => {
               try {
-                await wapi.put('', f);
+                await wapi.put('', { ...f, timezone: f.timezone || null });
                 toast(tr('Workspace saved'));
                 session.reload();
               } catch (e) {

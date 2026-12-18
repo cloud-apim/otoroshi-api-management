@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useQuery } from '../../shared/router.jsx';
-import { Badge, Callout, Empty, Icon, Loader, Select, Switch, useLoad } from '../../shared/ui.jsx';
+import { Badge, Callout, Empty, Icon, Input, Loader, Select, Switch, useLoad } from '../../shared/ui.jsx';
 import { StatTile } from '../../shared/charts.jsx';
 import { fmtCo2, fmtEnergy, fmtUsd, fmtWater } from '../../shared/typed-usage.jsx';
 import { ListToolbar, Pager, useLocalPaging } from '../../shared/lists.jsx';
@@ -46,22 +46,28 @@ const count = (n) => (n === null || n === undefined ? '—' : Number(n).toLocale
 const money = (n, currency) => Number(n || 0).toLocaleString(locale(), { style: 'currency', currency, maximumFractionDigits: 2 });
 const percent = (v, signed = false) =>
   v === null || v === undefined ? '—' : `${signed && v > 0 ? '+' : ''}${(v * 100).toLocaleString(locale(), { maximumFractionDigits: 1 })} %`;
-const day = (iso) => new Date(iso).toISOString().slice(0, 10);
+// a day as the time zone of the report reads it
+const day = (iso, tz = 'UTC') => new Intl.DateTimeFormat('sv-SE', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(iso));
 // the last day of a period, its end being the first instant after it
-const lastDay = (iso) => day(new Date(new Date(iso).getTime() - 1).toISOString());
+const lastDay = (iso, tz) => day(new Date(new Date(iso).getTime() - 1).toISOString(), tz);
+// the time zones the browser knows, for the list of the field
+export const TIME_ZONES = typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : ['UTC'];
 
 export function ReportsPage() {
-  const { wapi, slug } = useWs();
+  const { wapi, slug, ws } = useWs();
   const [params, setParams] = useQuery();
   const scope = useLoad(() => wapi.get('/analytics/scope'), [slug]);
   const period = params.get('period') || (params.get('from') ? 'custom' : 'last-month');
   const by = params.get('by') || 'api';
   const split = params.get('split') || 'none';
   const compare = params.get('compare') === 'true';
+  // the time zone asked for; none, the workspace's
+  const timezone = params.get('timezone') || '';
+  const [zone, setZone] = useState(timezone);
   const f = Object.fromEntries(['api', 'plan', 'application', 'team', 'subscription'].map((k) => [k, params.get(k) || '']));
   const [from, setFrom] = useState(params.get('from') || '');
   const [to, setTo] = useState(params.get('to') || '');
-  const q = new URLSearchParams({ by, split, ...(compare ? { compare: 'true' } : {}) });
+  const q = new URLSearchParams({ by, split, ...(compare ? { compare: 'true' } : {}), ...(timezone ? { timezone } : {}) });
   if (period === 'custom') {
     if (params.get('from')) q.set('from', params.get('from'));
     if (params.get('to')) q.set('to', params.get('to'));
@@ -108,6 +114,19 @@ export function ReportsPage() {
           <Select value={by} onChange={(v) => set({ by: v })} options={GROUPS} style={{ width: 180 }} aria-label={tr('group by')} />
           <Select value={split} onChange={(v) => set({ split: v === 'none' ? null : v })} options={SPLITS} style={{ width: 170 }} aria-label={tr('split by')} />
           <Switch checked={compare} onChange={(v) => set({ compare: v ? 'true' : null })} label={tr('Compare with the period before')} />
+          <span className="row gap-6">
+            <Input value={zone} onChange={setZone} list="report-zones" placeholder={ws.timezone || 'UTC'} aria-label={tr('time zone')} style={{ width: 190 }} />
+            <datalist id="report-zones">
+              {TIME_ZONES.map((z) => (
+                <option key={z} value={z} />
+              ))}
+            </datalist>
+            {zone !== timezone && (
+              <button className="btn sm" onClick={() => set({ timezone: zone || null })}>
+                {tr('Apply')}
+              </button>
+            )}
+          </span>
         </div>
         <div className="row wrap">
           <Select
@@ -170,14 +189,24 @@ function Report({ r, slug }) {
   return (
     <div className="col gap-16">
       <div className="muted small">
-        <Tr text={'From {0} to {1}, UTC'} args={[day(r.period.from), lastDay(r.period.to)]} />
+        <Tr text={'From {0} to {1}, {2}'} args={[day(r.period.from, r.timezone), lastDay(r.period.to, r.timezone), r.timezone || 'UTC']} />
         {r.previous && (
           <>
             {' · '}
-            <Tr text={'compared with {0} to {1}'} args={[day(r.previous.from), lastDay(r.previous.to)]} />
+            <Tr text={'compared with {0} to {1}'} args={[day(r.previous.from, r.timezone), lastDay(r.previous.to, r.timezone)]} />
           </>
         )}
       </div>
+      {/* read in a zone that is not UTC, from days the retention compacted: said */}
+      {!r.exact && (r.notes || []).length > 0 && (
+        <Callout kind="warning" title={tr('Approximate in this time zone')}>
+          {r.notes.map((n) => (
+            <div key={n} className="small">
+              {n}
+            </div>
+          ))}
+        </Callout>
+      )}
       <div className="grid-4">
         <StatTile
           label={tr('Calls')}

@@ -40,6 +40,8 @@ export async function workspaceDocument(ws) {
       name: ws.name,
       description: ws.description || '',
       ...(ws.api_domains?.length ? { apiDomains: ws.api_domains } : {}),
+      // the time zone of its reports
+      ...(ws.timezone ? { timezone: ws.timezone } : {}),
       ...(Object.keys(ws.metadata || {}).length ? { metadata: ws.metadata } : {}),
       teams: teams.map((t) => ({ name: t.name, ...(t.description ? { description: t.description } : {}) })),
       portal: { ...pick(ws.portal, PORTAL_KEYS), scripts: { allowed: scriptsOf(ws).enabled } },
@@ -93,6 +95,7 @@ export async function applyWorkspaceDocument(ctx, ws, doc, { fromCatalog = false
   if (spec.name !== undefined) patch.name = String(spec.name);
   if (spec.description !== undefined) patch.description = String(spec.description);
   if (spec.apiDomains !== undefined) patch.api_domains = spec.apiDomains;
+  if (spec.timezone !== undefined) patch.timezone = spec.timezone;
   if (spec.metadata !== undefined) patch.metadata = await checkValues(ws.id, 'workspace', spec.metadata);
   const portal = pick(spec.portal, PORTAL_KEYS);
   if (portal.joining !== undefined) {
@@ -188,7 +191,7 @@ export async function workspaceChanges(ws, doc, { fromCatalog = false } = {}) {
   const now = (await workspaceDocument(ws)).spec;
   const changes = [];
   const differs = (a, b) => diff(a ?? null, b ?? null).length > 0;
-  for (const [k, empty] of [['name', ''], ['description', ''], ['apiDomains', []], ['metadata', {}]]) if (spec[k] !== undefined && differs(spec[k], now[k] ?? empty)) changes.push(k);
+  for (const [k, empty] of [['name', ''], ['description', ''], ['apiDomains', []], ['metadata', {}], ['timezone', null]]) if (spec[k] !== undefined && differs(spec[k], now[k] ?? empty)) changes.push(k);
   for (const t of spec.teams || []) {
     const found = now.teams.find((x) => x.name.toLowerCase() === String(t.name).trim().toLowerCase());
     if (!found) changes.push(`teams[${t.name}]: created`);

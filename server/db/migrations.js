@@ -1188,6 +1188,30 @@ create index validation_links_mreq on validation_links (membership_request_id, s
 alter table validation_links add constraint validation_links_one_request check ((subscription_id is null) <> (membership_request_id is null));
 `,
   },
+  {
+    version: '0053_report_timezone_schedules',
+    sql: `
+-- the time zone of a workspace (an IANA name; none: UTC): the months, weeks and days of its reports
+alter table workspaces add column timezone text;
+-- a report sent by email each month, for the month before (reports.js): what it asks, to whom, the last month sent
+create table report_schedules (
+  id text primary key,
+  workspace_id text not null references workspaces(id) on delete cascade,
+  name text not null,
+  params jsonb not null default '{}',
+  recipients jsonb not null default '[]',
+  lang text not null default 'en',
+  enabled boolean not null default true,
+  last_month text,
+  last_sent_at timestamptz,
+  last_error text,
+  created_by text references users(id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index report_schedules_ws on report_schedules (workspace_id, name);
+`,
+  },
 ];
 
 export const analyticsMigrations = [
