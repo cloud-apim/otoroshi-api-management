@@ -1308,7 +1308,9 @@ chapter('portal-gallery', async (page) => {
   const look = (theme, lang) =>
     page.evaluate(
       (theme, lang) => {
-        localStorage.setItem('apim.theme', theme);
+        // no theme: the visitor chose none, the portal opens in the one of its design
+        if (theme) localStorage.setItem('apim.theme', theme);
+        else localStorage.removeItem('apim.theme');
         localStorage.setItem('apim.portal.lang', lang);
       },
       theme,
@@ -1319,14 +1321,16 @@ chapter('portal-gallery', async (page) => {
     await go(page, '/bramble/');
     await shot(page, 'portal-gallery-bramble-home', 'Bramble & Bay, a themed portal — its fonts, its illustration, a home of blocks styled one by one');
     await go(page, '/bramble/apis/products/plans');
-    await shot(page, 'portal-gallery-bramble-plans', 'Bramble & Bay — the plans of an API, the one most chosen drawn so, in the language of the page', { full: false });
+    await shot(page, 'portal-gallery-bramble-plans', 'Bramble & Bay — the plans of an API, the one most chosen drawn so, one on quote', { full: false });
     await look('dark', 'fr');
     await go(page, '/bramble/');
     await shot(page, 'portal-gallery-bramble-dark', 'Bramble & Bay — its dark theme, in French', { full: false });
+    // chosen by no one, on a light system: Kosmora opens dark, as its design says
+    await look(null, 'fr');
     await go(page, '/kosmora/');
-    await shot(page, 'portal-gallery-kosmora-home', 'Kosmora, a portal written as templates — classes on its elements, columns as layouts, a script drawing its stars');
+    await shot(page, 'portal-gallery-kosmora-home', 'Kosmora, a portal written as templates — classes on its elements, columns as layouts, a script drawing its stars, a footer of its own; it opens dark, the names of its APIs in French');
     await go(page, '/kosmora/apis/imagery');
-    await shot(page, 'portal-gallery-kosmora-api', 'Kosmora — the overview of an API, one template that varies with the API it shows', { full: false });
+    await shot(page, 'portal-gallery-kosmora-api', 'Kosmora — the overview of an API, one template that varies with the API it shows, its image and its name in the language of the page', { full: false });
     await look('dark', 'en');
     await go(page, '/kosmora/pages/pricing');
     await shot(page, 'portal-gallery-kosmora-pricing', 'Kosmora — a page of pricing: the live plans of three APIs, a table, questions', { full: false });

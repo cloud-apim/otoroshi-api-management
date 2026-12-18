@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <title>Imagery</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1b2a6b"/><stop offset="1" stop-color="#0a1030"/></linearGradient>
+    <radialGradient id="globe" cx="40%" cy="35%" r="75%"><stop offset="0" stop-color="#9ef0ff"/><stop offset="0.55" stop-color="#3b6cff"/><stop offset="1" stop-color="#1b1d6e"/></radialGradient>
+    <clipPath id="c"><circle cx="32" cy="34" r="20"/></clipPath>
+  </defs>
+  <rect width="64" height="64" fill="url(#bg)"/>
+  <circle cx="32" cy="34" r="20" fill="url(#globe)"/>
+  <g clip-path="url(#c)" stroke="#e8ecf8" stroke-opacity="0.55" stroke-width="1.2" fill="none">
+    <path d="M12 26h40M12 34h40M12 42h40M22 14v40M32 14v40M42 14v40"/>
+  </g>
+  <rect x="32" y="26" width="10" height="8" fill="#2dd4bf" fill-opacity="0.85"/>
+  <circle cx="32" cy="34" r="20" fill="none" stroke="#9ef0ff" stroke-opacity="0.5"/>
+</svg>

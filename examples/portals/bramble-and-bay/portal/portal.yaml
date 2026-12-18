@@ -32,6 +32,12 @@ spec:
       - { label: { en: Contact }, href: 'mailto:developers@bramble.example' }
       - { label: { en: Status, fr: État }, href: 'https://status.bramble.example' }
 
+  # the footer: a text of its own instead of the © line, beside the links above; the mention of the product stays
+  footer:
+    text:
+      en: '© 2026 Bramble & Bay — 340 farms, 12 hubs. [Become a partner](mailto:partners@bramble.example)'
+      fr: '© 2026 Bramble & Bay — 340 fermes, 12 entrepôts. [Devenir partenaire](mailto:partners@bramble.example)'
+
   # the home, block by block; a block named is reached by styles.css as [data-block=<name>], wherever it is
   home:
     blocks:

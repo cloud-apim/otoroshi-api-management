@@ -58,6 +58,13 @@ code, pre, .mono, .tag.mono { font-family: var(--mono); }
 .pt-navlink.on { background: transparent; color: var(--ink); box-shadow: inset 0 -2px 0 var(--k-teal); border-radius: 0; }
 .pt-footer { border-top: 0; position: relative; margin-top: 64px; }
 .pt-footer::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 1px; background: var(--k-aurora); opacity: .6; }
+/* the footer is a template ({% columns .k-footer %}): three columns, then the links of the footer */
+.k-footer { gap: 40px; padding: 12px 0 4px; font-size: 14px; color: var(--muted); }
+.k-footer strong { color: var(--ink); }
+.k-footer p { margin: 0 0 8px; line-height: 1.7; }
+.k-footer img { width: 36px; height: 36px; margin: 0 0 6px; }
+.k-footer a { display: block; width: fit-content; }
+.pt-footer-template + .pt-footer-bar { border-top: 1px solid var(--border); padding-top: 16px; }
 .btn { font-weight: 600; }
 .btn.primary { background: var(--k-aurora); border: 0; color: #050816; box-shadow: 0 8px 24px #5b7cff40; }
 .btn.primary:hover { filter: brightness(1.08); }
@@ -170,6 +177,8 @@ a.pt-api-card:hover { border-color: color-mix(in srgb, var(--k-blue) 55%, var(--
 .pt-plan { border-radius: 18px; background: var(--k-glass); }
 .pt-plan:hover { border-color: color-mix(in srgb, var(--k-blue) 55%, var(--border)); }
 .pt-price { background: var(--k-aurora); -webkit-background-clip: text; background-clip: text; color: transparent; font-size: 28px; }
+/* a price on quote is a sentence: smaller */
+.pt-price.quote { font-size: 22px; }
 
 /* ------------------------------------------------------------------ the free pages: their title is theirs, no card around them */
 .pt-page:has(.k-title) > h1 { display: none; }

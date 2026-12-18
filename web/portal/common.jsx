@@ -26,7 +26,7 @@ export function ApiIcon({ a, large = false }) {
   const src = a?.image ? (/^https?:\/\//i.test(a.image) ? a.image : `${runtime.base}/${a.image}`) : null;
   return (
     <span className={`pt-api-icon${large ? ' lg' : ''}${src ? ' has-image' : ''}`} aria-hidden="true">
-      {src ? <img src={src} alt="" loading="lazy" /> : (a?.name || '?').slice(0, 1).toUpperCase()}
+      {src ? <img src={src} alt="" /> : (a?.name || '?').slice(0, 1).toUpperCase()}
     </span>
   );
 }

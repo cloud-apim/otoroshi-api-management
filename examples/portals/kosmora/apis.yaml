@@ -8,8 +8,12 @@ metadata:
   name: imagery
 spec:
   version: 2.0.0
-  name: Imagery
-  description: Fourteen years of scenes of the whole planet, down to 30 cm — searched by place and time, streamed as tiles.
+  # one text alone would be the text of every language; by language, the reader's
+  name: { en: "Imagery", fr: "Imagerie" }
+  description:
+    en: "Fourteen years of scenes of the whole planet, down to 30 cm — searched by place and time, streamed as tiles."
+    fr: "Quatorze ans de scènes de toute la planète, jusqu’à 30 cm — cherchées par lieu et par date, servies en tuiles."
+  image: { file: images/imagery.svg }   # its own image, a file beside this document
   team: Imagery team
   tags: [archive, tiles, 30cm]
   visibility: public
@@ -137,8 +141,11 @@ metadata:
   name: tasking
 spec:
   version: 1.3.0
-  name: Tasking
-  description: Order a capture of any place on Earth — the next pass in under ninety minutes, the scene in your bucket.
+  name: { en: "Tasking", fr: "Programmation" }
+  description:
+    en: "Order a capture of any place on Earth — the next pass in under ninety minutes, the scene in your bucket."
+    fr: "Commandez la prise de vue de n’importe quel lieu — le prochain passage en moins de quatre-vingt-dix minutes, la scène dans votre bucket."
+  image: { file: images/tasking.svg }   # its own image, a file beside this document
   team: Imagery team
   tags: [tasking, on-demand]
   visibility: public
@@ -225,8 +232,11 @@ metadata:
   name: change-detection
 spec:
   version: 1.0.0
-  name: Change detection
-  description: Watch places, and be told when they change — new buildings, floods, felled forests — with the scenes that show it.
+  name: { en: "Change detection", fr: "Détection de changements" }
+  description:
+    en: "Watch places, and be told when they change — new buildings, floods, felled forests — with the scenes that show it."
+    fr: "Surveillez des lieux, et sachez quand ils changent — constructions, crues, forêts abattues — avec les scènes qui le montrent."
+  image: { file: images/change-detection.svg }   # its own image, a file beside this document
   team: Insights team
   tags: [alerts, webhooks, ai]
   visibility: public
@@ -301,8 +311,11 @@ metadata:
   name: atmosphere
 spec:
   version: 0.9.0
-  name: Atmosphere
-  description: Cloud cover, aerosols and air quality, from nine satellites, every hour — in beta.
+  name: { en: "Atmosphere", fr: "Atmosphère" }
+  description:
+    en: "Cloud cover, aerosols and air quality, from nine satellites, every hour — in beta."
+    fr: "Couverture nuageuse, aérosols et qualité de l’air, par neuf satellites, toutes les heures — en bêta."
+  image: { file: images/atmosphere.svg }   # its own image, a file beside this document
   team: Insights team
   tags: [beta, air-quality]
   visibility: public
@@ -346,8 +359,11 @@ metadata:
   name: places
 spec:
   version: 1.1.0
-  name: Places
-  description: Names to coordinates and back, with the footprint of every scene over a place.
+  name: { en: "Places", fr: "Lieux" }
+  description:
+    en: "Names to coordinates and back, with the footprint of every scene over a place."
+    fr: "Des noms aux coordonnées et retour, avec l’emprise de chaque scène sur un lieu."
+  image: { file: images/places.svg }   # its own image, a file beside this document
   team: Platform team
   tags: [geocoding]
   visibility: public

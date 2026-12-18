@@ -173,6 +173,8 @@ a.pt-api-card:hover { transform: translateY(-3px); border-color: var(--accent-bo
 .pt-plan { border-radius: 24px; transition: transform .15s, box-shadow .15s; }
 .pt-plan:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
 .pt-price { font-size: 30px; color: var(--accent-text); }
+/* a price on quote is a sentence: smaller */
+.pt-price.quote { font-size: 22px; }
 /* the plans most chosen, by their ids ([data-plan=<id>]): drawn so, in the language of the page */
 .pt-plan[data-plan$='_growth'] { border: 2px solid var(--accent); position: relative; }
 .pt-plan[data-plan$='_growth']::before {
@@ -194,4 +196,6 @@ a.pt-api-card:hover { transform: translateY(-3px); border-color: var(--accent-bo
 }
 .pt-footer .faint, .pt-footer .link { color: #f3e6eecc; }
 .pt-footer .link:hover { color: #fff; }
+.pt-footer .pt-footer-text, .pt-footer .pt-footer-text a { color: #f3e6eecc; }
+.pt-footer .pt-footer-text a { text-decoration: underline; text-underline-offset: 3px; }
 .pt-footer .pt-container { gap: 22px; }

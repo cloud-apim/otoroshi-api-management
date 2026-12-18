@@ -451,7 +451,7 @@ function Shell() {
             ))}
             <span className="spacer" />
             {powered && (
-              <span className="faint small">
+              <span className="faint small pt-footer-powered">
                 {t('footer.powered')}{' '}
                 <a className="link" href={PRODUCT_URL} target="_blank" rel="noopener noreferrer">
                   {PRODUCT_NAME}

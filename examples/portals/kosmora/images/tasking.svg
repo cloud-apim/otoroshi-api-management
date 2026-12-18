@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <title>Tasking</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3b2a7a"/><stop offset="1" stop-color="#0d0b2a"/></linearGradient>
+    <linearGradient id="beam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2dd4bf" stop-opacity="0.9"/><stop offset="1" stop-color="#2dd4bf" stop-opacity="0"/></linearGradient>
+  </defs>
+  <rect width="64" height="64" fill="url(#bg)"/>
+  <path d="M32 30 L20 58 H44 Z" fill="url(#beam)"/>
+  <g transform="translate(32 20) rotate(-30)">
+    <rect x="-16" y="-4" width="10" height="8" rx="1.5" fill="#7c6cff"/>
+    <rect x="6" y="-4" width="10" height="8" rx="1.5" fill="#7c6cff"/>
+    <path d="M-11 -4v8M11 -4v8" stroke="#c9c2ff" stroke-width="1"/>
+    <rect x="-5" y="-6" width="10" height="12" rx="2.5" fill="#e8ecf8"/>
+    <circle cx="0" cy="0" r="2.4" fill="#0d0b2a"/>
+  </g>
+  <circle cx="32" cy="56" r="2" fill="#2dd4bf"/>
+</svg>

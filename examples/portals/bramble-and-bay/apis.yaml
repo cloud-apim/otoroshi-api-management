@@ -8,8 +8,11 @@ metadata:
   name: products
 spec:
   version: 2.1.0
-  name: Products
-  description: Every product of the 340 farms and makers of the marketplace — seasons, origin, allergens, and the stock of each hub.
+  # one text alone would be the text of every language; by language, the reader's
+  name: { en: "Products", fr: "Produits" }
+  description:
+    en: "Every product of the 340 farms and makers of the marketplace — seasons, origin, allergens, and the stock of each hub."
+    fr: "Chaque produit des 340 fermes et artisans de la place de marché — saisons, origine, allergènes, et le stock de chaque entrepôt."
   team: Marketplace team
   tags: [catalogue, seasonal]
   visibility: public
@@ -48,7 +51,7 @@ spec:
         auth: { kind: apikey }
         rateLimit: { enabled: true, calls: 200, windowMs: 1000 }
         validation: manual
-        pricing: { kind: quote, label: { en: Revenue share — let's talk, fr: Partage des revenus — parlons-en } }
+        pricing: { kind: quote, label: { en: Revenue share, fr: Partage des revenus } }
         usageStatement: { enabled: true, required: true, prompt: Where will our products be sold, and to whom? }
     openapi:
       format: yaml
@@ -178,8 +181,10 @@ metadata:
   name: orders
 spec:
   version: 1.4.0
-  name: Orders
-  description: Baskets, checkout and the tracking of an order, for the shops that sell our produce under their own name.
+  name: { en: "Orders", fr: "Commandes" }
+  description:
+    en: "Baskets, checkout and the tracking of an order, for the shops that sell our produce under their own name."
+    fr: "Paniers, paiement et suivi d’une commande, pour les boutiques qui vendent nos produits sous leur propre nom."
   team: Marketplace team
   tags: [checkout, webhooks]
   visibility: public
@@ -313,8 +318,10 @@ metadata:
   name: delivery-slots
 spec:
   version: 1.0.0
-  name: Delivery slots
-  description: Two-hour delivery windows in 38 cities — seen, held for ten minutes, booked.
+  name: { en: "Delivery slots", fr: "Créneaux de livraison" }
+  description:
+    en: "Two-hour delivery windows in 38 cities — seen, held for ten minutes, booked."
+    fr: "Des créneaux de deux heures dans 38 villes — consultés, tenus dix minutes, réservés."
   team: Logistics team
   tags: [delivery]
   visibility: public
@@ -375,8 +382,10 @@ metadata:
   name: hubs
 spec:
   version: 1.2.0
-  name: Hubs
-  description: Our twelve cold-chain hubs — their hours, their capacity, and the carbon of every route out of them.
+  name: { en: "Hubs", fr: "Entrepôts" }
+  description:
+    en: "Our twelve cold-chain hubs — their hours, their capacity, and the carbon of every route out of them."
+    fr: "Nos douze entrepôts frigorifiques — leurs horaires, leur capacité, et le carbone de chaque tournée qui en part."
   team: Logistics team
   tags: [delivery, sustainability]
   visibility: public
@@ -426,8 +435,10 @@ metadata:
   name: recipes
 spec:
   version: 1.1.0
-  name: Recipes
-  description: Six thousand seasonal recipes, each matched to what our hubs hold today.
+  name: { en: "Recipes", fr: "Recettes" }
+  description:
+    en: "Six thousand seasonal recipes, each matched to what our hubs hold today."
+    fr: "Six mille recettes de saison, chacune accordée à ce que nos entrepôts ont aujourd’hui."
   team: Marketplace team
   tags: [content, seasonal]
   visibility: public
@@ -479,8 +490,10 @@ metadata:
   name: loyalty
 spec:
   version: 3.0.0
-  name: Loyalty
-  description: Points, rewards and member tiers — open to the partners we work with, on request.
+  name: { en: "Loyalty", fr: "Fidélité" }
+  description:
+    en: "Points, rewards and member tiers — open to the partners we work with, on request."
+    fr: "Points, récompenses et niveaux de membres — ouverts sur demande aux partenaires avec qui nous travaillons."
   team: Loyalty team
   tags: [members]
   visibility: semi_public

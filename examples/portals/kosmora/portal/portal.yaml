@@ -20,6 +20,7 @@ spec:
     favicon: assets/favicon.svg
     font: "'Space Grotesk', ui-sans-serif, system-ui, sans-serif"   # declared with @font-face in styles.css
     radius: medium
+    default: dark            # drawn for the night: a visitor who chose no theme opens it dark — their switch stays
     colors:
       light: { background: '#f4f6fb', surface: '#ffffff', text: '#0a0f1f', muted: '#566079', border: '#e1e6f2' }
       dark: { background: '#060a14', surface: '#0c1222', text: '#e8ecf8', muted: '#97a1bd', border: '#1b2540' }
@@ -33,10 +34,15 @@ spec:
       - { label: { en: Contact }, href: 'mailto:developers@kosmora.example' }
       - { label: { en: Status, fr: État }, href: 'https://status.kosmora.example' }
 
-  # in the mode templates, the home and the overview of an API are templates; the free pages too
+  # the footer: its template below (the links above stay beside it), without the mention of the product
+  footer:
+    poweredBy: false
+
+  # in the mode templates, the home, the overview of an API and the footer are templates; the free pages too
   templates:
     home: { en: { file: templates/home.en.md }, fr: { file: templates/home.fr.md } }
     api: { en: { file: templates/api.en.md }, fr: { file: templates/api.fr.md } }
+    footer: { en: { file: templates/footer.en.md }, fr: { file: templates/footer.fr.md } }
 
   pages:
     - slug: quickstart
