@@ -9,7 +9,7 @@
     <script>
       (function () {
         try {
-          var p = localStorage.getItem('apim.theme') || 'system';
+          var p = localStorage.getItem('apim.theme') || document.documentElement.getAttribute('data-default-theme') || 'system';
           var d = p === 'dark' || (p === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
           document.documentElement.dataset.theme = d ? 'dark' : 'light';
         } catch (e) {}

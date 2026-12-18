@@ -6,7 +6,7 @@ import { usePaging } from '../shared/lists.jsx';
 import { api, usePortal } from './context.jsx';
 import { I18nProvider, useI18n, usePortalText, UI_LANGUAGES } from './i18n.jsx';
 import { SmallPager, SmallSearch } from './common.jsx';
-import { assetUrl, DesignLink, PreviewBanner } from './design.jsx';
+import { assetUrl, DesignLink, DesignMarkdown, PreviewBanner, Template } from './design.jsx';
 import { PRODUCT_NAME, PRODUCT_URL } from '../shared/links.js';
 import { Home } from './pages/Home.jsx';
 import { Catalogue } from './pages/Catalogue.jsx';
@@ -310,6 +310,14 @@ function Shell() {
     if (user) api.put('/me/lang', { lang }).catch(() => {});
   }, [user?.id, lang]);
   const close = () => setMenu(false);
+  // a themed design sets its header and its footer: the title beside the logo or not, a text and a template of its
+  // own for the footer, "Powered by" or not; the default template is the product's
+  const themed = !!design && design.mode !== 'default';
+  const brandTitle = !themed || !logo || design.header?.title !== false;
+  const footerTemplate = design?.mode === 'templates' ? portalText(design.templates?.footer) : '';
+  const footerText = themed ? portalText(design.footer?.text) : '';
+  const footerLinks = design?.navigation?.footer || [];
+  const powered = !themed || design.footer?.poweredBy !== false;
   // under maintenance, its visitors read its message — but on the way to sign in; its administrators use it
   const maintenance = !!portal?.maintenance?.enabled;
   const administers = !!user && (user.is_admin || user.role === 'admin');
@@ -323,9 +331,9 @@ function Shell() {
       <PreviewBanner />
       <header className="pt-topbar">
         <div className="pt-container pt-topbar-inner">
-          <Link to="/" className="pt-brand" onClick={close}>
+          <Link to="/" className="pt-brand" onClick={close} aria-label={brandTitle ? undefined : title || workspace?.name}>
             {logo ? <img src={logo} alt="" className="pt-logo" /> : <span className="pt-mark" aria-hidden="true">{(workspace?.name || 'A').slice(0, 1)}</span>}
-            <span className="pt-brand-name">{title || workspace?.name}</span>
+            {brandTitle && <span className="pt-brand-name">{title || workspace?.name}</span>}
           </Link>
           <nav className={`pt-nav ${menu ? 'open' : ''}`} aria-label="main">
             <NavLink to="/apis" onClick={close}>
@@ -419,23 +427,39 @@ function Shell() {
         />
       </main>
       <footer className="pt-footer">
-        <div className="pt-container row">
-          <span className="faint small">
-            © {new Date().getFullYear()} {workspace?.name}
-          </span>
-          {(design?.navigation?.footer || []).map((l, i) => (
-            <DesignLink key={`f${i}`} href={l.href} className="link small">
-              {portalText(l.label)}
-            </DesignLink>
-          ))}
-          <span className="spacer" />
-          <span className="faint small">
-            {t('footer.powered')}{' '}
-            <a className="link" href={PRODUCT_URL} target="_blank" rel="noopener noreferrer">
-              {PRODUCT_NAME}
-            </a>
-          </span>
-        </div>
+        {footerTemplate && (
+          <div className="pt-container pt-footer-template">
+            <Template source={footerTemplate} variables={{ year: new Date().getFullYear() }} />
+          </div>
+        )}
+        {(!footerTemplate || footerLinks.length > 0 || powered) && (
+          <div className="pt-container row pt-footer-bar">
+            {!footerTemplate &&
+              (footerText ? (
+                <div className="pt-footer-text small">
+                  <DesignMarkdown source={footerText} />
+                </div>
+              ) : (
+                <span className="faint small">
+                  © {new Date().getFullYear()} {workspace?.name}
+                </span>
+              ))}
+            {footerLinks.map((l, i) => (
+              <DesignLink key={`f${i}`} href={l.href} className="link small">
+                {portalText(l.label)}
+              </DesignLink>
+            ))}
+            <span className="spacer" />
+            {powered && (
+              <span className="faint small">
+                {t('footer.powered')}{' '}
+                <a className="link" href={PRODUCT_URL} target="_blank" rel="noopener noreferrer">
+                  {PRODUCT_NAME}
+                </a>
+              </span>
+            )}
+          </div>
+        )}
       </footer>
     </div>
   );

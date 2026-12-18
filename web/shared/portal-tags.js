@@ -29,10 +29,12 @@ export const PORTAL_VARIABLES = [
   { name: '$api.description', description: 'its description', in: 'api' },
   { name: '$api.slug', description: 'its slug', in: 'api' },
   { name: '$api.baseUrl', description: 'the url it is called at', in: 'api' },
+  { name: '$year', description: 'in the template of the footer: the current year', in: 'footer' },
 ];
 
 // the templates a design can hold, in the mode `templates`
 export const PORTAL_TEMPLATES = [
   { key: 'home', description: 'the home page of the portal' },
   { key: 'api', description: 'the overview of an api, the first tab of its page' },
+  { key: 'footer', description: 'the footer of every page, beside its links' },
 ];

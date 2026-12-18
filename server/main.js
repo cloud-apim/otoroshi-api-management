@@ -85,12 +85,14 @@ async function serveStatic(face, relPath) {
   return null;
 }
 
-async function spaIndex(face, inject, { csp } = {}) {
+async function spaIndex(face, inject, { csp, theme } = {}) {
   const file = await uiFile(face, 'index.html');
   if (!file) {
     return new Response('ui not built: run `bun run build`', { status: 503 });
   }
   let html = await file.text();
+  // the theme a visitor who chose none opens the page in, before its first paint
+  if (theme && theme !== 'system') html = html.replace('<html lang="en">', `<html lang="en" data-default-theme="${theme}">`);
   if (inject) html = html.replace('</head>', `<script>window.__APIM__ = ${JSON.stringify(inject).replace(/</g, '\\u003c')};</script></head>`);
   // a content security policy: the inline scripts of the page carry its nonce, nothing else inline runs
   const headers = { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' };
@@ -446,7 +448,8 @@ async function handlePortal(req, url, server) {
     if (maintenance && !(path === '/portal' && req.method === 'GET') && !path.startsWith('/validations/') && !(await administers(user))) return closed();
     return dispatch(portalRouter, req, path, ctx);
   }
-  return spaIndex('portal', { workspace: ws.slug, base, exposure: currentForm().kind }, { csp: portalCsp(ws) });
+  const theme = portalDesign.openingTheme((await portalDesign.publishedDesign(ws).catch(() => null))?.design);
+  return spaIndex('portal', { workspace: ws.slug, base, exposure: currentForm().kind }, { csp: portalCsp(ws), theme });
 }
 
 // assets are never scripts: an svg is a document of its own, sandboxed; nothing is sniffed

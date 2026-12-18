@@ -54,6 +54,7 @@ export async function inlinePortalFiles(doc, { readText, readBytes }) {
   }
   for (const p of spec.pages || []) if (p?.content) p.content = await localized(p.content, `page ${p.slug}`);
   for (const k of Object.keys(spec.templates || {})) spec.templates[k] = await localized(spec.templates[k], `the template ${k}`);
+  if (spec.footer?.text) spec.footer.text = await localized(spec.footer.text, 'the text of the footer');
   if (spec.css) spec.css = await text(spec.css, 'the style sheet');
   if (spec.script) spec.script = await text(spec.script, 'the script');
   if (Array.isArray(spec.assets))

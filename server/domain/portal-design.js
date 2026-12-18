@@ -1,10 +1,10 @@
 // The design of a portal: what it looks like and what it says. Three modes —
 //  - `default`: the template of the product, as it is (its texts, its accent color, its logo, its
 //    home markdown, its pages);
-//  - `themed`: the same pages, themed (colors, font, radius, favicon, navigation), the home made of
-//    blocks, custom css;
-//  - `templates`: the home, the page of an api and the free pages written as templates (Markdoc,
-//    the components of the portal as tags), on top of the theme.
+//  - `themed`: the same pages, themed (colors, font, radius, favicon, the theme it opens in,
+//    navigation, header and footer), the home made of blocks, custom css;
+//  - `templates`: the home, the page of an api, the footer and the free pages written as templates
+//    (Markdoc, the components of the portal as tags), on top of the theme.
 // The transactional pages — subscribing, the applications, the usage, signing in — stay the
 // product's in every mode, themed.
 //
@@ -29,8 +29,11 @@ export const PORTAL_KIND = 'Portal';
 export const MODES = ['default', 'themed', 'templates'];
 export const BLOCK_KINDS = ['hero', 'featured', 'catalogue', 'categories', 'markdown'];
 const RADII = ['none', 'small', 'medium', 'large'];
+// the theme a visitor who chose none opens the portal in: their system's, light or dark — their choice wins
+export const OPENING_THEMES = ['system', 'light', 'dark'];
 const COLOR_KEYS = ['background', 'surface', 'text', 'muted', 'border'];
-const TEMPLATE_KEYS = ['home', 'api'];
+// the footer, a template of the mode templates: what the portal shows at the bottom of every page
+const TEMPLATE_KEYS = ['home', 'api', 'footer'];
 
 export const LIMITS = { text: 500, markdown: 64 * 1024, template: 256 * 1024, css: 200 * 1024, script: 500 * 1024, design: 2 * 1024 * 1024, asset: 2 * 1024 * 1024, assets: 20 * 1024 * 1024, links: 20, blocks: 30 };
 
@@ -154,10 +157,14 @@ export function normalizeDesign(input = {}, base = emptyDesign()) {
   const nav = isObject(d.navigation) ? d.navigation : {};
   const home = isObject(d.home) ? d.home : {};
   const templates = isObject(d.templates) ? d.templates : {};
+  const header = isObject(d.header) ? d.header : {};
+  const footer = isObject(d.footer) ? d.footer : {};
   const font = String(theme.font || '');
   if (font.length > 200 || /[;{}<>]/.test(font)) throw badRequest('the font of the theme is a css font-family, without ; { } < >');
   const radius = theme.radius || 'medium';
   if (!RADII.includes(radius)) throw badRequest(`the radius of the theme is one of ${RADII.join(', ')}`);
+  const opening = theme.default || 'system';
+  if (!OPENING_THEMES.includes(opening)) throw badRequest(`the theme a portal opens in is one of ${OPENING_THEMES.join(', ')}`);
   const palette = (side) =>
     Object.fromEntries(
       COLOR_KEYS.map((k) => [k, color(colors?.[side]?.[k], `the ${k} color of the ${side} theme`)]).filter(([, v]) => v)
@@ -176,9 +183,15 @@ export function normalizeDesign(input = {}, base = emptyDesign()) {
       favicon: image(theme.favicon, assets, 'the favicon'),
       font,
       radius,
+      default: opening,
       colors: { light: palette('light'), dark: palette('dark') },
     },
     navigation: { header: links(nav.header, 'the links of the header'), footer: links(nav.footer, 'the links of the footer') },
+    // the header shows the logo and the title, or the logo alone (a logo that writes the name); its controls — signing
+    // in, the language, the theme — stay the product's
+    header: { title: header.title !== false },
+    // the footer: a text of its own (markdown) instead of the © line, beside its links; "Powered by" may go
+    footer: { text: localized(footer.text, LIMITS.markdown, 'the text of the footer'), poweredBy: footer.poweredBy !== false },
     home: { markdown: localized(home.markdown, LIMITS.markdown, 'the home page'), blocks: blocks(home.blocks) },
     pages: normalizePages(d.pages),
     templates: Object.fromEntries(TEMPLATE_KEYS.map((k) => [k, localized(templates[k], LIMITS.template, `the template ${k}`)])),
@@ -207,6 +220,9 @@ export function legacyDesign(portal = {}) {
     pages: portal.pages || [],
   });
 }
+
+// the theme the portal opens in, for a visitor who chose none: a themed design's (the product's: the system's)
+export const openingTheme = (design) => (design?.mode !== 'default' && OPENING_THEMES.includes(design?.theme?.default) ? design.theme.default : 'system');
 
 // ---------------------------------------------------------------- the draft, the versions
 

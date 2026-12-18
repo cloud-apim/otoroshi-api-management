@@ -40,11 +40,14 @@ export function client(base) {
 
 const THEME_KEY = 'apim.theme';
 
+// the visitor's choice; without one, the theme the page opens in (a portal's design may say: data-default-theme)
+const openingTheme = () => document.documentElement.dataset.defaultTheme || 'system';
+
 export function getThemePref() {
   try {
-    return localStorage.getItem(THEME_KEY) || 'system';
+    return localStorage.getItem(THEME_KEY) || openingTheme();
   } catch (e) {
-    return 'system';
+    return openingTheme();
   }
 }
 

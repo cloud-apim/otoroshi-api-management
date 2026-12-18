@@ -8,6 +8,7 @@ import { Link, useRouter } from '../shared/router.jsx';
 import { Callout, Icon, Loading, Markdown, useLoad } from '../shared/ui.jsx';
 import { PORTAL_TAGS } from '../shared/portal-tags.js';
 import { designCss } from '../shared/design-css.js';
+import { applyTheme } from '../shared/lib.js';
 import { api, runtime, usePortal } from './context.jsx';
 import { useI18n, usePortalText, useT } from './i18n.jsx';
 import { ApiCard } from './pages/Catalogue.jsx';
@@ -91,6 +92,13 @@ export function applyDesign(design, { preview } = {}) {
     delete root.dataset.brand;
   }
   const themed = design.mode !== 'default';
+  // the theme it opens in, for a visitor who chose none (the page was served with the published one: a preview may differ)
+  const opening = themed && ['light', 'dark'].includes(design.theme?.default) ? design.theme.default : null;
+  if (opening !== (root.dataset.defaultTheme || null)) {
+    if (opening) root.dataset.defaultTheme = opening;
+    else delete root.dataset.defaultTheme;
+    applyTheme();
+  }
   let css = '';
   if (themed) {
     const vars = (c) =>

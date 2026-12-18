@@ -237,4 +237,19 @@ describe('the design of a portal', () => {
       source.stop(true);
     }
   });
+
+  test('a themed design sets the header, the footer and the theme the portal opens in; the visitor keeps the switch', async () => {
+    const doc = await ok('GET', ws('/portal/document'));
+    // the product's, until a design says otherwise
+    expect(doc.spec).toMatchObject({ header: { title: true }, footer: { text: {}, poweredBy: true }, theme: { default: 'system' } });
+    expect((await call('POST', ws('/portal/apply?force=true'), { ...doc, spec: { ...doc.spec, theme: { ...doc.spec.theme, default: 'dim' } } })).status).toBe(400);
+    const spec = { ...doc.spec, mode: 'templates', theme: { ...doc.spec.theme, default: 'dark' }, header: { title: false }, footer: { text: { en: '© Acme — [Legal](page:legal)' }, poweredBy: false }, templates: { ...doc.spec.templates, footer: { en: '© {% $year %} Acme' } } };
+    await ok('POST', ws('/portal/apply?publish=true&force=true'), { ...doc, spec });
+    expect((await portal()).design).toMatchObject({ header: { title: false }, footer: { text: { en: '© Acme — [Legal](page:legal)' }, poweredBy: false }, theme: { default: 'dark' }, templates: { footer: { en: '© {% $year %} Acme' } } });
+    // the page opens dark before its first paint, for a visitor who chose nothing
+    expect(await (await fetch(`${ROOT}/${WS}/`)).text()).toContain('<html lang="en" data-default-theme="dark">');
+    // the default template is the product's: its theme is the visitor's system
+    await ok('POST', ws('/portal/apply?publish=true&force=true'), { ...doc, spec: { ...spec, mode: 'default' } });
+    expect(await (await fetch(`${ROOT}/${WS}/`)).text()).toContain('<html lang="en">');
+  });
 });

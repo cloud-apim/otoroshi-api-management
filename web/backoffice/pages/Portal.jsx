@@ -101,6 +101,7 @@ const PLACEHOLDERS = {
   home: '# {% $portal.title %}\n\n{% featured limit=3 /%}\n\n{% catalogue limit=6 /%}',
   api: '# {% $api.name %} {% $api.version %}\n\n{% $api.description %}\n\n{% plans api=$api.slug /%}',
   page: '# Markdoc\n\n{% callout type="info" title="Good to know" %}…{% /callout %}',
+  footer: '{% columns %}\n{% column %}\n**{% $portal.title %}** — © {% $year %}\n{% /column %}\n{% column %}\n[Status](https://status.example.com)\n{% /column %}\n{% /columns %}',
   css: ':root {\n  /* the style sheet of the portal */\n}',
   script: '// runs in the portal, in the session of every consumer — only where scripts are allowed',
 };
@@ -634,6 +635,19 @@ function DesignSection({ draft, set, ro, L, base }) {
                   ))}
                 </div>
               </Setting>
+              <Setting label={tr('Opens in')} help={tr('the theme of a visitor who chose none; the switch of the header stays theirs, and their choice wins')}>
+                <div className="row">
+                  <Seg
+                    value={th.default || 'system'}
+                    onChange={(v) => setTheme({ default: v })}
+                    options={[
+                      { value: 'system', label: tr('Their system') },
+                      { value: 'light', label: tr('Light') },
+                      { value: 'dark', label: tr('Dark') },
+                    ]}
+                  />
+                </div>
+              </Setting>
             </>
           )}
         </fieldset>
@@ -1035,6 +1049,18 @@ function TemplatesSection({ draft, set, ro, L, goDesign }) {
         />
         <TagsHelp scope="api" />
       </div>
+      <div className="editor-help">
+        <TemplateEditor
+          name="footer"
+          title={tr('Footer ({0})', [L.lang])}
+          help={tr('At the bottom of every page, in Markdoc, before the links of the footer; $year is the current year. Empty, the text of the footer, or the © line.')}
+          value={draft.templates?.footer}
+          onChange={(v) => set('templates')((t) => ({ ...t, footer: v }))}
+          ro={ro}
+          L={L}
+        />
+        <TagsHelp scope="footer" />
+      </div>
     </div>
   );
 }
@@ -1266,7 +1292,9 @@ function LinksEditor({ title, help, links, onChange, ro, L }) {
 
 function NavigationSection({ draft, set, ro, L }) {
   const nav = draft.navigation || {};
+  const footer = draft.footer || {};
   const setList = (k) => (list) => set('navigation')((n) => ({ ...n, [k]: list }));
+  const setFooter = (patch) => set('footer')((f) => ({ ...(f || {}), ...patch }));
   return (
     <div className="col gap-16">
       <p className="muted small" style={{ margin: 0 }}>
@@ -1277,6 +1305,27 @@ function NavigationSection({ draft, set, ro, L }) {
           <option key={p.slug} value={`page:${p.slug}`} />
         ))}
       </datalist>
+      {draft.mode !== 'default' ? (
+        <div className="card">
+          <div className="card-head">
+            <h3 className="grow">{tr('Header and footer')}</h3>
+            <LangSeg L={L} missing={(l) => Object.values(loc(footer.text, L.def)).some(Boolean) && lacks(footer.text, l, L.def)} />
+          </div>
+          <fieldset disabled={ro} className="ro-fieldset card-body">
+            <Setting label={tr('Title in the header')} help={tr('beside the logo; without it, the logo alone — a logo that writes the name. Without a logo, the title stays')}>
+              <Switch checked={draft.header?.title !== false} onChange={(v) => set('header')((h) => ({ ...(h || {}), title: v }))} label={tr('Show the title beside the logo')} />
+            </Setting>
+            <Setting label={tr('Text of the footer ({0})', [L.lang])} help={tr('markdown, instead of the © line; empty, the © line. In the templates mode, the template of the footer takes its place')}>
+              <TextArea value={loc(footer.text, L.def)[L.lang] || ''} onChange={(v) => setFooter({ text: withText(footer.text, L.lang, v, L.def) })} rows={3} placeholder={L.lang !== L.def ? loc(footer.text, L.def)[L.def] || '' : tr('© 2026 Acme — [Legal notice](page:legal)')} />
+            </Setting>
+            <Setting label={tr('Powered by')} help={tr('the mention of the product, at the right of the footer')}>
+              <Switch checked={footer.poweredBy !== false} onChange={(v) => setFooter({ poweredBy: v })} label={tr('Show the mention of the product')} />
+            </Setting>
+          </fieldset>
+        </div>
+      ) : (
+        <Callout kind="info">{tr('The themed and templates modes set the header and the footer too: the title beside the logo or the logo alone, a text of the footer, the mention of the product.')}</Callout>
+      )}
       <LinksEditor title={tr('Header')} help={tr('in the bar at the top of every page, after the pages of the design')} links={nav.header || []} onChange={setList('header')} ro={ro} L={L} />
       <LinksEditor title={tr('Footer')} help={tr('at the bottom of every page')} links={nav.footer || []} onChange={setList('footer')} ro={ro} L={L} />
     </div>
@@ -1732,7 +1781,7 @@ function SyncSection() {
     ['home.<lang>.md', tr('the markdown of the home, per language')],
     ['home/block-<n>.<lang>.md', tr('the markdown blocks of the home')],
     ['pages/<slug>.<lang>.md', tr('the free pages')],
-    ['templates/<name>.<lang>.md', tr('the templates: home, api')],
+    ['templates/<name>.<lang>.md', tr('the templates: home, api, footer')],
     ['styles.css', tr('the style sheet')],
     ['script.js', tr('the script — served only where scripts are allowed')],
     ['assets/', tr('the images, fonts and style sheets')],
