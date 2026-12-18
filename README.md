@@ -39,7 +39,7 @@ Two faces of one thing, plus the two services that carry them:
   publish immutable snapshots and deploy them; review subscriptions — or validate them in ordered steps:
   the team, external validators by email, third-party systems over HTTP —; announce what changes; hand an
   API over to another team, which accepts it; watch
-  usage, by API, plan, application or endpoint; a plan may be free or sold through Stripe, and give
+  usage, by API, plan, application or endpoint; a plan may be free, sold through Stripe or on quote, and give
   its subscriptions a term — a trial of 15 days, a year paid once, renewed from the portal;
 - **a developer portal** per workspace (`/<workspace>/`) — consumers browse the catalogue, read the
   documentation and the announcements, try the API (Scalar) — before subscribing too, with the test key its
@@ -51,8 +51,9 @@ Two faces of one thing, plus the two services that carry them:
   workspace, the team of the API answering; the
   people who join it answer its questions and, when the workspace wants it, wait for an
   administrator's approval; they leave it when they want, their account going with their last portal.
-  Its design is the workspace's: the product's, themed, or written as templates — two fictional
-  companies show how far it goes (`examples/portals`);
+  Its design is the workspace's: the product's, themed — its colors, its fonts, its header and footer, the theme
+  it opens in —, or written as templates; its APIs have an image of their own and their names in each of its
+  languages — two fictional companies show how far it goes (`examples/portals`);
 - **an admin API** (`/api`) — the only way to do anything; the console uses the very same router;
 - **an ingester** (`/ingest`) — receives Otoroshi events and stores them computed (attributed to
   api, plan, subscription, application) and, optionally, raw.

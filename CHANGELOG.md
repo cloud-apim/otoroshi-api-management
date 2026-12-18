@@ -170,6 +170,27 @@ The notes of each release: the section of a version is the body of its GitHub re
 - **The assets named in the style sheet of a portal are found**: `url(assets/…)` and `@import "assets/…"` were read
   from the url of the page, and a font or an image of the design never loaded; they are the urls the portal serves
   them at.
+- **An API has an image of its own**, on its card in the catalogue and at the head of its page: an image uploaded
+  (png, jpg, gif, webp, avif or svg, 1 MB at most), kept with the files of the portal, or an https url; without one,
+  the first letter of its name. Console: API › Settings › Image; its document: `image: { file: … }`, inlined by the
+  CLI and the remote catalogs, or an url.
+- **The name and the description of an API by language**: a text, or a text per language
+  (`name: { en: Orders, fr: Commandes }`), one text alone being the text of every language. The portal shows them
+  in the language of the reader — the catalogue, the page of the API and its templates, the subscriptions of the
+  applications, the usage, the messages —; the console, the gateway, the search and the emails keep the reference,
+  the text of the default language of the portal. Both are published with the version, carried by the document of
+  the API, its Kubernetes resource, the export of the workspace and a new version, and never reach the gateway.
+- **A price on quote**: beside free and paid, a plan priced with each consumer outside the product
+  (`pricing: { kind: quote, label: { en: From €1,900 / month } }`). The payment provider never bills it, and its
+  subscriptions are always reviewed, by hand or in steps — an automatic validation is refused at publication. The
+  portal shows its label in the language of the reader, or *Custom pricing*, where it showed *Free*.
+- **The header and the footer of a portal, set by its design** (themed, templates): the logo alone or with the
+  title; a text of its own in the footer, Markdown per language, instead of the © line; in the mode templates, the
+  footer written as a template (`templates.footer`, `{% $year %}`); and *Powered by* shown or not
+  (`footer.poweredBy`). Console: Developer portal › Navigation, › Templates.
+- **The theme a portal opens in**, for a visitor who chose none: their system's, light or dark
+  (`theme.default`, themed and templates) — written into the page served, so that a portal that opens dark is dark
+  from its first paint. The switch of the header stays the visitor's. Console: Developer portal › Design › Opens in.
 
 ### Upgrades
 
@@ -192,7 +213,11 @@ The notes of each release: the section of a version is the body of its GitHub re
   notification; the teams that obtained the access to an API and the requests for access; the testers of
   an API; when a member joined a team (the members of before joined at the upgrade); the steps of a
   request, the decision endpoints and the links of the validators; the hand-overs of the APIs; the
-  conversations left with the former team of their API given to its team.
+  conversations left with the former team of their API given to its team; the image of an API, its name and its
+  description by language.
+- **The CRD `Api` takes a name and a description by language and an image** (`spec.name`, `spec.description`,
+  `spec.image`): apply it again (`deploy/kubernetes/crds/apis.yaml`, or the chart) before writing them in a
+  resource.
 - **The versions of an API keep one team**: at the upgrade, the versions of an API that had different teams
   take the team of the most recent one — audited (`api.move`, by `system`). A version created with another
   team than the others is refused.

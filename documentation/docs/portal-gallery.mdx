@@ -12,13 +12,13 @@ Two fictional companies, each with a workspace, its APIs and a developer portal 
 | | Bramble & Bay | Kosmora |
 |---|---|---|
 | What it is | a marketplace of farms and makers | a company of Earth observation |
-| Mode | **themed**: the pages of the product, a home of blocks | **templates**: the home, the overview of an API and the pages in Markdoc |
+| Mode | **themed**: the pages of the product, a home of blocks | **templates**: the home, the overview of an API, the footer and the pages in Markdoc |
 | Its look | warm, editorial — Fraunces and Plus Jakarta Sans, blackberry and sage | dark, technical — Space Grotesk and JetBrains Mono, an aurora |
-| Beyond the theme | a style sheet that styles each block of the home, an icon for each API | classes on the elements of its templates, a template that varies with each API, a script |
-| APIs | 6, free, paid, reviewed, keyless and on request | 5, free, paid and reviewed |
+| Beyond the theme | a style sheet that styles each block of the home and draws an icon for each API, a text of its footer | classes on the elements of its templates, a template that varies with each API, a footer written as a template, a script; it opens dark |
+| APIs | 6, free, paid, on quote, reviewed, keyless and listed on request | 5, free, paid, on quote and reviewed, each with an image of its own |
 
-Both are in English and in French, in a light and a dark theme, and their emails are written in their
-layout. Everything they are made of is in the repository, in
+Both are in English and in French — the names and the descriptions of their APIs too —, in a light and a dark
+theme, and their emails are written in their layout. Everything they are made of is in the repository, in
 [`examples/portals`](https://github.com/cloud-apim/otoroshi-api-management/tree/main/examples/portals):
 the API documents, the folder of each design, their images and fonts.
 
@@ -79,8 +79,20 @@ does the rest:
   [data-api=products] .pt-api-icon { background-image: url(assets/icons/leaf.svg), linear-gradient(140deg, #93b886, #5d8455); color: transparent; }
   ```
 
+  An API may have an [image of its own](./concepts/apis-and-versions.mdx#its-name-its-description-its-image) —
+  Kosmora's have; Bramble & Bay draws its icons from its style sheet instead, glyphs of its own over gradients of its
+  palette, which an image file would freeze.
 - **The plans most chosen**, by their ids (`[data-plan$='_growth']`), marked so in the language of the page —
-  `:root:lang(fr)` saying it in French.
+  `:root:lang(fr)` saying it in French. Its plan for the partners is [on quote](./concepts/plans.mdx#a-price-on-quote),
+  its label in both languages.
+- **A text of its own in its footer**, instead of the © line — Markdown, a link in it —, beside its links and the
+  mention of the product:
+
+  ```yaml
+  footer:
+    text:
+      en: '© 2026 Bramble & Bay — 340 farms, 12 hubs. [Become a partner](mailto:partners@bramble.example)'
+  ```
 
 ![Bramble & Bay — the plans of an API](/img/screens/portal-gallery-bramble-plans.png)
 
@@ -93,6 +105,9 @@ style sheet:
 ## Kosmora — templates
 
 ![Kosmora, a portal written as templates](/img/screens/portal-gallery-kosmora-home.png)
+
+Drawn for the night, it **opens dark** for a visitor who chose no theme (`theme.default: dark`): the screen above
+is what a browser of a light system shows, in French — the switch of the header stays the visitor's.
 
 The [templates](https://github.com/cloud-apim/otoroshi-api-management/tree/main/examples/portals/kosmora/portal/templates)
 are Markdoc, and Markdoc goes further than the tags of the portal:
@@ -145,6 +160,28 @@ are Markdoc, and Markdoc goes further than the tags of the portal:
 
 ![Kosmora — a page of pricing](/img/screens/portal-gallery-kosmora-pricing.png)
 
+- **A footer written as a template**, three columns — its logo, links to its pages, `© {% $year %}` —, its links
+  below them, and without the mention of the product (`footer.poweredBy: false`):
+
+  ```markdown
+  {% columns .k-footer %}
+  {% column %}
+  ![](assets/logo.svg)
+
+  **Kosmora** — the planet, as an API.
+  {% /column %}
+  …
+  {% /columns %}
+  ```
+
+- **An image for each API**, a file beside its document (`image: { file: images/imagery.svg }`), on its cards and
+  at the head of its page — and its name and its description in English and in French:
+
+  ```yaml
+  name: { en: Imagery, fr: Imagerie }
+  image: { file: images/imagery.svg }
+  ```
+
 - **A script**, allowed by the administrators of the workspace: a field of stars behind the home, in the dark
   theme. [It](https://github.com/cloud-apim/otoroshi-api-management/blob/main/examples/portals/kosmora/portal/script.js)
   reads and sends nothing; it follows the portal from page to page (a `MutationObserver`: the stars come and go
@@ -175,14 +212,13 @@ emails:
 
 Going this far shows where the design stops:
 
-- **An API has no image of its own**: its card shows its first letter; Bramble & Bay draws an icon over it from
-  its style sheet, by `[data-api=<slug>]`.
-- **The name and the description of an API have one language**: a page in French shows them as written.
-- **The header and the footer are the product's**: the title beside the logo, the © line and *Powered by*
-  are styled, not written.
-- **The theme a portal opens in** is the visitor's — their choice, or their system: Kosmora, drawn dark, opens
-  light on a light system.
-- **A plan on request is shown as free**: a price is free or paid.
+- **The name of an API in the language of the reader is the portal's**: its usage figures, its notifications and
+  its emails name an API by its reference name, the one of the default language of the portal.
+- **The controls of the header are the product's**: signing in, the language, the theme, the notifications —
+  restyled, never replaced.
+- **The theme a visitor picks is kept by their browser for the address**: portals served under the paths of one
+  address share it.
+- **The eyebrow of the hero of a themed home is the name of the workspace**: styled, or hidden, not written.
 - **Not every part of a portal is a document**: the workspace, its teams, the categories of its portal, where
   an API stands in the catalogue, its announcements and the permission of scripts are set from the console,
   the admin API or the CLI — hence the command that loads the examples.

@@ -6,8 +6,10 @@ The documentation shows them, screen by screen, and says how each effect is made
 
 | | Mode | |
 |---|---|---|
-| [`bramble-and-bay`](bramble-and-bay) | themed | a marketplace of farms and makers: the pages of the product, its colors, two fonts, a home of blocks styled one by one, an icon for each API |
-| [`kosmora`](kosmora) | templates | a company of Earth observation: its home, the overview of its APIs and its pages written in Markdoc, classes on their elements, a script |
+| [`bramble-and-bay`](bramble-and-bay) | themed | a marketplace of farms and makers: the pages of the product, its colors, two fonts, a home of blocks styled one by one, an icon for each API drawn by its style sheet, a text of its footer |
+| [`kosmora`](kosmora) | templates | a company of Earth observation: its home, the overview of its APIs, its footer and its pages written in Markdoc, classes on their elements, a script, an image for each API; it opens dark |
+
+Both name and describe their APIs in English and in French, and sell a plan on quote.
 
 ## What each folder holds
 
@@ -23,10 +25,11 @@ bramble-and-bay/
   licenses/               # the licenses of the fonts (SIL Open Font License 1.1)
 kosmora/
   apis.yaml  docs/  licenses/
+  images/                 # the image of each API, named by apis.yaml (image: { file: images/… })
   portal/
     portal.yaml  styles.css
     script.js             #   the script — it runs once the administrators allow scripts on the portal
-    templates/            #   the home and the overview of an API, in Markdoc
+    templates/            #   the home, the overview of an API and the footer, in Markdoc
     pages/                #   the free pages, in Markdoc
     assets/
 ```

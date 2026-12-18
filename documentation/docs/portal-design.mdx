@@ -12,8 +12,8 @@ has one of three **modes**:
 | Mode | What it is | For |
 |---|---|---|
 | **Default template** | the template of the product, as it is: the title and tagline of the portal, its accent color and logo, a home in Markdown, its pages | a portal up in minutes, with the look of the product |
-| **Themed** | the same pages, themed: colors for the light and the dark themes, a font, a radius, a favicon, links in the header and the footer, a style sheet of yours — and a home made of **blocks** | the visual identity of an organisation, without writing a page |
-| **Templates** | the home, the overview of an API and the free pages written as **templates** ([Markdoc](https://markdoc.dev), the format of the documentation of Stripe), the components of the portal as tags, on top of the theme | pages of your own, the catalogue, the reference, the plans and the subscription placed where you want them |
+| **Themed** | the same pages, themed: colors for the light and the dark themes and the one it opens in, a font, a radius, a favicon, its header and its footer, a style sheet of yours — and a home made of **blocks** | the visual identity of an organisation, without writing a page |
+| **Templates** | the home, the overview of an API, the footer and the free pages written as **templates** ([Markdoc](https://markdoc.dev), the format of the documentation of Stripe), the components of the portal as tags, on top of the theme | pages of your own, the catalogue, the reference, the plans and the subscription placed where you want them |
 
 In every mode, the pages where a consumer **acts** — subscribing, its applications and their
 credentials, its usage, signing in and up — stay the product's, themed: their behaviour, their
@@ -56,8 +56,8 @@ portal shows the **last version published**.
 | **Design** | the mode, the title and the tagline per language, the theme | the draft |
 | **Home** | the Markdown of the home (default template), its blocks (themed), or its template (templates) | the draft |
 | **Pages** | the free pages: a slug, a title and a content per language, shown in the header or not | the draft |
-| **Templates** | the template of the overview of an API (templates mode) | the draft |
-| **Navigation** | the links of the header and of the footer — the footer ends with *Powered by Otoroshi API Management*, a link to the page of the product | the draft |
+| **Templates** | the templates of the overview of an API and of the footer (templates mode) | the draft |
+| **Navigation** | the [header and the footer](#the-header-and-the-footer) (themed, templates), the links of the header and of the footer | the draft |
 | **Styles & scripts** | the style sheet, the script, and whether scripts are **allowed** on the portal | the draft — the permission at once |
 | **Assets** | the images, fonts and style sheets of the design: uploaded, referenced, removed | the draft |
 | **Versions** | the versions, read only, restored into the draft | — |
@@ -79,13 +79,42 @@ console, with a banner saying where it is edited.
 | **Font** | themed, templates | a css `font-family` (`Georgia, serif`); a font of your own is an asset, declared with `@font-face` in the style sheet |
 | **Corners** | themed, templates | square, small, medium (the product's), large |
 | **Colors** | themed, templates | background, surface, text, muted, border — for the **light** theme and for the **dark** one; a color left empty is the product's |
+| **Opens in** | themed, templates | the theme of a visitor who chose none: their system's (the product's), light or dark (`theme.default`). The switch of the header stays: a visitor who picks a theme keeps it |
 | **Navigation** | every mode | the links of the header and of the footer |
 | **Style sheet** | themed, templates | css applied after the product's |
+
+A portal that opens dark is dark from its first paint: the server writes the theme into the page it serves, before
+the design is read. A preview of a draft follows the draft once it is loaded.
 
 A **link** of the navigation, of a button or of Markdown is one of: an url of the web
 (`https://status.example.com`), a mail (`mailto:api@example.com`), a path of the portal (`/apis`), an
 anchor (`#plans`), or a page of the design (`page:guide`). Anything else — `javascript:`, `data:` —
 is refused.
+
+## The header and the footer
+
+In the default template, the header and the footer are the product's. A themed portal, or one written as templates,
+sets them:
+
+| | |
+|---|---|
+| **Title in the header** (`header.title`) | beside the logo, or not: a logo that writes the name stands alone. Without a logo, the title stays |
+| **Text of the footer** (`footer.text`) | Markdown, per language, instead of the © line (© the year and the name of the workspace) — a line of your own, links, a legal notice |
+| **Powered by** (`footer.poweredBy`) | the mention of the product, at the right of the footer: shown unless `false` |
+| **Template of the footer** (`templates.footer`) | in the mode templates: the footer written in Markdoc, with the tags (columns, buttons…) and the variables of the templates, and `{% $year %}`. It takes the place of the text of the footer |
+
+The links of the footer (**Navigation**) stay after them, on their own row, beside the mention of the product. The
+controls of the header — signing in, the language, the theme, the notifications — are the product's in every mode.
+
+```yaml
+header:
+  title: false                 # the logo alone
+footer:
+  text: { en: '© 2026 Acme — [Legal notice](page:legal)', fr: '© 2026 Acme — [Mentions légales](page:legal)' }
+  poweredBy: false
+templates:
+  footer: { en: { file: templates/footer.en.md } }   # in the mode templates
+```
 
 ## The home of a themed portal: blocks
 
@@ -124,6 +153,9 @@ also say what they show:
 | `[data-kind=<kind>]`, `[data-block=<name>]` | a block of the home of a themed portal |
 | `[data-api=<slug>]` | the card of an API, the head and the body of its page, its `plans` and `api-reference` tags |
 | `[data-plan=<id>]` | the card of a plan |
+| `.pt-api-icon`, `.pt-api-icon.has-image` | the icon of an API: the first letter of its name, or [its image](./concepts/apis-and-versions.mdx#its-name-its-description-its-image) |
+| `.pt-price`, `.pt-price.quote` | the price of a plan; a price on quote, a sentence |
+| `.pt-footer-template`, `.pt-footer-text`, `.pt-footer-bar`, `.pt-footer-powered` | the template of the footer, its text, the row of its links, the mention of the product |
 
 ```css
 [data-api=products] .pt-api-icon { background: url(assets/icons/leaf.svg) center / 28px no-repeat, #5d8455; color: transparent; }
@@ -132,8 +164,8 @@ also say what they show:
 
 ## Templates
 
-In the mode **Templates**, the **home** (`home`) and the **overview of an API** (`api`) are
-templates, and so are the **free pages**. A template is Markdoc — Markdown, with **tags** and
+In the mode **Templates**, the **home** (`home`), the **overview of an API** (`api`) and the
+**footer** (`footer`) are templates, and so are the **free pages**. A template is Markdoc — Markdown, with **tags** and
 **variables** —, written per language. Nothing else runs in a template: Markdoc renders no html, no
 script; its links and images go through the checks of the navigation.
 
@@ -168,7 +200,8 @@ with their line, the published portal leaves the tag out.
 | `{% $portal.title %}`, `{% $portal.tagline %}` | the texts of the portal, in the language of the page |
 | `{% $lang %}` | the language of the page |
 | `{% $user.signedIn %}`, `{% $user.name %}` | the consumer signed in |
-| `{% $api.name %}`, `{% $api.version %}`, `{% $api.description %}`, `{% $api.slug %}`, `{% $api.baseUrl %}` | in the template of an API |
+| `{% $api.name %}`, `{% $api.version %}`, `{% $api.description %}`, `{% $api.slug %}`, `{% $api.baseUrl %}` | in the template of an API — its name and its description in the language of the page |
+| `{% $year %}` | in the template of the footer: the current year |
 
 A variable is not read in a code span (`` `{% $api.baseUrl %}` `` is shown as it is): write it as
 text.
@@ -351,9 +384,14 @@ spec:
     favicon: assets/logo.png
     font: "Georgia, serif"
     radius: large
+    default: system                   # the theme it opens in: system, light or dark
     colors:
       light: { background: '#f3f7f5' }
       dark: { background: '#0b1310' }
+  header: { title: true }
+  footer:
+    text: { en: '© Weather Co — [Guide](page:guide)' }
+    poweredBy: true
   navigation:
     header:
       - { label: { en: Guide }, href: 'page:guide' }

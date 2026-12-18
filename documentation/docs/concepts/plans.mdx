@@ -567,7 +567,7 @@ Each renewal is kept on the subscription: when, by whom, from which end to which
 
 ## Pricing
 
-A plan is free or paid: amount, currency, interval, optionally a price at Stripe (`price_…`), and a
+A plan is free, paid or **on quote**. A paid plan has an amount, a currency, an interval, optionally a price at Stripe (`price_…`), and a
 grace period. The product decides access, Stripe decides the money: a paid subscription waits in
 `pending_payment`, and its key is only projected once Stripe says it is paid. The pricing is frozen
 in the snapshot: changing a price is a publication. How the money goes: [Payments](../payments.mdx).
@@ -576,3 +576,23 @@ A paid plan with a [term](#term) is **paid once for it**: its price is the price
 through a Checkout in payment mode; Stripe renews nothing — a [renewal](#renewal) is paid again, once.
 Its usage is not billed (a plan billed by its usage and given a term is refused at publication). A
 move to it is paid first, whatever the plan it leaves.
+
+### A price on quote
+
+A plan **on quote** has a price agreed with each consumer, outside the product: the payment provider never bills
+it. Its subscriptions are always reviewed, by hand or through [steps](#validation-in-steps). A plan on quote with an
+automatic validation is refused at publication, unless it is not self-service and its team gives it. The portal
+shows its label in the language of the reader, or *Custom pricing* (*Sur devis*). As with any text by language, one
+label alone is shown in every language:
+
+```yaml
+- id: plan_enterprise
+  name: Enterprise
+  validation: manual
+  pricing:
+    kind: quote
+    label: { en: From €1,900 / month, fr: À partir de 1 900 € / mois }
+```
+
+Like any price, it is frozen in the snapshot and never reaches the gateway. The usage statements show it as
+*on quote*.

@@ -25,8 +25,9 @@ metadata:
   name: petstore          # the slug: the document is upserted by (workspace, name, version)
 spec:
   version: 1.0.0
-  name: Petstore
+  name: Petstore          # a text, or a text per language: { en: Petstore, fr: Animalerie }
   description: Pets, as a product.
+  image: { file: images/petstore.svg }   # its image on the portal: a file beside the document, or an https url
   team: Platform team     # a team name or id of the workspace
   tags: [demo]
   visibility: public      # public | authenticated | semi_public (listed, open on request) | restricted
@@ -113,6 +114,17 @@ source — no absolute path, no `..`, 1 MB at most. Whoever holds the files read
 from the disk, a [remote catalog](./remote-catalogs.mdx) from its repository, its bucket or the
 origin of its url. Over HTTP the content is given inline: the admin API refuses a file it cannot
 read, and so does a Kubernetes resource.
+
+## Its name, its description, its image
+
+`spec.name` and `spec.description` are a text, or a text per language (`{ en: …, fr: … }`). One text alone is the
+text of every language; with several, the one of the default language of the portal is the reference the console
+uses ([its name, its description, its image](../concepts/apis-and-versions.mdx#its-name-its-description-its-image)).
+
+`spec.image` is an https url, or an image **file beside the document** (`{ file: images/orders.svg }`, 1 MB at
+most, png, jpg, gif, webp, avif or svg), read like the files of the pages and sent as its bytes. The export names an
+uploaded image by its digest (`{ hash, contentType }`): applied to the installation it comes from, it is found
+again; elsewhere, give the file.
 
 ## Applying
 

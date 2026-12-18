@@ -13,6 +13,8 @@ description: The draft you edit, the immutable snapshots you publish, the deploy
 
 An API is the published, documented, subscribable unit. It carries:
 
+- a **[name, a description and an image](#its-name-its-description-its-image)**: what the portal shows of it, in
+  the language of the reader;
 - a **[type](#the-type-of-an-api)**: how the gateway serves it — an HTTP backend, an AI inference
   proxy, an MCP server, an event broker proxy;
 - an **entrypoint**: a domain and a context path (`books.oto.tools` + `/v1`) — a domain of its
@@ -35,6 +37,33 @@ An API is the published, documented, subscribable unit. It carries:
 - live, beside its versions: its place in the catalogue, the teams that obtained its access, its
   [testers](../developer-portal.mdx#the-test-key-of-an-api) on the portal — its test key, the LLM of the chat
   of an MCP server.
+
+## Its name, its description, its image
+
+The name and the description of an API are written like the titles of its pages: **a text, or a text per
+language**. One text alone is the text of every language. With several, the portal shows the one of the language of
+the reader, else the one of the default language of the portal. That one is the **reference**: the console, the
+gateway, the search, the usage figures, the notifications and the emails use it.
+
+An API may also have an **image of its own**, on its card in the catalogue and at the head of its page. It is an
+image uploaded (png, jpg, gif, webp, avif or svg, 1 MB at most), kept with the files of the portal and served by
+its digest, or an https url. Without one, the portal draws the first letter of its name. A
+[design](../portal-design.mdx) may still draw over it from its style sheet (`[data-api=<slug>] .pt-api-icon`).
+
+They are set in **Settings** in the console, or in the [document](../gitops/declarative-documents.mdx) of the API:
+
+```yaml
+spec:
+  name: { en: Orders, fr: Commandes }
+  description:
+    en: Place and follow orders.
+    fr: Passer et suivre des commandes.
+  image: { file: images/orders.svg }   # a file beside the document, or an https url
+```
+
+Like the rest of the identity of the API, they are **published with the version**: the portal shows those of the
+version that runs, and a new version takes them. None of them reaches the gateway, which knows the API by its
+reference name.
 
 ## The type of an API
 
