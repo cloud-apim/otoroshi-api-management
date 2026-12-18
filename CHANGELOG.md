@@ -136,6 +136,12 @@ The notes of each release: the section of a version is the body of its GitHub re
 - **The request examples of the API reference readable again**, in the light theme of the portal: Scalar
   draws them in a dark card, which a style of the portal painted white — the URL and the headers of the
   example all but invisible.
+- **An API given to another team takes its conversations with it.** The conversations about an API, and
+  about its subscriptions, stayed with the team it had when they were opened: the team that took it never saw
+  them, the one it left still did, and was told of their messages. They now follow the API — to the
+  administrators of the workspace when it is given to none —, both teams are told (`api.move`, by email when
+  the workspace sends it), and the audit trail records it (`api.move`). `otoroshi-apim apis team <ws> <api>
+  <team> | --none` gives an API to a team from the command line.
 - **The product on video**, in the documentation: the tutorial filmed and captioned, end to end — an API
   exposed from the console, subscribed to on the portal, called through the gateway, its traffic seen from
   both sides —, and a teaser of 30 seconds — the console, the portal, the AI APIs, the MCP servers and the
@@ -161,7 +167,8 @@ The notes of each release: the section of a version is the body of its GitHub re
   before say none of it); the expression of a field computed; the language of a person, the values of a
   notification; the teams that obtained the access to an API and the requests for access; the testers of
   an API; when a member joined a team (the members of before joined at the upgrade); the steps of a
-  request, the decision endpoints and the links of the validators.
+  request, the decision endpoints and the links of the validators; the conversations left with the former
+  team of their API given to its team.
 - **The custom resource `Api` takes `visibility: semi_public`**: apply its definition again — `kubectl
   apply -f deploy/helm/otoroshi-api-management/crds/` (Helm does not update a CRD it installed), or with
   `deploy/kubernetes`.

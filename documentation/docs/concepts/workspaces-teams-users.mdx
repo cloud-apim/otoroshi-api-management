@@ -172,6 +172,18 @@ portal, one made in the console by a team of the console. A member of the consol
 team of the portal, nor a user of the portal to a team of the console (`GET …/teams?side=console` or
 `?side=portal`).
 
+### An API given to another team
+
+The owning team of an API changes in its **Settings** (**Owning team**: a team of the console, or none), by
+the admin API (`PUT …/apis/<api>` with `{"team_id": …}`, `null` for none), by `otoroshi-apim apis team`, or
+by the `team` of its [declarative document](../gitops/declarative-documents.mdx). What the team answers for
+goes with the API: the requests to review of its plans, the requests for its access, and the
+[conversations](../messages.mdx) about it and about its subscriptions — to the administrators of the
+workspace when it is given to none. Both teams are told (`api.move`, by
+[email](./applications-and-subscriptions.mdx#by-email) when the workspace sends it), and the audit trail
+records it (`api.move`). Each version of an API has its team: a new version takes the team of the one it
+is made from, and a version given to another team leaves the others where they are.
+
 ![The teams of the portal: the personal team of each of its users, and the teams they share](/img/screens/console-portal-teams.png)
 
 ### The teams of the portal
