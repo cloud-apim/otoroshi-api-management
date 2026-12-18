@@ -97,7 +97,38 @@ is refused.
 | `categories` | a title | the categories, each a link to its APIs |
 | `markdown` | a content per language | a section of text; its images and links may name an asset or a page |
 
-The blocks are shown in their order; 30 at most.
+The blocks are shown in their order; 30 at most. A block may be given a **name** — lowercase letters, digits and
+dashes —, for the style sheet: it reaches the block by `[data-block=<name>]` wherever it is, and every block by its
+kind, `[data-kind=markdown]`.
+
+```yaml
+home:
+  blocks:
+    - { kind: hero }
+    - { kind: markdown, name: figures, content: { en: '- **340** farms' } }
+```
+
+```css
+[data-block=figures] .md ul { display: grid; grid-template-columns: repeat(4, 1fr); }
+```
+
+## What a style sheet reaches
+
+The style sheet of a themed portal, or of a portal written as templates, is applied after the product's: it
+restyles every class of the portal (`.pt-…`) and every token (`--bg`, `--surface`, `--accent`, `--radius`, `--font`,
+`--mono`…), for each theme (`:root`, `:root[data-theme='dark']`) and each language (`:root:lang(fr)`). Some elements
+also say what they show:
+
+| | |
+|---|---|
+| `[data-kind=<kind>]`, `[data-block=<name>]` | a block of the home of a themed portal |
+| `[data-api=<slug>]` | the card of an API, the head and the body of its page, its `plans` and `api-reference` tags |
+| `[data-plan=<id>]` | the card of a plan |
+
+```css
+[data-api=products] .pt-api-icon { background: url(assets/icons/leaf.svg) center / 28px no-repeat, #5d8455; color: transparent; }
+.pt-plan[data-plan=plan_growth] { border: 2px solid var(--accent); }
+```
 
 ## Templates
 
@@ -122,6 +153,10 @@ script; its links and images go through the checks of the navigation.
 | `{% button href="page:guide" kind="primary" %}…{% /button %}` | a link drawn as a button (`primary` or `secondary`) |
 | `{% callout type="info" title="…" %}…{% /callout %}` | a highlighted note: `info`, `warning`, `success`, `danger` |
 | `{% columns %}{% column %}…{% /column %}{% /columns %}` | columns side by side |
+| `{% section full=true %}…{% /section %}` | a part of the page to style as one; `full`, as wide as the window — its content as wide as the page |
+
+Every tag takes a **class** and an **id**, for the style sheet: `{% columns .hero %}`, `{% callout .note #intro %}`,
+`{% section full=true .band %}` — on the element the tag draws.
 
 A tag that does not exist, or an attribute of the wrong type, is an error: the preview lists them
 with their line, the published portal leaves the tag out.
@@ -150,8 +185,8 @@ A template is Markdoc, and keeps what Markdoc gives:
 | `{% plans api=$api.slug /%}` | a variable as the value of an attribute |
 | `{% table %}…{% /table %}` | a table whose cells hold lists, tags, several paragraphs |
 
-The tags of the portal take no class: a group of `{% columns %}` is reached by what it holds —
-`.pt-columns:has(.hero)` —, which makes it the layout of a section.
+With a class, a group of `{% columns %}` is the layout of a part of the page — a hero and its image, a strip of
+figures, cards —, and a `{% section full=true %}` a band from one edge of the window to the other.
 
 ### An example
 

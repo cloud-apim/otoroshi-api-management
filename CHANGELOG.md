@@ -161,6 +161,12 @@ The notes of each release: the section of a version is the body of its GitHub re
   by `mise run demo:portals` (and `mise run demo`); documentation › *Two portals, as far as the design goes*, which
   also says where a design stops. The design of a portal documents what its templates keep of Markdoc: classes and
   ids, conditions, functions, variables as attributes.
+- **More for the style sheet of a portal to hold on to**: a block of the home of a themed portal may be named
+  (`name`, reached as `[data-block=<name>]`, every block as `[data-kind=<kind>]`); the card of an API, the head and
+  the body of its page carry its slug (`[data-api=<slug>]`), the card of a plan its id (`[data-plan=<id>]`); every tag
+  of a template takes a class and an id (`{% columns .hero %}`, `{% callout .note #intro %}`), and a new tag,
+  `{% section full=true %}`, makes a part of the page to style as one — as wide as the window, its content as wide as
+  the page. Console: the name of a block beside it, in Developer portal › Home.
 - **The assets named in the style sheet of a portal are found**: `url(assets/…)` and `@import "assets/…"` were read
   from the url of the page, and a font or an image of the design never loaded; they are the urls the portal serves
   them at.

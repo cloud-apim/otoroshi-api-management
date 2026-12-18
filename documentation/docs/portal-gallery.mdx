@@ -60,23 +60,27 @@ does the rest:
 - **The tokens the theme does not name** — `--surface-2`, `--hover`, `--shadow`, `--pre-bg` — set for each
   theme, `:root` and `:root[data-theme='dark']`.
 - **An illustration beside the hero**, an asset drawn by `.pt-hero > .pt-container::after`.
-- **Each block of the home, styled on its own**. A block has no class: it is reached by its place, in the
-  home only — the main element whose first child is the hero. The figures are a Markdown list, drawn as tiles;
-  the three steps an ordered list, drawn as cards; the last block a band, its links drawn as buttons:
+- **Each block of the home, styled on its own**: `portal.yaml` names the blocks, the style sheet reaches each
+  one by its name, wherever it stands. The figures are a Markdown list, drawn as tiles; the three steps an ordered
+  list, drawn as cards; the last block a band, its links drawn as buttons:
 
-  ```css
-  .pt-main:has(> .pt-hero) > .pt-section:nth-child(2) .md ul { display: grid; grid-template-columns: repeat(4, 1fr); }
-  .pt-main:has(> .pt-hero) > .pt-section:nth-child(7) .card { background: linear-gradient(120deg, #4f1f47, #8b3a75); }
+  ```yaml
+  - { kind: markdown, name: figures, content: { en: { file: home/figures.en.md } } }
   ```
 
-- **An icon for each API** on the cards of the catalogue: a card links to its API, `…/apis/<slug>`.
-
   ```css
-  a.pt-api-card[href$='/apis/products'] .pt-api-icon { background-image: url(assets/icons/leaf.svg), linear-gradient(140deg, #93b886, #5d8455); color: transparent; }
+  [data-block=figures] .md ul { display: grid; grid-template-columns: repeat(4, 1fr); }
+  [data-block=cta] .card { background: linear-gradient(120deg, #4f1f47, #8b3a75); }
   ```
 
-- **A text in the language of the page**: the plan most chosen is marked so, `:root:lang(fr)` saying it in
-  French.
+- **An icon for each API**, on its cards and at the head of its page — they carry its slug:
+
+  ```css
+  [data-api=products] .pt-api-icon { background-image: url(assets/icons/leaf.svg), linear-gradient(140deg, #93b886, #5d8455); color: transparent; }
+  ```
+
+- **The plans most chosen**, by their ids (`[data-plan$='_growth']`), marked so in the language of the page —
+  `:root:lang(fr)` saying it in French.
 
 ![Bramble & Bay — the plans of an API](/img/screens/portal-gallery-bramble-plans.png)
 
@@ -104,14 +108,27 @@ are Markdoc, and Markdoc goes further than the tags of the portal:
   ## Plans {% #plans .k-section %}
   ```
 
-- **`{% columns %}` as a layout**: the style sheet reaches a group of columns by what it holds — the hero and
-  its art, the strip of figures, the steps as cards, a block of code beside its text, the band of the call to
-  action:
+- **`{% columns %}` as a layout**, a class on each group — the hero and its art, the strip of figures, the
+  steps as cards, a block of code beside its text, the call to action:
+
+  ```markdown
+  {% columns .k-figures %}
+  {% column %}
+  ### 14 years {% .k-num %}
+
+  of archive, the whole planet
+  {% /column %}
+  …
+  {% /columns %}
+  ```
 
   ```css
-  .pt-columns:has(.k-hero) { grid-template-columns: 1.15fr 1fr; min-height: 560px; }
-  .pt-columns:has(.k-num) > .pt-column + .pt-column { border-left: 1px solid var(--border); }
+  .k-hero-grid { grid-template-columns: 1.15fr 1fr; min-height: 560px; }
+  .k-figures > .pt-column + .pt-column { border-left: 1px solid var(--border); }
   ```
+
+- **A band as wide as the window**: the steps are in a `{% section full=true .k-band %}`, their content as wide
+  as the page.
 
 - **Conditions**: a word of welcome to the consumer signed in, the call to sign up to the others —
   `{% if $user.signedIn %}`, `{% if not($user.signedIn) %}`.
@@ -158,15 +175,9 @@ emails:
 
 Going this far shows where the design stops:
 
-- **The blocks of a themed home have no class**: a style sheet reaches them by their place, and a block added
-  or moved shifts it.
 - **An API has no image of its own**: its card shows its first letter; Bramble & Bay draws an icon over it from
-  its style sheet, by the link of the card. **The page of an API** names it by its id only: a style sheet cannot
-  tell one API from another there.
+  its style sheet, by `[data-api=<slug>]`.
 - **The name and the description of an API have one language**: a page in French shows them as written.
-- **The tags of the templates take no class**: a `callout`, a `button`, a group of `columns` is reached by what
-  it holds (`:has()`); a template has no section of its own, and the home is as wide as the pages — a band from
-  one edge of the window to the other is a trick of the style sheet.
 - **The header and the footer are the product's**: the title beside the logo, the © line and *Powered by*
   are styled, not written.
 - **The theme a portal opens in** is the visitor's — their choice, or their system: Kosmora, drawn dark, opens
