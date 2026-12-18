@@ -115,8 +115,11 @@ export function applyDesign(design, { preview } = {}) {
   }
   // as text, never parsed as html: a style sheet cannot end its element
   styleElement('apim-design-theme').textContent = css;
-  // its assets named by their path (url(assets/…)) where the portal serves them
-  styleElement('apim-design-css').textContent = themed ? designCss(design.css, (path) => design.assets?.[path] && assetUrl(path, design)) : '';
+  // its assets named by their path (url(assets/…)) where the portal serves them; a style sheet among them by its path in
+  // this version of the design (or the draft), so that what it names relative to it is found
+  const version = design.preview && preview ? `p.${preview}` : design.number ? `v${design.number}` : null;
+  const at = (path) => (!design.assets?.[path] ? null : /\.css$/i.test(path) && version ? `${runtime.base}/_design/files/${version}/${path}` : assetUrl(path, design));
+  styleElement('apim-design-css').textContent = themed ? designCss(design.css, at) : '';
   const favicon = themed && design.theme?.favicon ? assetUrl(design.theme.favicon, design) : '';
   let icon = document.querySelector('link[rel="icon"][data-design]');
   if (favicon) {

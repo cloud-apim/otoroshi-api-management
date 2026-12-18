@@ -16,6 +16,7 @@ import * as joining from './domain/joining.js';
 import * as accounts from './domain/accounts.js';
 import { adminRouter } from './roles/admin-api.js';
 import * as portalDesign from './domain/portal-design.js';
+import { designCss } from '../web/shared/design-css.js';
 import { portalRouter, testProxy } from './roles/portal-api.js';
 import { ingest, parseEvents } from './domain/ingest.js';
 import { recordPush } from './domain/ingest-pushes.js';
@@ -338,7 +339,7 @@ async function handlePortal(req, url, server) {
 
   // the files of the design: its assets by digest, its script — served only where the portal allows
   // scripts, the published one (or the draft, through a preview link)
-  if (rest.startsWith('/_design/')) return serveDesign(req, ws, rest.slice('/_design/'.length));
+  if (rest.startsWith('/_design/')) return serveDesign(req, ws, rest.slice('/_design/'.length), base);
   // the frame of the MCP Apps of the chat
   if (rest === '/_mcp-app') return mcpAppFrame();
   if (rest.startsWith('/front/api/')) {
@@ -453,7 +454,7 @@ async function handlePortal(req, url, server) {
 }
 
 // assets are never scripts: an svg is a document of its own, sandboxed; nothing is sniffed
-async function serveDesign(req, ws, rel) {
+async function serveDesign(req, ws, rel, portalBase = '') {
   const m = /^assets\/([0-9a-f]{64})$/.exec(rel);
   if (m) {
     const a = await portalDesign.getAsset(ws.id, m[1]).catch(() => null);
@@ -462,6 +463,30 @@ async function serveDesign(req, ws, rel) {
       headers: {
         'content-type': a.content_type,
         'cache-control': 'public, max-age=31536000, immutable',
+        'x-content-type-options': 'nosniff',
+        ...(a.content_type === 'image/svg+xml' ? { 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox" } : {}),
+      },
+    });
+  }
+  // an asset by its path in a version of the design (v<n>), or in its draft (p.<preview token>): a style sheet served
+  // so finds what it names relative to it (url(fonts/x.woff2)), its url(assets/…) rewritten as the style sheet of the
+  // design's are. A version never changes: cached for good; the draft not at all
+  const f = /^files\/(v(\d+)|p\.([A-Za-z0-9_.-]+))\/(assets\/[A-Za-z0-9._\/-]+)$/.exec(rel);
+  if (f) {
+    const [, , number, token, path] = f;
+    if (path.split('/').includes('..')) return json({ error: 'not found' }, 404);
+    let design;
+    if (token) design = portalDesign.readPreviewToken(token, ws) ? await portalDesign.draftOf(ws) : null;
+    else design = (await portalDesign.getVersion(ws.id, number).catch(() => null))?.design || null;
+    const hash = design?.assets?.[path];
+    const a = hash ? await portalDesign.getAsset(ws.id, hash).catch(() => null) : null;
+    if (!a) return json({ error: 'not found' }, 404);
+    const base = `${portalBase}/_design/files/${f[1]}/`;
+    const body = a.content_type === 'text/css' ? designCss(Buffer.from(a.data).toString('utf8'), (p) => (design.assets[p] ? `${base}${p}` : null)) : a.data;
+    return new Response(body, {
+      headers: {
+        'content-type': a.content_type === 'text/css' ? 'text/css; charset=utf-8' : a.content_type,
+        'cache-control': token ? 'no-store' : 'public, max-age=31536000, immutable',
         'x-content-type-options': 'nosniff',
         ...(a.content_type === 'image/svg+xml' ? { 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox" } : {}),
       },

@@ -202,6 +202,10 @@ The notes of each release: the section of a version is the body of its GitHub re
 - **The emails of a portal, files of its folder**: in `portal.yaml`, the text of an email of a kind in a language —
   and the footer of their layout — may be a file beside it (`body: { file: emails/subscription.accept.fr.md }`),
   read by `portal push` and the remote catalogs; `portal pull` writes them so.
+- **A style sheet among the assets of a design finds what it names**: served by its path in the version of the design
+  (`/_design/files/v<n>/assets/…`, the draft through a preview link), its relative `url()` (`../fonts/brand.woff2`)
+  are found as in a folder, and its `url(assets/…)` rewritten as in the style sheet of the design. They were read
+  from the digest of the style sheet, and never found.
 - **The theme a portal opens in**, for a visitor who chose none: their system's, light or dark
   (`theme.default`, themed and templates) — written into the page served, so that a portal that opens dark is dark
   from its first paint. The switch of the header stays the visitor's. Console: Developer portal › Design › Opens in.

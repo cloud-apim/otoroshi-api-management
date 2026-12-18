@@ -258,4 +258,34 @@ describe('the design of a portal', () => {
     await ok('POST', ws('/portal/apply?publish=true&force=true'), { ...doc, spec: { ...spec, mode: 'default' } });
     expect(await (await fetch(`${ROOT}/${WS}/`)).text()).toContain('<html lang="en">');
   });
+
+  test('a style sheet among the assets, served by its path in a version: what it names relative to it is found', async () => {
+    const doc = await ok('GET', ws('/portal/document'));
+    const sheet = "@font-face { font-family: 'Brand'; src: url(../fonts/brand.woff2); }\n.logo { background: url(assets/logo.png); }\n";
+    const assets = [
+      ...doc.spec.assets.filter((a) => a.path !== 'assets/logo.png'),
+      { path: 'assets/logo.png', hash: state.logo.hash },
+      { path: 'assets/css/theme.css', contentType: 'text/css', data: Buffer.from(sheet).toString('base64') },
+      { path: 'assets/fonts/brand.woff2', contentType: 'font/woff2', data: Buffer.from('wOF2-not-really').toString('base64') },
+    ];
+    const res = await ok('POST', ws('/portal/apply?publish=true&force=true'), { ...doc, spec: { ...doc.spec, mode: 'themed', css: '@import "assets/css/theme.css";', assets } });
+    const v = res.version;
+    const css = await fetch(`${ROOT}/${WS}/_design/files/v${v}/assets/css/theme.css`);
+    expect([css.status, css.headers.get('content-type'), css.headers.get('cache-control')]).toEqual([200, 'text/css; charset=utf-8', 'public, max-age=31536000, immutable']);
+    const text = await css.text();
+    // relative to it: as the browser reads it, under the same path
+    expect(text).toContain('url(../fonts/brand.woff2)');
+    expect((await fetch(`${ROOT}/${WS}/_design/files/v${v}/assets/fonts/brand.woff2`)).status).toBe(200);
+    // by the path of the design: rewritten, as in the style sheet of the design
+    expect(text).toContain(`url("/${WS}/_design/files/v${v}/assets/logo.png")`);
+    expect((await fetch(`${ROOT}/${WS}/_design/files/v${v}/assets/logo.png`)).headers.get('content-type')).toBe('image/png');
+    // what a version does not hold, a version that does not exist, a forged preview: nothing
+    expect((await fetch(`${ROOT}/${WS}/_design/files/v${v}/assets/missing.css`)).status).toBe(404);
+    expect((await fetch(`${ROOT}/${WS}/_design/files/v999/assets/css/theme.css`)).status).toBe(404);
+    expect((await fetch(`${ROOT}/${WS}/_design/files/p.forged.token/assets/css/theme.css`)).status).toBe(404);
+    // the draft, through a preview link: never cached
+    const { token } = await ok('POST', ws('/portal/preview'));
+    const draft = await fetch(`${ROOT}/${WS}/_design/files/p.${token}/assets/css/theme.css`);
+    expect([draft.status, draft.headers.get('cache-control')]).toEqual([200, 'no-store']);
+  });
 });
