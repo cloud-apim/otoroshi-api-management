@@ -747,13 +747,18 @@ describe('the chat of the portal: an MCP server tried with the LLM of the portal
     sub = (await post('/subscriptions', { api_id: apis.mcp.id, plan_id: `plan_mcp_${RUN}`, application_id: app.id })).body.id;
     const messages = [{ role: 'user', content: 'greet Ada' }];
     expect((await post(`/apis/${apis.mcp.id}/playground/chat`, { subscription_id: sub, messages }, false)).status).toBe(401);
-    const answer = (await post(`/apis/${apis.mcp.id}/playground/chat`, { subscription_id: sub, messages, tools: [{ type: 'function', function: { name: 'greet', parameters: {} } }], mock: 'not forwarded' })).body;
+    // what a model reasoned before, and a setting of reasoning: never forwarded — some models refuse tools with them
+    const earlier = [{ role: 'user', content: 'hello' }, { role: 'assistant', content: [{ type: 'thinking', thinking: 'secret thoughts' }, { type: 'text', text: 'Hi' }], reasoning_content: 'secret thoughts' }];
+    const answer = (await post(`/apis/${apis.mcp.id}/playground/chat`, { subscription_id: sub, messages: [...earlier, ...messages], tools: [{ type: 'function', function: { name: 'greet', parameters: {} } }], mock: 'not forwarded', reasoning_effort: 'high' })).body;
     expect(answer.status).toBe(200);
     expect(answer.body.choices[0].message.tool_calls[0].function.name).toBe('greet');
     const last = seen.at(-1);
     expect(last).toMatchObject({ path: '/v1/chat/completions', authorization: 'Bearer sk-playground' });
     expect(Object.keys(last.body).sort()).toEqual(['messages', 'model', 'stream', 'tools']);
     expect(last.body.model).toBe('stand-in');
+    expect(last.body.messages[1]).toEqual({ role: 'assistant', content: 'Hi' });
+    expect(JSON.stringify(last.body)).not.toContain('secret thoughts');
+    expect(last.body.tools[0].function).toMatchObject({ name: 'greet', strict: false });
   });
 
   test.skipIf(!served('mcp') || !UI)('in a browser: the LLM asks for a tool, the browser calls it on the server with the subscription, the answer says what it gave', async () => {

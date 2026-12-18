@@ -23,7 +23,8 @@ const parse = (text) => {
   }
 };
 
-const textOf = (content) => (typeof content === 'string' ? content : Array.isArray(content) ? content.map((c) => c.text || '').join('') : '');
+// what a model said, its text parts — never what it reasoned (a thinking or reasoning part)
+const textOf = (content) => (typeof content === 'string' ? content : Array.isArray(content) ? content.filter((c) => !c?.type || c.type === 'text' || c.type === 'output_text').map((c) => c.text || '').join('') : '');
 
 // the messages, as the consumer reads them: what was said, the tools called and what they answered — the app of a
 // tool showing its result
@@ -259,7 +260,7 @@ function McpChat({ a, tryWith }) {
       // what the server says of itself for the model (MCP instructions)
       const instructions = client.server?.instructions;
       // a tool only its app calls is not the model's
-      const offered = list.filter(forModel).map((x) => ({ type: 'function', function: { name: x.name, description: x.description || '', parameters: x.inputSchema || { type: 'object', properties: {} } } }));
+      const offered = list.filter(forModel).map((x) => ({ type: 'function', function: { name: x.name, description: x.description || '', strict: false, parameters: x.inputSchema || { type: 'object', properties: {} } } }));
       // the model is told which tools show an app, and what an app said it shows
       const apps = list.filter((x) => appOf(x) && forModel(x)).map((x) => x.name);
       const system = [
@@ -273,7 +274,8 @@ function McpChat({ a, tryWith }) {
         const message = res.body?.choices?.[0]?.message;
         if (res.status !== 200 || !message) throw new Error(res.body?.error?.message || res.body?.error || `${res.status} ${JSON.stringify(res.body).slice(0, 300)}`);
         const calls = message.tool_calls || [];
-        messages = [...messages, { role: 'assistant', content: message.content ?? null, ...(calls.length ? { tool_calls: calls } : {}) }];
+        // its text and its tool calls only: what it reasoned is never sent back to it
+        messages = [...messages, { role: 'assistant', content: textOf(message.content) || null, ...(calls.length ? { tool_calls: calls } : {}) }];
         if (textOf(message.content)) setShown((s) => [...s, { role: 'assistant', content: textOf(message.content), meta: t('chat.duration', { ms: res.durationMs }) }]);
         if (!calls.length) break;
         for (const call of calls) {

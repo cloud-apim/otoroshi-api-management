@@ -4,6 +4,7 @@
 
 import * as portalDesign from '../domain/portal-design.js';
 import { imageUrl } from '../domain/api-identity.js';
+import { chatMessages, chatTools } from '../domain/chat-messages.js';
 import { readCertificate } from '../domain/pki.js';
 import { Router, badRequest, forbidden, notFound, unauthorized } from '../http/router.js';
 import { pageParams } from '../http/paging.js';
@@ -679,7 +680,8 @@ const mySub = async (ctx, id) => {
 // The chat of the portal, to try an MCP server with its tools: a completion of the LLM of the server
 // (its Portal › Testers in the console), its key added by the product, nothing kept — the
 // conversation lives in the browser, which calls the tools of the server itself, through the gateway,
-// with the subscription chosen. For a consumer signed in, with an active subscription to the api.
+// with the subscription chosen. For a consumer signed in, with an active subscription to the api. No setting of
+// reasoning is forwarded (chat-messages.js)
 const PLAYGROUND_FIELDS = ['messages', 'tools', 'tool_choice', 'temperature', 'max_tokens'];
 r.post('/apis/:api/playground/chat', async ({ ctx, params, body }) => {
   const entry = await findEntry(ctx, params.api);
@@ -698,6 +700,10 @@ r.post('/apis/:api/playground/chat', async ({ ctx, params, body }) => {
   }
   if (!Array.isArray(body.messages) || !body.messages.length || body.messages.length > 200) throw badRequest('messages: the conversation, 1 to 200 messages');
   const payload = Object.fromEntries(PLAYGROUND_FIELDS.filter((k) => body[k] !== undefined).map((k) => [k, body[k]]));
+  // the conversation and the tools as chat completions take them: nothing a model reasoned is sent back
+  payload.messages = chatMessages(body.messages);
+  if (!payload.messages.length) throw badRequest('messages: the conversation, 1 to 200 messages');
+  if (body.tools !== undefined) payload.tools = chatTools(body.tools);
   if (conf.model) payload.model = conf.model;
   payload.stream = false;
   const text = JSON.stringify(payload);

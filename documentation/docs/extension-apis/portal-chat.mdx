@@ -91,10 +91,12 @@ API keeps it.
 - An endpoint the gateway serves is reached at the gateway.
 - The tools are always called by the browser, on the server, with the subscription: the LLM never
   holds a key of the consumer.
-- **A model that calls tools on `/chat/completions`.** The chat sends the tools of the server with the
-  conversation to the chat completions of the endpoint. Some reasoning models take tools only on the
-  Responses API, and answer the chat with an error — *function tools with reasoning_effort are not
-  supported* —: give the server one that calls tools on chat completions.
+- **What the model is sent.** The conversation and the tools of the server, to the chat completions of the
+  endpoint — the tools as functions, not strict —, and nothing more: no setting of reasoning is forwarded, and what
+  a model reasoned (its reasoning fields, the thinking parts of an answer) is never sent back with the conversation.
+  Some models refuse function tools on chat completions as soon as a reasoning effort is asked — *function tools
+  with reasoning_effort are not supported* —: when one answers so, the effort comes from the endpoint itself (a
+  default of its provider, on a gateway): set it there to none.
 
 ## In development
 
