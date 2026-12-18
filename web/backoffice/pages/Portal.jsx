@@ -763,6 +763,12 @@ function BlocksEditor({ blocks, onChange, ro, L, categories }) {
                   <Field label={tr('Tagline ({0})', [L.lang])} hint={tr('empty, the tagline of the portal')}>
                     <Input value={text(b, 'tagline')} onChange={setText(i, b, 'tagline')} placeholder={L.lang !== L.def ? loc(b.tagline, L.def)[L.def] : ''} />
                   </Field>
+                  <Field label={tr('Small title above ({0})', [L.lang])} hint={tr('empty, the name of the workspace')}>
+                    <div className="row">
+                      <Input value={b.eyebrow === false ? '' : text(b, 'eyebrow')} onChange={setText(i, b, 'eyebrow')} disabled={b.eyebrow === false} placeholder={L.lang !== L.def && b.eyebrow ? loc(b.eyebrow, L.def)[L.def] : ''} />
+                      <Switch checked={b.eyebrow !== false} onChange={(v) => update(i, { eyebrow: v ? undefined : false })} label={tr('shown')} />
+                    </div>
+                  </Field>
                 </div>
               )}
               {b.kind === 'featured' && (

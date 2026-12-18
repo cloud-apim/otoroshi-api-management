@@ -99,7 +99,7 @@ describe('the design of a portal', () => {
       texts: { title: { en: 'Acme developers' } },
       theme: { accent: '#ff5500', logo: 'assets/logo.png', radius: 'large', colors: { dark: { background: '#101010' } } },
       navigation: { header: [{ label: { en: 'Status' }, href: 'https://status.example' }, { label: { en: 'Guide' }, href: 'page:guide' }] },
-      home: { blocks: [{ kind: 'hero', name: 'top' }, { kind: 'catalogue', limit: 3 }, { kind: 'markdown', name: 'welcome', content: { en: '# Welcome' } }] },
+      home: { blocks: [{ kind: 'hero', name: 'top', eyebrow: { en: 'For developers', fr: 'Pour les développeurs' } }, { kind: 'catalogue', limit: 3 }, { kind: 'markdown', name: 'welcome', content: { en: '# Welcome' } }] },
       assets: { 'assets/logo.png': state.logo.hash },
     });
     expect((await ok('POST', ws('/portal/publish'), { comment: 'first theme' })).number).toBe(1);
@@ -108,6 +108,11 @@ describe('the design of a portal', () => {
     expect(d).toMatchObject({ mode: 'themed', number: 1, texts: { title: { en: 'Acme developers' } }, theme: { accent: '#ff5500', logo: `_design/assets/${state.logo.hash}` } });
     expect(d.home.blocks.map((b) => b.kind)).toEqual(['hero', 'catalogue', 'markdown']);
     expect(d.home.blocks.map((b) => b.name)).toEqual(['top', undefined, 'welcome']);
+    // the small title above the hero: a text of its own; none (false); not said, the name of the workspace
+    expect(d.home.blocks[0].eyebrow).toEqual({ en: 'For developers', fr: 'Pour les développeurs' });
+    expect((await ok('PUT', ws('/portal/design'), { home: { blocks: [{ kind: 'hero', eyebrow: false }] } })).home.blocks[0].eyebrow).toBe(false);
+    expect((await ok('PUT', ws('/portal/design'), { home: { blocks: [{ kind: 'hero', eyebrow: { en: ' ' } }] } })).home.blocks[0].eyebrow).toBeUndefined();
+    await ok('POST', ws('/portal/versions/1/restore'));
   });
 
   test('the draft is shown through a preview link only; a version is restored into the draft', async () => {

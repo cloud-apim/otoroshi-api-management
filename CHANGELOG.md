@@ -206,6 +206,8 @@ The notes of each release: the section of a version is the body of its GitHub re
   (`/_design/files/v<n>/assets/…`, the draft through a preview link), its relative `url()` (`../fonts/brand.woff2`)
   are found as in a folder, and its `url(assets/…)` rewritten as in the style sheet of the design. They were read
   from the digest of the style sheet, and never found.
+- **The small title above the hero of a themed home is the design's**: a text per language (`eyebrow`), or none
+  (`eyebrow: false`); not said, the name of the workspace, as before. Console: Developer portal › Home, the hero.
 - **The theme a portal opens in**, for a visitor who chose none: their system's, light or dark
   (`theme.default`, themed and templates) — written into the page served, so that a portal that opens dark is dark
   from its first paint. The switch of the header stays the visitor's. Console: Developer portal › Design › Opens in.

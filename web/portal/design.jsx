@@ -379,7 +379,7 @@ function Hero({ block }) {
     <section className="pt-hero" data-kind="hero" data-block={block?.name || undefined}>
       <div className="pt-container">
         <div className="pt-hero-inner">
-          <div className="pt-eyebrow">{workspace?.name}</div>
+          {block?.eyebrow !== false && <div className="pt-eyebrow">{text(block?.eyebrow) || workspace?.name}</div>}
           <h1 className="pt-hero-title">{text(block?.title) || text(design?.texts?.title)}</h1>
           {(text(block?.tagline) || text(design?.texts?.tagline)) && <p className="pt-hero-tagline">{text(block?.tagline) || text(design?.texts?.tagline)}</p>}
           <form

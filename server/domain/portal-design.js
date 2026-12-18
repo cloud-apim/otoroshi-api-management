@@ -123,6 +123,12 @@ function blocks(list) {
       out.name = name;
     }
     if (b.kind === 'hero') Object.assign(out, { title: localized(b.title, LIMITS.text, 'the title of the hero'), tagline: localized(b.tagline, LIMITS.text, 'the tagline of the hero') });
+    // the small title above it: a text of its own, or none (false); not said, the name of the workspace
+    if (b.kind === 'hero' && b.eyebrow === false) out.eyebrow = false;
+    else if (b.kind === 'hero' && b.eyebrow !== undefined && b.eyebrow !== null) {
+      const eyebrow = localized(b.eyebrow, LIMITS.text, 'the small title of the hero');
+      if (Object.values(eyebrow).some((t) => t.trim())) out.eyebrow = eyebrow;
+    }
     if (b.kind === 'markdown') out.content = localized(b.content, LIMITS.markdown, `block #${i + 1} of the home`);
     if (['featured', 'catalogue'].includes(b.kind)) out.limit = Math.max(1, Math.min(24, parseInt(b.limit, 10) || 6));
     if (b.kind === 'catalogue') Object.assign(out, { category: String(b.category || ''), tag: String(b.tag || '') });

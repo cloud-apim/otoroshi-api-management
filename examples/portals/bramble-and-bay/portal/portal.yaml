@@ -43,6 +43,7 @@ spec:
     blocks:
       - kind: hero
         name: hero
+        eyebrow: { en: '340 farms · 12 hubs · 38 cities', fr: '340 fermes · 12 entrepôts · 38 villes' }   # the small title above
         title: { en: 'Fresh food, as an API.', fr: 'Des produits frais, en API.' }
       - kind: markdown
         name: figures                                                # the figures, as tiles
