@@ -35,7 +35,7 @@ spec:
             - { name: APIM_ROLES, value: controller }
             - { name: APIM_WORKERS_ENABLED, value: "false" }
             - { name: APIM_DATABASE_URL, valueFrom: { secretKeyRef: { name: otoroshi-api-management, key: database-url } } }
-            - { name: APIM_ANALYTICS_DATABASE_URL, valueFrom: { secretKeyRef: { name: otoroshi-api-management, key: analytics-database-url } } }
+            - { name: APIM_ANALYTICS_DATABASE_URL, valueFrom: { secretKeyRef: { name: otoroshi-api-management, key: analytics-database-url, optional: true } } }
             - { name: OTOROSHI_CLIENT_ID, valueFrom: { secretKeyRef: { name: otoroshi-api-management, key: otoroshi-client-id } } }
             - { name: OTOROSHI_CLIENT_SECRET, valueFrom: { secretKeyRef: { name: otoroshi-api-management, key: otoroshi-client-secret } } }
             - { name: APIM_BOOTSTRAP_PASSWORD, valueFrom: { secretKeyRef: { name: otoroshi-api-management, key: bootstrap-password } } }

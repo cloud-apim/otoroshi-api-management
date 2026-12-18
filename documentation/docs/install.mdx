@@ -50,7 +50,7 @@ installations of their own, a snapshot [promoted](./gitops/promotion.mdx) from o
 | | Required | |
 |---|---|---|
 | **[Otoroshi 18.3.0](https://github.com/MAIF/otoroshi/releases/tag/v18.3.0)** or later | yes | a cluster (one node is a cluster); an **admin API key with every right** — super admin, for its global configuration (the [dictionaries](./concepts/dictionaries.mdx), the TLS settings) |
-| **PostgreSQL 14** or later | yes | **two databases**, created beforehand: the application data, and the events and analytics — two connection URLs, one server is enough; a user that owns them (the product creates its tables, the migrations run at startup) |
+| **PostgreSQL 14** or later | yes | **two databases**, created beforehand: the application data, and the events and analytics — two connection URLs, one server is enough —, or **one database** and two schemas ([one database for both](#one-database-for-both)); a user that owns them (the product creates its tables, the migrations run at startup) |
 | **The product** | yes | the executable (linux and macOS, x64 and arm64) or the image `ghcr.io/cloud-apim/otoroshi-api-management`; one instance or several, listening on one port (`9000`) |
 | A key for the secrets | yes | `APIM_SECRETS_KEY`: the secrets it keeps — of the credentials, of its key to the gateway, of the identity providers — are sealed with it ([secrets at rest](#secrets-at-rest)) |
 | An OpenID Connect provider | no | to sign in to the console, to a portal ([authentication](./authentication.mdx)); local accounts otherwise |
@@ -117,6 +117,29 @@ CREATE DATABASE apim OWNER apim;
 CREATE DATABASE apim_analytics OWNER apim;
 ```
 
+### One database for both
+
+Where a platform gives one database per application, the product takes **one database and two schemas**:
+give `APIM_DATABASE_URL` alone, and the analytics go to the schema `analytics` of the same database; the
+application stays in the default one (`public`).
+
+```bash
+APIM_DATABASE_URL=postgres://apim:…@db:5432/apim
+# optional — the schema each works in:
+APIM_DATABASE_SCHEMA=apim
+APIM_ANALYTICS_DATABASE_SCHEMA=apim_analytics
+```
+
+- Each connection works in its schema (its `search_path`); each side has its tables and its migrations. A schema is
+  made at start when it is not there — the user then needs the right to create one in the database
+  (`GRANT CREATE ON DATABASE apim TO apim`) —, or made beforehand by whoever owns the database
+  (`CREATE SCHEMA analytics AUTHORIZATION apim`).
+- The same database twice with the same schema is refused at start, saying why. Two URLs of the same database —
+  another user, other options — are one database.
+- An installation with two databases changes nothing. To bring its analytics into the application database, move
+  their schema while the product is stopped: in the analytics database, `ALTER SCHEMA public RENAME TO analytics`,
+  then `pg_dump --schema=analytics apim_analytics | psql apim`, and start without `APIM_ANALYTICS_DATABASE_URL`.
+
 Then the **setup** of the gateway — the product's own admin key, the data exporter, the routes of
 the console and of the portals — from the console (**Gateway › Setup**) or `otoroshi-apim setup`,
 with `--dry-run` first ([setup](./gateway/setup.mdx)).
@@ -156,7 +179,7 @@ by default) — lower the pools of the instances that need few, a portal or an i
 
 The product compiles into **one executable**: the server and its roles, the console and the portal
 (their files embedded), the migrations, and the command line. It needs nothing beside it but the
-two PostgreSQL databases, Otoroshi, and `git` for the git remote catalogs.
+two PostgreSQL databases (or one, and two schemas), Otoroshi, and `git` for the git remote catalogs.
 
 ```bash
 mise run build:binary          # dist/bin/otoroshi-apim, for this machine
@@ -342,7 +365,9 @@ which fills it with the value of the development stack, given in parentheses.
 | `APIM_PUBLIC_URL` | required (`http://localhost:<port>`) | public base url of the product |
 | `APIM_INSTALLATION_NAME` | the host of `APIM_PUBLIC_URL` | the name of this installation — an environment: `recette`, `production`. A [promoted](./gitops/promotion.mdx) snapshot says where it comes from |
 | `APIM_DATABASE_URL` | required (`postgres://apim:apim@localhost:5442/apim`) | application database |
-| `APIM_ANALYTICS_DATABASE_URL` | required (`postgres://apim:apim@localhost:5442/apim_analytics`) | events and analytics database |
+| `APIM_ANALYTICS_DATABASE_URL` | `APIM_DATABASE_URL` (`postgres://apim:apim@localhost:5442/apim_analytics`) | events and analytics database — none: the application database, in a schema of its own ([one database for both](#one-database-for-both)) |
+| `APIM_DATABASE_SCHEMA` | — (the default schema, `public`) | the schema of the application tables |
+| `APIM_ANALYTICS_DATABASE_SCHEMA` | — (`analytics` in the application database) | the schema of the analytics tables |
 | `APIM_DATABASE_POOL` | `20` | connections an instance may open to the application database |
 | `APIM_ANALYTICS_DATABASE_POOL` | `10` | connections an instance may open to the analytics database |
 | `APIM_DATABASE_IDLE_TIMEOUT_S` | `30` | an idle connection is closed after that many seconds |

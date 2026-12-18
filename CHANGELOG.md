@@ -188,6 +188,14 @@ The notes of each release: the section of a version is the body of its GitHub re
   title; a text of its own in the footer, Markdown per language, instead of the © line; in the mode templates, the
   footer written as a template (`templates.footer`, `{% $year %}`); and *Powered by* shown or not
   (`footer.poweredBy`). Console: Developer portal › Navigation, › Templates.
+- **One PostgreSQL database for both** (#27): the application and the analytics in two schemas of one database,
+  for the platforms that give one database per application. `APIM_ANALYTICS_DATABASE_URL` is optional — without
+  it, the analytics go to the schema `analytics` of the application database —, and `APIM_DATABASE_SCHEMA`,
+  `APIM_ANALYTICS_DATABASE_SCHEMA` say the schema each works in (its `search_path`), made at start when it is not
+  there; the same database and the same schema twice is refused at start. The Helm chart (`secrets.analyticsDatabaseUrl`
+  optional, `config.database.schema`, `config.database.analyticsSchema`) and the manifests follow. Nothing changes for
+  an installation with two databases; documentation › Install › One database for both says how to bring one
+  together.
 - **Joining a portal through ordered validation steps** (#26): a portal that holds its new members for approval
   reviews them in the steps of its settings, the engine of the validation of a plan — the review of its
   administrators (the default), an external validator by email (a signed link to a page of the portal), a

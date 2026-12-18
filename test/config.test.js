@@ -32,8 +32,11 @@ describe('a production start', () => {
 
   test('nothing given: every variable named at once', () => {
     const problems = productionProblems({});
-    expect(problems).toHaveLength(Object.keys(WHOLE).length);
-    for (const name of Object.keys(WHOLE)) expect(problems).toContain(`${name} is missing`);
+    // the analytics need no url of their own: a schema of the application database (server/db/layout.js)
+    const needed = Object.keys(WHOLE).filter((k) => k !== 'APIM_ANALYTICS_DATABASE_URL');
+    expect(problems).toHaveLength(needed.length);
+    for (const name of needed) expect(problems).toContain(`${name} is missing`);
+    expect(productionProblems(without('APIM_ANALYTICS_DATABASE_URL'))).toEqual([]);
     // DEV=false is a production start
     expect(productionProblems({ DEV: 'false' })).toEqual(problems);
   });

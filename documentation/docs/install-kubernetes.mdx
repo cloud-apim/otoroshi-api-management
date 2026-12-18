@@ -34,7 +34,8 @@ it on Kubernetes.
 - **Otoroshi 18.3.0** or later, its admin API reachable from the pods, and an **admin API key with every
   right** (see [what an installation needs](./install.mdx#what-an-installation-needs)).
 - **PostgreSQL 14** or later, reachable from the pods, with **two databases** owned by the user
-  the product connects with:
+  the product connects with — or one database, the analytics in a schema of their own: leave
+  `secrets.analyticsDatabaseUrl` empty ([one database for both](./install.mdx#one-database-for-both)):
 
   ```sql
   CREATE DATABASE apim OWNER apim;
@@ -63,7 +64,7 @@ putting secrets in a values file. Its keys:
 | Key | Variable | Read by | |
 |---|---|---|---|
 | `database-url` | `APIM_DATABASE_URL` | every pod | the application database |
-| `analytics-database-url` | `APIM_ANALYTICS_DATABASE_URL` | every pod | the events and analytics database |
+| `analytics-database-url` | `APIM_ANALYTICS_DATABASE_URL` | every pod | optional: the events and analytics database — without it, a schema of the application database |
 | `otoroshi-client-id` | `OTOROSHI_CLIENT_ID` | every pod | the admin key of the gateway |
 | `otoroshi-client-secret` | `OTOROSHI_CLIENT_SECRET` | every pod | |
 | `admin-token` | `APIM_ADMIN_TOKEN` | the product | a static admin API token, acting as the first administrator |
@@ -236,6 +237,8 @@ Each in the `ConfigMap`, read by every pod.
 | `config.cookieSecure` | `true` | `APIM_COOKIE_SECURE` | session cookies `Secure`: `false` only for a test reached over plain http, whose sign-in would fail otherwise |
 | `config.database.pool` | `10` | `APIM_DATABASE_POOL` | the connections each pod opens to the application database |
 | `config.database.analyticsPool` | `5` | `APIM_ANALYTICS_DATABASE_POOL` | the same, to the analytics database |
+| `config.database.schema` | — | `APIM_DATABASE_SCHEMA` | the schema of the application tables — empty, the default one |
+| `config.database.analyticsSchema` | — | `APIM_ANALYTICS_DATABASE_SCHEMA` | the schema of the analytics tables — empty, the default one; `analytics` when they share the application database |
 | `config.extraEnv` | `{}` | any | the other variables that are not secret, in the `ConfigMap`: `{ APIM_EMAIL_TRANSPORT: smtp }` |
 
 A change of the `ConfigMap` restarts the pods (its checksum is an annotation of theirs).
@@ -245,8 +248,8 @@ A change of the `ConfigMap` restarts the pods (its checksum is an annotation of 
 | Value | Default | |
 |---|---|---|
 | `secrets.existingSecret` | — | the name of a `Secret` you made, with [its keys](#1-the-secrets). Given, the chart makes none, and the values below are not read |
-| `secrets.databaseUrl` | — | `database-url` — required without `existingSecret`, like the next seven |
-| `secrets.analyticsDatabaseUrl` | — | `analytics-database-url` |
+| `secrets.databaseUrl` | — | `database-url` — required without `existingSecret`, like the six after the next one |
+| `secrets.analyticsDatabaseUrl` | — | `analytics-database-url` — optional: empty, the analytics in a schema of the application database |
 | `secrets.otoroshiClientId` | — | `otoroshi-client-id` |
 | `secrets.otoroshiClientSecret` | — | `otoroshi-client-secret` |
 | `secrets.adminToken` | — | `admin-token` |
@@ -258,7 +261,7 @@ A change of the `ConfigMap` restarts the pods (its checksum is an annotation of 
 | `secrets.extraEnv` | `{}` | the other variables that are secret, each key a variable, in a `Secret` of the chart, `<release>-otoroshi-api-management-env` — made with `existingSecret` too: `{ APIM_STRIPE_SECRET_KEY: sk_live_… }` |
 | `extraEnvFrom` | `[]` | more sources of variables for both deployments, as `envFrom` entries: a `Secret` or a `ConfigMap` made elsewhere, each key a variable — `[{ secretRef: { name: apim-payments } }]` |
 
-Without `existingSecret`, the chart refuses to render while one of the eight is missing, and names it.
+Without `existingSecret`, the chart refuses to render while one of the seven is missing, and names it.
 A change of a `Secret` the chart makes restarts the pods; a change of yours does not — restart
 them: `kubectl -n apim rollout restart deployment -l app.kubernetes.io/instance=apim`.
 

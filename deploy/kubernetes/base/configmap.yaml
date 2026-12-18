@@ -26,3 +26,6 @@ data:
   # the connections each pod may open to each database: their sum stays under max_connections
   APIM_DATABASE_POOL: "10"
   APIM_ANALYTICS_DATABASE_POOL: "5"
+  # one database for both: the schema each works in (no analytics-database-url in the Secret: analytics)
+  # APIM_DATABASE_SCHEMA: apim
+  # APIM_ANALYTICS_DATABASE_SCHEMA: apim_analytics

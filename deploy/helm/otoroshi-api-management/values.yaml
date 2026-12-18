@@ -44,6 +44,10 @@ config:
   database:
     pool: 10
     analyticsPool: 5
+    # the schema each works in — empty: the default one (public). With one database for both (no
+    # secrets.analyticsDatabaseUrl), the analytics go to the schema analytics unless one is given here
+    schema: ""
+    analyticsSchema: ""
   # any other variable that is not secret, in the ConfigMap: { APIM_EMAIL_TRANSPORT: smtp }
   extraEnv: {}
 
@@ -52,6 +56,7 @@ config:
 secrets:
   existingSecret: ""
   databaseUrl: ""
+  # empty: the analytics in a schema of the application database (config.database.analyticsSchema)
   analyticsDatabaseUrl: ""
   otoroshiClientId: ""
   otoroshiClientSecret: ""

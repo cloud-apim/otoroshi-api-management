@@ -36,7 +36,12 @@ export const config = {
 
   db: {
     app: env.APIM_DATABASE_URL || devValue('postgres://apim:apim@localhost:5442/apim'),
-    analytics: env.APIM_ANALYTICS_DATABASE_URL || devValue('postgres://apim:apim@localhost:5442/apim_analytics'),
+    // the analytics: a database of their own, or — none given — the application one, in a schema of their own
+    // (server/db/layout.js)
+    analytics: env.APIM_ANALYTICS_DATABASE_URL || devValue('postgres://apim:apim@localhost:5442/apim_analytics') || env.APIM_DATABASE_URL || null,
+    // the schema each works in; none: the default one of the server (public)
+    appSchema: env.APIM_DATABASE_SCHEMA || '',
+    analyticsSchema: env.APIM_ANALYTICS_DATABASE_SCHEMA || '',
     // connections each instance may open to each database: several instances share the
     // max_connections of the server; an idle connection is closed after idleTimeoutS
     appPool: parseInt(env.APIM_DATABASE_POOL || '20', 10),
@@ -163,8 +168,8 @@ export function hasRole(role) {
 // What a production start needs, by role: [variable, the roles that need it — every one when absent]
 const NEEDED = [
   ['APIM_PUBLIC_URL'],
+  // the analytics: their own database (APIM_ANALYTICS_DATABASE_URL), or a schema of this one
   ['APIM_DATABASE_URL'],
-  ['APIM_ANALYTICS_DATABASE_URL'],
   // every instance seals at start what is not sealed yet
   ['APIM_SECRETS_KEY'],
   // every instance makes the bootstrap administrators it does not find

@@ -204,7 +204,7 @@ One binary, started with a comma-separated list of roles (`APIM_ROLES`, by defau
 | `ingester` | `/ingest` — GatewayEvent, CloudApimSecurityEvent, LLMUsageAudit, McpAudit, EventBrokerTrafficReport |
 | `controller` | no route: the Kubernetes resources of the product (Api, Application, Subscription), reconciled |
 
-Two PostgreSQL databases: application data, and events + analytics.
+Two PostgreSQL databases: application data, and events + analytics — or one database, each in a schema of its own.
 
 ### Where things live
 
