@@ -23,6 +23,7 @@ import { comparableImage, comparableText } from './api-identity.js';
 import { PORTAL_KIND, applyPortalDocument, draftOf, normalizeDesign } from './portal-design.js';
 import { createHash } from 'node:crypto';
 import { refsToIds } from './references.js';
+import { ANNOUNCEMENT_KIND, WORKSPACE_KIND, applyAnnouncementDocument, applyWorkspaceDocument, workspaceChanges } from './workspace-document.js';
 
 export const MODES = ['draft', 'publish', 'deploy'];
 
@@ -197,19 +198,21 @@ export async function fetchS3(cat) {
 
 async function fetchSource(cat) {
   const res = cat.kind === 'git' ? await fetchGit(cat) : cat.kind === 's3' ? await fetchS3(cat) : await fetchHttp(cat);
-  // the api documents and the portal of the workspace are reconciled; anything else in the source is
-  // reported, not guessed at
+  // the api documents, the workspace, its portal and the announcements of its apis are reconciled; anything else
+  // in the source is reported, not guessed at
   const apis = res.docs.filter((d) => d?.kind === API_KIND);
   const portals = res.docs.filter((d) => d?.kind === PORTAL_KIND);
-  const ignored = res.docs.length - apis.length - portals.length;
-  return { ...res, apis, portals, ignored };
+  const workspaces = res.docs.filter((d) => d?.kind === WORKSPACE_KIND);
+  const announcements = res.docs.filter((d) => d?.kind === ANNOUNCEMENT_KIND);
+  const ignored = res.docs.length - apis.length - portals.length - workspaces.length - announcements.length;
+  return { ...res, apis, portals, workspaces, announcements, ignored };
 }
 
 // ---------------------------------------------------------------- preview and sync
 
 // what a document says, in the form of the product: the references it pins as ids, its pages only
 // when it lists them (a document without pages leaves them alone)
-async function specOf(workspaceId, doc, { pages = true } = {}) {
+async function specOf(workspaceId, doc, { pages = true, catalogue = false } = {}) {
   const s = doc.spec || {};
   return {
     name: comparableText(s.name),
@@ -220,6 +223,8 @@ async function specOf(workspaceId, doc, { pages = true } = {}) {
     acl: s.acl || [],
     draft: normalizeDraft(await refsToIds(workspaceId, s.draft || {})),
     ...(pages ? { pages: (s.pages || []).map(({ slug, title, content }) => ({ slug, title, content })) } : {}),
+    // where it stands in the catalogue, when the document says it
+    ...(catalogue ? { catalogue: { categories: [...(s.catalogue?.categories || [])].sort(), featured: !!s.catalogue?.featured } } : {}),
   };
 }
 
@@ -252,7 +257,8 @@ export async function preview(cat, fetched = null) {
     let changes;
     try {
       const listed = Array.isArray(doc.spec?.pages);
-      changes = diff(await specOf(ws.id, await apiDocument(existing), { pages: listed }), await specOf(ws.id, doc, { pages: listed }));
+      const catalogue = doc.spec?.catalogue !== undefined;
+      changes = diff(await specOf(ws.id, await apiDocument(existing), { pages: listed, catalogue }), await specOf(ws.id, doc, { pages: listed, catalogue }));
     } catch (e) {
       items.push({ slug, version, action: 'error', error: e.message, source: doc._source || null });
       continue;
@@ -278,7 +284,32 @@ export async function preview(cat, fetched = null) {
       }
     }
   }
-  return { revision: src.revision, ignored: src.ignored, mode: cat.mode, items, docs: src.apis, portal: src.portals?.length === 1 ? src.portals[0] : null };
+  // the workspace, once, its own: first, its categories and its teams before its apis
+  const workspace = src.workspaces?.length === 1 && src.workspaces[0].metadata?.name === ws.slug ? src.workspaces[0] : null;
+  if ((src.workspaces || []).length > 1) items.unshift({ kind: 'workspace', slug: ws.slug, action: 'error', error: 'a catalog describes its workspace once' });
+  else if (src.workspaces?.length && !workspace) items.unshift({ kind: 'workspace', slug: src.workspaces[0].metadata?.name, action: 'error', error: `a catalog of ${ws.slug} describes this workspace only`, source: src.workspaces[0]._source || null });
+  else if (workspace) {
+    try {
+      const { changes, warnings } = await workspaceChanges(ws, workspace, { fromCatalog: true });
+      items.unshift({ kind: 'workspace', slug: ws.slug, action: changes.length ? 'update' : 'unchanged', changes, ...(warnings.length ? { warnings } : {}), source: workspace._source || null });
+    } catch (e) {
+      items.unshift({ kind: 'workspace', slug: ws.slug, action: 'error', error: e.message, source: workspace._source || null });
+    }
+  }
+  // the announcements, last: their apis made first
+  for (const doc of src.announcements || []) {
+    const name = doc.metadata?.name;
+    try {
+      const known = (await db`select 1 from apis where workspace_id = ${ws.id} and slug = ${String(doc.spec?.api || '')} limit 1`).length > 0;
+      const coming = (src.apis || []).some((d) => d.metadata?.name === doc.spec?.api);
+      if (!known && !coming) throw new Error(`no api ${doc.spec?.api} in the workspace nor in the catalog`);
+      const res = known ? await applyAnnouncementDocument({}, ws, doc, { dryRun: true }) : { action: 'create' };
+      items.push({ kind: 'announcement', slug: name, api: doc.spec?.api, action: res.action, source: doc._source || null });
+    } catch (e) {
+      items.push({ kind: 'announcement', slug: name, api: doc.spec?.api, action: 'error', error: e.message, source: doc._source || null });
+    }
+  }
+  return { revision: src.revision, ignored: src.ignored, mode: cat.mode, items, docs: src.apis, portal: src.portals?.length === 1 ? src.portals[0] : null, workspace, announcements: src.announcements || [] };
 }
 
 export async function sync(ctx, cat, { deployments, apis }) {
@@ -296,6 +327,17 @@ export async function sync(ctx, cat, { deployments, apis }) {
         continue;
       }
       try {
+        // the workspace: its settings, its categories, its teams — never the permission of scripts
+        if (item.kind === 'workspace') {
+          const res = await applyWorkspaceDocument(sysCtx, ws, plan.workspace, { fromCatalog: true });
+          out.push({ ...item, ...(res.warnings.length ? { warnings: res.warnings } : {}) });
+          continue;
+        }
+        if (item.kind === 'announcement') {
+          const res = await applyAnnouncementDocument(sysCtx, ws, plan.announcements.find((d) => d.metadata?.name === item.slug && d.spec?.api === item.api));
+          out.push({ ...item, action: res.action === 'created' ? 'create' : res.action === 'updated' ? 'update' : item.action });
+          continue;
+        }
         // the portal: its design applied, and published unless the catalog writes drafts only
         if (item.kind === 'portal') {
           const res = await applyPortalDocument(sysCtx, ws, plan.portal, { managedBy: marker, publish: cat.mode !== 'draft', comment: `catalog ${cat.name}${plan.revision ? ` @ ${String(plan.revision).slice(0, 12)}` : ''}` });

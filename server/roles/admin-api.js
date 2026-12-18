@@ -14,6 +14,7 @@ import * as workflow from '../domain/workflow.js';
 import * as portalDesign from '../domain/portal-design.js';
 import * as apis from '../domain/apis.js';
 import { portalLanguage, splitText } from '../domain/api-identity.js';
+import * as workspaceDocs from '../domain/workspace-document.js';
 import * as apiTransfers from '../domain/api-transfers.js';
 import * as deployments from '../domain/deployments.js';
 import * as applications from '../domain/applications.js';
@@ -87,6 +88,9 @@ async function ws(ctx, params, roles = ['admin', 'producer']) {
   identity.requireRole(c, roles);
   return c;
 }
+
+// the administrators of a workspace — and the administrators of the installation
+const requireWorkspaceAdmin = (c) => identity.requireRole(c, ['admin']);
 
 async function apiOf(c, params, { manage = false } = {}) {
   const api = await apis.getApi(c.workspace.id, params.api);
@@ -2584,13 +2588,65 @@ r.get('/workspaces/:ws/apis/:api/document', async ({ ctx, params, query }) => {
   return apiDocument(api);
 });
 
+// the workspace as a document (kind Workspace): its settings, its categories, its teams of the console
+r.get('/workspaces/:ws/document', async ({ ctx, params }) => {
+  const c = await ws(ctx, params, ['admin']);
+  return workspaceDocs.workspaceDocument(c.workspace);
+});
+
+// every declarative document of a workspace, as apply takes them back: the workspace, its apis (each version), the
+// announcements of its apis (?kind= one kind). Its portal is a folder of its own: portal pull
+r.get('/workspaces/:ws/documents', async ({ ctx, params, query }) => {
+  const c = await ws(ctx, params, ['admin']);
+  const kind = query.get('kind');
+  const out = [];
+  if (!kind || kind === 'Workspace') out.push(await workspaceDocs.workspaceDocument(c.workspace));
+  if (!kind || kind === 'Api') for (const a of await db`select * from apis where workspace_id = ${c.workspace.id} order by slug, created_at`) out.push(await apiDocument(a));
+  if (!kind || kind === 'Announcement') out.push(...(await workspaceDocs.announcementDocuments(c.workspace)));
+  return out;
+});
+
+// the declarative documents of a workspace, applied in their order of need: the workspace (its categories, its teams),
+// its apis, the announcements of its apis, its portal. A Workspace document of a workspace that does not exist yet
+// makes it — an administrator of the installation
+const KIND_ORDER = { Workspace: 0, Api: 1, Announcement: 2, Portal: 3 };
 r.post('/workspaces/:ws/apply', async ({ ctx, params, body, query }) => {
-  const c = await ws(ctx, params);
-  const docs = Array.isArray(body) ? body : body.items || [body];
+  const docs = (Array.isArray(body) ? body : body.items || [body]).map((d, i) => [d, i]);
+  const unknown = docs.find(([d]) => !(d?.kind in KIND_ORDER));
+  if (unknown) throw badRequest(`document #${unknown[1] + 1}: its kind is one of ${Object.keys(KIND_ORDER).join(', ')} — not ${unknown[0]?.kind || 'none'}`);
+  docs.sort(([a, i], [b, j]) => KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || i - j);
   const results = [];
-  for (const doc of docs) {
+  const wsDoc = docs.find(([d]) => d.kind === 'Workspace')?.[0];
+  if (wsDoc && !(await db`select 1 from workspaces where slug = ${params.ws}`).length) {
+    if (wsDoc.metadata?.name !== params.ws) throw badRequest(`this document is the workspace ${wsDoc.metadata?.name}, not ${params.ws}`);
+    await workspaceDocs.createFromDocument(ctx, wsDoc);
+    results.push({ kind: 'Workspace', slug: params.ws, action: 'created' });
+  }
+  let c = await ws(ctx, params);
+  for (const [doc] of docs) {
+    if (doc.kind === 'Workspace') {
+      requireWorkspaceAdmin(c);
+      const res = await workspaceDocs.applyWorkspaceDocument(c, c.workspace, doc);
+      const made = results.find((r) => r.kind === 'Workspace');
+      if (made) Object.assign(made, { teams: res.teams, warnings: res.warnings });
+      else results.push({ kind: 'Workspace', slug: c.workspace.slug, ...res });
+      // what follows reads the workspace as it now is
+      c = await ws(ctx, params);
+      continue;
+    }
+    if (doc.kind === 'Announcement') {
+      results.push({ kind: 'Announcement', ...(await workspaceDocs.applyAnnouncementDocument(c, c.workspace, doc, { checkManage: true })) });
+      continue;
+    }
+    if (doc.kind === 'Portal') {
+      requireWorkspaceAdmin(c);
+      const res = await portalDesign.applyPortalDocument(c, c.workspace, doc, { managedBy: query.get('managed_by') || null, publish: query.get('publish') === 'true', comment: query.get('comment') || 'apply', force: query.get('force') === 'true' });
+      results.push({ kind: 'Portal', slug: c.workspace.slug, ...res });
+      continue;
+    }
     // an api that exists is changed by who can manage it, as from the console
     const res = await applyApiDocument(c, c.workspace, doc, { managedBy: query.get('managed_by') || null, checkManage: true });
+    res.kind = 'Api';
     const api = await apis.getApi(c.workspace.id, res.api.id);
     if (query.get('publish') === 'true' || query.get('deploy') === 'true') await apis.requireManageApi(c, api);
     if (query.get('publish') === 'true') {

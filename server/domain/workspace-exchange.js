@@ -219,7 +219,7 @@ export async function exportWorkspace(workspace, { passphrase = null } = {}) {
       created_at: iso(d.created_at),
     })),
     apis,
-    announcements: announcements.map((n) => ({ id: n.id, api_slug: n.api_slug, title: n.title, body: n.body, created_by: n.created_by_email || null, created_at: iso(n.created_at), updated_at: iso(n.updated_at) })),
+    announcements: announcements.map((n) => ({ id: n.id, api_slug: n.api_slug, ...(n.name ? { name: n.name } : {}), title: n.title, body: n.body, created_by: n.created_by_email || null, created_at: iso(n.created_at), updated_at: iso(n.updated_at) })),
     reviews: reviews.map((r) => ({ id: r.id, api_slug: r.api_slug, user: r.user_email, rating: r.rating, comment: r.comment, hidden: !!r.hidden, hidden_by: r.hidden_by_email || null, created_at: iso(r.created_at), updated_at: iso(r.updated_at) })),
     applications: applications.map((a) => ({
       id: a.id,
@@ -468,9 +468,9 @@ export async function importWorkspace(ctx, ws, input) {
       }
     }
     for (const n of doc.announcements || []) {
-      await tx`insert into api_announcements (id, workspace_id, api_slug, title, body, created_by, created_at)
-        values (${n.id}, ${ws.id}, ${n.api_slug}, ${n.title || ''}, ${n.body || ''}, ${await personOf(n.created_by)}, ${n.created_at || new Date()})
-        on conflict (id) do update set title = excluded.title, body = excluded.body`;
+      await tx`insert into api_announcements (id, workspace_id, api_slug, name, title, body, created_by, created_at)
+        values (${n.id}, ${ws.id}, ${n.api_slug}, ${n.name || null}, ${n.title || ''}, ${n.body || ''}, ${await personOf(n.created_by)}, ${n.created_at || new Date()})
+        on conflict (id) do update set name = excluded.name, title = excluded.title, body = excluded.body`;
       count('announcements');
     }
     for (const r of doc.reviews || []) {

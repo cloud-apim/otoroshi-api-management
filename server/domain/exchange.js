@@ -46,6 +46,8 @@ export async function apiDocument(api) {
       ...(api.image ? { image: api.image.url || { hash: api.image.hash, contentType: api.image.contentType } } : {}),
       team: team?.name || null,
       tags: api.tags,
+      // where it stands in the catalogue, across its versions — set at once, not published
+      ...((api.categories || []).length || api.featured ? { catalogue: { categories: api.categories || [], featured: !!api.featured } } : {}),
       visibility: api.visibility,
       acl: api.acl,
       // the policy groups and the shared resources it pins, by name: the document moves between installations
@@ -132,6 +134,15 @@ export async function applyApiDocument(ctx, ws, doc, { managedBy = null, checkMa
     });
     if (managedBy !== existing.managed_by) await db`update apis set managed_by = ${managedBy} where id = ${api.id}`;
     action = 'updated';
+  }
+  // where it stands in the catalogue: live, as from the console — its categories declared by the workspace first
+  if (spec.catalogue !== undefined) {
+    if (!spec.catalogue || typeof spec.catalogue !== 'object' || Array.isArray(spec.catalogue)) throw badRequest(`${slug}: spec.catalogue is { categories, featured }`);
+    const { setPlacement } = await import('./discovery.js');
+    const now = (await db`select categories, featured from apis where id = ${api.id}`)[0];
+    const wanted = { categories: spec.catalogue.categories ?? now.categories ?? [], featured: spec.catalogue.featured ?? !!now.featured };
+    if (JSON.stringify([...wanted.categories].sort()) !== JSON.stringify([...(now.categories || [])].sort()) || !!wanted.featured !== !!now.featured)
+      await setPlacement(ctx, { ...api, categories: now.categories, featured: now.featured }, wanted);
   }
   if (Array.isArray(spec.pages)) {
     const listed = new Set();

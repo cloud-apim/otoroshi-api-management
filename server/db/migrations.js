@@ -1165,6 +1165,15 @@ alter table apis add column image jsonb;
 alter table apis add column translations jsonb not null default '{}'::jsonb;
 `,
   },
+  {
+    version: '0051_announcement_names',
+    sql: `
+-- the name of an announcement: what a declarative document knows it by (kind Announcement), unique for its api;
+-- the ones written in the console have none until a document names them
+alter table api_announcements add column name text;
+create unique index api_announcements_name on api_announcements (workspace_id, api_slug, name) where name is not null;
+`,
+  },
 ];
 
 export const analyticsMigrations = [

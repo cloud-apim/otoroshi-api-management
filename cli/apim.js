@@ -144,7 +144,11 @@ ${SETUP_HELP}
                                        take a promoted snapshot on this installation
   promote <ws> <api> --to <url> --to-token <token> [--to-workspace ws] [--snapshot n] [--dry-run] [--deploy] [--replace-draft]
                                        send a snapshot of this installation to the next one
-  apply <ws> -f <file.yaml|json> [--publish] [--deploy] [--managed-by <source>]
+  apply <ws> -f <file.yaml|json> [-f <file>…] [--publish] [--deploy] [--managed-by <source>]
+                                       declarative documents of any kind — Workspace (made when it does not exist:
+                                       installation administrators), Api, Announcement, Portal —, applied in that order
+  documents <ws> [--kind Workspace|Api|Announcement]
+                                       every declarative document of a workspace, as apply takes them back (YAML)
   portal pull <ws> [dir]               the design of the portal (its draft) into a folder: portal.yaml, its
                                        pages, templates, styles, script and assets beside (default ./portal)
   portal push <ws> [dir] [--publish] [--comment c] [--watch] [--force]
@@ -252,6 +256,8 @@ function parseArgs(argv) {
       else flags[k] = true;
     } else if (a === '-o' || a === '-f') {
       flags[a === '-o' ? 'output' : 'file'] = argv[++i];
+      // -f again: several files (apply)
+      if (a === '-f') (flags.files ||= []).push(flags.file);
     } else args.push(a);
   }
   return { args, flags };
@@ -357,11 +363,25 @@ async function pushPortal(w, dir, { publish = false, comment = '', force = false
   return `portal ${w}: draft ${res.action}${res.version ? `, version ${res.version}` : ''}`;
 }
 
-// the documents of a file, the content of their pages given by file read beside it
+// the documents of a file — any kind —, the files they name read beside it: the pages, the image of an api, the text of
+// an announcement, the files of a portal
 async function readApiDocs(file) {
   const docs = readDocs(file);
-  for (const d of docs) await inlinePageFiles(d, async (f) => readFileSync(join(dirname(file), f), 'utf8'), async (f) => readFileSync(join(dirname(file), f)));
+  const readText = async (f) => readFileSync(join(dirname(file), f), 'utf8');
+  const readBytes = async (f) => readFileSync(join(dirname(file), f));
+  for (const d of docs) await (d?.kind === 'Portal' ? inlinePortalFiles(d, { readText, readBytes }) : inlinePageFiles(d, readText, readBytes));
   return docs;
+}
+
+// what apply did, a line a document
+function appliedLine(r) {
+  if (r.kind === 'Workspace') {
+    const teams = [...(r.teams?.created || []).map((t) => `team ${t} created`), ...(r.teams?.updated || []).map((t) => `team ${t} updated`)];
+    return [`workspace ${r.slug} ${r.action}${teams.length ? `: ${teams.join(', ')}` : ''}`, ...(r.warnings || []).map((w) => `  ! ${w}`)].join('\n');
+  }
+  if (r.kind === 'Announcement') return `announcement ${r.name} of ${r.api} ${r.action}${r.told ? `, ${r.told} team(s) told` : ''}`;
+  if (r.kind === 'Portal') return `portal ${r.slug}: draft ${r.action}${r.version ? `, version ${r.version}` : ''}`;
+  return `api ${r.api.slug} ${r.api.version} ${r.action}${r.snapshot ? `, snapshot ${r.snapshot}` : ''}${r.deployment ? `, ${r.deployment}` : ''}`;
 }
 
 // a team of the console of a workspace, by its id or its name
@@ -882,15 +902,25 @@ async function main() {
       }
     }
     case 'apply': {
-      const docs = await readApiDocs(need(flags.file, '-f <file>'));
+      need(flags.file, '-f <file>');
+      const docs = [];
+      for (const f of flags.files || [flags.file]) docs.push(...(await readApiDocs(f)));
       const q = new URLSearchParams();
       if (flags.publish) q.set('publish', 'true');
       if (flags.deploy) q.set('deploy', 'true');
       if (flags['managed-by']) q.set('managed_by', flags['managed-by']);
       if (flags.comment) q.set('comment', flags.comment);
       const res = await call('POST', `${ws(sub)}/apply?${q}`, docs);
-      res.forEach((r) => console.log(`api ${r.api.slug} ${r.api.version} ${r.action}${r.snapshot ? `, snapshot ${r.snapshot}` : ''}${r.deployment ? `, ${r.deployment}` : ''}`));
+      if (OUTPUT !== 'table') return print(res);
+      res.forEach((r) => console.log(appliedLine(r)));
       return;
+    }
+    case 'documents': {
+      // every declarative document of a workspace, as apply takes them back
+      const docs = await call('GET', `${ws(sub)}/documents${flags.kind ? `?kind=${encodeURIComponent(flags.kind)}` : ''}`);
+      const text = OUTPUT === 'json' ? JSON.stringify(docs, null, 2) : docs.map((d) => YAML.stringify(d)).join('---\n');
+      if (flags.output && flags.output !== 'json' && flags.output !== 'yaml') return writeFileSync(flags.output, text);
+      return console.log(text);
     }
     case 'portal': {
       // the design of a portal as a folder: portal.yaml and the files it names, beside it

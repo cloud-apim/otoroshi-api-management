@@ -889,7 +889,7 @@ function CatalogPreview({ cat, onSynced }) {
   const toast = useToast();
   const [asked, setAsked] = useState(0);
   const plan = useLoad(() => (asked ? wapi.post(`/catalogs/${cat.id}/preview`) : Promise.resolve(null)), [cat.id, asked]);
-  const page = useLocalPaging(plan.data?.items, { prefix: 'plan', size: 10, text: (i) => `${i.slug} ${i.version} ${i.action} ${i.reason || ''}` });
+  const page = useLocalPaging(plan.data?.items, { prefix: 'plan', size: 10, text: (i) => `${i.kind || 'api'} ${i.slug} ${i.version || ''} ${i.api || ''} ${i.action} ${i.reason || ''}` });
   const [busy, setBusy] = useState(false);
   const kind = { create: 'positive', update: 'warning', delete: 'negative', conflict: 'negative', orphaned: 'info', unchanged: '' };
   return (
@@ -931,24 +931,39 @@ function CatalogPreview({ cat, onSynced }) {
               p && (
                 <>
                   <p className="muted small" style={{ margin: 0 }}><Tr text={'A dry run: nothing is written. {0}'} args={[cat.mode === 'deploy' ? tr('This sync deploys: every change below reaches the gateway.') : '']} /></p>
-                  {p.revision && <div className="small muted"><Tr text={'revision {0}{1}'} args={[<span className="mono">{String(p.revision).slice(0, 12)}</span>, p.ignored ? tr(' · {0} non-api document(s) ignored', [p.ignored]) : '']} /></div>}
+                  {p.revision && <div className="small muted"><Tr text={'revision {0}{1}'} args={[<span className="mono">{String(p.revision).slice(0, 12)}</span>, p.ignored ? tr(' · {0} document(s) of another kind ignored', [p.ignored]) : '']} /></div>}
                   {p.items.length > 0 && <ListToolbar paging={page} placeholder={tr('search apis, versions, actions')} />}
                   {page.items.map((i) => (
-                    <div key={`${i.slug}@${i.version}`} className="panel col gap-6">
+                    <div key={`${i.kind || 'api'}:${i.api || ''}:${i.slug}@${i.version || ''}`} className="panel col gap-6">
                       <div className="row">
                         <Badge kind={kind[i.action]}>{i.action}</Badge>
+                        {i.kind && <span className="badge">{tr(i.kind)}</span>}
                         <span className="bold">
-                          {i.slug} <span className="faint">{i.version}</span>
+                          {i.slug} <span className="faint">{i.version || (i.api ? tr('of {0}', [i.api]) : '')}</span>
                         </span>
                         {i.adopt && <span className="badge info">{tr('will take over an api edited by hand')}</span>}
                         {i.reason && <span className="small muted">{i.reason}</span>}
+                        {i.error && <span className="small" style={{ color: 'var(--negative)' }}>{i.error}</span>}
                       </div>
-                      {i.changes?.length > 0 && <DiffView changes={i.changes} />}
+                      {(i.warnings || []).map((w) => (
+                        <Callout key={w} kind="warning">
+                          {tr(w)}
+                        </Callout>
+                      ))}
+                      {i.changes?.length > 0 && typeof i.changes[0] === 'string' ? (
+                        <ul className="small mono" style={{ margin: 0 }}>
+                          {i.changes.map((c) => (
+                            <li key={c}>{c}</li>
+                          ))}
+                        </ul>
+                      ) : (
+                        i.changes?.length > 0 && <DiffView changes={i.changes} />
+                      )}
                     </div>
                   ))}
                   {p.items.length > 0 && !page.items.length && <p className="muted small">{tr('No api document matches.')}</p>}
                   {p.items.length > 0 && <Pager paging={page} total={page.total} />}
-                  {!p.items.length && <p className="muted small">{tr('The source carries no api document.')}</p>}
+                  {!p.items.length && <p className="muted small">{tr('The source carries no document.')}</p>}
                 </>
               )
             }

@@ -10,6 +10,16 @@ const MAX_IMAGE_FILE = 1024 * 1024;
 
 // its image too, a file beside it read as bytes (`image: { file: assets/orders.svg }`), when the reader can read bytes
 export async function inlinePageFiles(doc, read, readBytes = null) {
+  // the text of an announcement, a file beside it (kind Announcement: `body: { file: news/winter.md }`)
+  const body = doc?.kind === 'Announcement' ? doc.spec?.body : null;
+  if (body && typeof body === 'object' && 'file' in body) {
+    const file = String(body.file || '');
+    if (!file || file.startsWith('/') || /^[a-z][a-z0-9+.-]*:/i.test(file) || file.split(/[\\/]/).includes('..'))
+      throw badRequest(`announcement ${doc.metadata?.name}: its body is a path relative to the document, within its source (${file})`);
+    const text = await read(file);
+    if (Buffer.byteLength(text) > MAX_PAGE_FILE) throw badRequest(`announcement ${doc.metadata?.name}: ${file} is larger than ${MAX_PAGE_FILE / 1024} KB`);
+    doc.spec.body = text;
+  }
   const image = doc?.spec?.image;
   if (image && typeof image === 'object' && 'file' in image && readBytes) {
     const file = String(image.file || '');
