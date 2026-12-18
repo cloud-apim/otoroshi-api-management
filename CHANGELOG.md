@@ -188,6 +188,17 @@ The notes of each release: the section of a version is the body of its GitHub re
   title; a text of its own in the footer, Markdown per language, instead of the © line; in the mode templates, the
   footer written as a template (`templates.footer`, `{% $year %}`); and *Powered by* shown or not
   (`footer.poweredBy`). Console: Developer portal › Navigation, › Templates.
+- **The workspace as a document, its announcements too**: a `Workspace` document holds its name, its description,
+  the domains of its APIs, the settings of its portal and its categories (their truth), its teams of the console (made
+  by name, their description written, never removed; their members stay an act of the console) and the permission of
+  scripts — given only acknowledged (`acknowledge: true`) and by an administrator, never by a remote catalog. Applied
+  to a workspace that does not exist, it makes it (installation administrators). Where an API stands in the catalogue
+  is in its `Api` document (`spec.catalogue: { categories, featured }`), set at once; an `Announcement` document is an
+  announcement of an API by its name, its subscribers told only when it says `notify: true`, once. `otoroshi-apim
+  apply` takes documents of any kind from several files (`-f a.yaml -f b.yaml`) and applies them in their order of
+  need; `otoroshi-apim documents <ws>` (`GET …/documents`) writes every document of a workspace, applied back
+  unchanged; the remote catalogs reconcile the workspace and the announcements, and preview them. The example portals
+  are loaded from documents only.
 - **The theme a portal opens in**, for a visitor who chose none: their system's, light or dark
   (`theme.default`, themed and templates) — written into the page served, so that a portal that opens dark is dark
   from its first paint. The switch of the header stays the visitor's. Console: Developer portal › Design › Opens in.
@@ -214,7 +225,10 @@ The notes of each release: the section of a version is the body of its GitHub re
   an API; when a member joined a team (the members of before joined at the upgrade); the steps of a
   request, the decision endpoints and the links of the validators; the hand-overs of the APIs; the
   conversations left with the former team of their API given to its team; the image of an API, its name and its
-  description by language.
+  description by language; the name of an announcement.
+- **`POST …/apply` answers a line a document, its `kind` said** (`Api`, `Workspace`, `Announcement`, `Portal`), the
+  lines of the APIs as before. The preview of a remote catalog counts as ignored only the documents of a kind it does
+  not take.
 - **The CRD `Api` takes a name and a description by language and an image** (`spec.name`, `spec.description`,
   `spec.image`): apply it again (`deploy/kubernetes/crds/apis.yaml`, or the chart) before writing them in a
   resource.

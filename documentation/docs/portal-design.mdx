@@ -336,6 +336,9 @@ for a script you wrote or reviewed, served by this portal alone.
   takes nothing out of the design.
 - Allowing scripts over the admin API: `PUT …/portal/scripts {"enabled": true, "acknowledge": true}` —
   without `acknowledge`, it is refused, the warning in the answer.
+- Allowing them in the [document of the workspace](./gitops/declarative-documents.mdx#the-workspace):
+  `portal.scripts: { allowed: true, acknowledge: true }`, applied by an administrator. A remote catalog never allows
+  them; it may forbid them (`allowed: false`).
 
 ### The content security policy of the portal
 

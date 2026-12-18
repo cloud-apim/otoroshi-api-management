@@ -1,0 +1,19 @@
+# The announcements of the APIs of Kosmora, by their name: applied again, nothing changes and nobody is told.
+# notify: true would tell the subscribers once, when one appears.
+apiVersion: otoroshi-apim.io/v1
+kind: Announcement
+metadata:
+  name: atmosphere-beta
+spec:
+  api: atmosphere
+  title: "Atmosphere is in beta"
+  body: "Clouds, aerosols, NO₂ and ozone from nine satellites, every hour, on a grid of 1 km. Free while in beta — tell us what you build."
+---
+apiVersion: otoroshi-apim.io/v1
+kind: Announcement
+metadata:
+  name: thirty-centimetres-over-europe
+spec:
+  api: imagery
+  title: "30 cm over Europe"
+  body: "KS-7 and KS-8 are in orbit: the archive is at **30 cm** over Europe since November, and `bands=ndvi` is on every tile."

@@ -1,0 +1,25 @@
+# The workspace of Bramble & Bay: its settings, the categories of its portal, its teams of the console — a document
+#   otoroshi-apim apply bramble -f workspace.yaml
+# makes the workspace when it does not exist yet (an administrator of the installation), and writes what it says.
+# A team it no longer lists stays; the categories are this list.
+apiVersion: otoroshi-apim.io/v1
+kind: Workspace
+metadata:
+  name: bramble
+spec:
+  name: Bramble & Bay
+  description: "A fictional marketplace of farms and makers: a portal in the mode themed."
+  teams:
+    - { name: Marketplace team, description: "The products, the orders and the checkout of the marketplace." }
+    - { name: Logistics team, description: "The hubs, the routes and the delivery slots." }
+    - { name: Loyalty team, description: "Points, rewards and the recipes." }
+  portal:
+    languages: [en, fr]
+    defaultLanguage: en
+    selfSignup: true
+    discovery: { reviews: true, usage: true }
+    categories:
+      - { slug: catalogue, name: { en: "Catalogue & stock", fr: "Catalogue et stock" } }
+      - { slug: orders, name: { en: "Orders & checkout", fr: "Commandes" } }
+      - { slug: delivery, name: { en: "Delivery", fr: "Livraison" } }
+      - { slug: loyalty, name: { en: "Loyalty & content", fr: "Fidélité et contenus" } }

@@ -15,7 +15,9 @@ Both name and describe their APIs in English and in French, and sell a plan on q
 
 ```text
 bramble-and-bay/
-  apis.yaml               # the APIs: kind Api documents, their plans, their OpenAPI, their pages
+  workspace.yaml          # the workspace: kind Workspace — its settings, the categories of its portal, its teams
+  apis.yaml               # the APIs: kind Api documents, their plans, their OpenAPI, their pages, their place in the catalogue
+  announcements.yaml      # the announcements of the APIs: kind Announcement documents
   docs/                   # the pages of the APIs, per language, named by apis.yaml
   portal/                 # the design: otoroshi-apim portal push reads it, portal pull writes it
     portal.yaml           #   kind Portal — the mode, the texts, the theme, the navigation, the home, the pages, the emails
@@ -24,7 +26,7 @@ bramble-and-bay/
     assets/               #   the logo, the favicon, the illustrations, the fonts
   licenses/               # the licenses of the fonts (SIL Open Font License 1.1)
 kosmora/
-  apis.yaml  docs/  licenses/
+  workspace.yaml  apis.yaml  announcements.yaml  docs/  licenses/
   images/                 # the image of each API, named by apis.yaml (image: { file: images/… })
   portal/
     portal.yaml  styles.css
@@ -36,17 +38,17 @@ kosmora/
 
 ## Loading them
 
-On the development stack, `mise run demo:portals` (or `mise run demo`, which loads them too). By hand, for a
-workspace `bramble` that exists, whose teams are those its APIs name:
+On the development stack, `mise run demo:portals` (or `mise run demo`, which loads them too). By hand — everything
+they are is a document:
 
 ```bash
-otoroshi-apim apply bramble -f bramble-and-bay/apis.yaml --publish --deploy
-otoroshi-apim apis placement bramble products --categories catalogue --featured true
+otoroshi-apim apply bramble -f bramble-and-bay/workspace.yaml            # the workspace, made (an installation administrator)
+otoroshi-apim apply bramble -f bramble-and-bay/apis.yaml -f bramble-and-bay/announcements.yaml --publish --deploy
 otoroshi-apim portal push bramble bramble-and-bay/portal --publish
 ```
 
-`scripts/demo-portals.js` does the rest, that no document carries: the workspace, its teams, the categories of its
-portal, where each API stands in the catalogue, the announcements, and the scripts allowed on Kosmora.
+`scripts/demo-portals.js` adds the one thing no document carries: the link of the workspace to a payment account, the
+fake Stripe of the development stack.
 
 The APIs call the echo server of the development stack (`echo:8080`): elsewhere, point their targets at a backend
 of yours. Their paid plans need a Stripe account linked to the workspace — or make them free.

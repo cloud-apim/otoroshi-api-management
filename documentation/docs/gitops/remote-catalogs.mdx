@@ -43,6 +43,15 @@ The mode is explicit, per catalog:
 Catalogs are synchronised on their own interval (300 seconds by default, checked every 30 seconds),
 or on demand.
 
+What a catalog reads besides the `Api` documents — each found in any file of its source:
+
+- **the `Workspace` document of its own workspace**, once: its settings, its categories, its teams — applied first,
+  so that its APIs find their categories and their teams. It never allows scripts on the portal: a document that
+  asks for it is applied without it, and the preview says so. A `Workspace` document of another workspace is an
+  error;
+- **the `Announcement` documents** of the APIs of the workspace, last;
+- **the `Portal` document** of its workspace, once — its design, owned by the catalog.
+
 ## Preview first
 
 **Preview & sync**, on the page of the catalog, runs a dry run — nothing is written — and lists,
@@ -57,6 +66,9 @@ per API:
 | `orphaned` | managed by this catalog, gone from the source — kept |
 | `delete` | gone from the source, and the catalog prunes |
 | `error` | the document is refused, saying why |
+
+The workspace, the announcements and the portal are listed beside the APIs, their kind said; the workspace with the
+paths it changes.
 
 Over the admin API: `POST /api/workspaces/<ws>/catalogs/<id>/preview`, then `…/sync`.
 

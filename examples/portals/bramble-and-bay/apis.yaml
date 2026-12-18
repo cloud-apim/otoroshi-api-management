@@ -15,6 +15,7 @@ spec:
     fr: "Chaque produit des 340 fermes et artisans de la place de marché — saisons, origine, allergènes, et le stock de chaque entrepôt."
   team: Marketplace team
   tags: [catalogue, seasonal]
+  catalogue: { categories: [catalogue], featured: true }   # where it stands in the catalogue
   visibility: public
   draft:
     entrypoint: { domain: bramble-products.oto.tools, contextPath: /v2 }
@@ -187,6 +188,7 @@ spec:
     fr: "Paniers, paiement et suivi d’une commande, pour les boutiques qui vendent nos produits sous leur propre nom."
   team: Marketplace team
   tags: [checkout, webhooks]
+  catalogue: { categories: [orders], featured: true }
   visibility: public
   draft:
     entrypoint: { domain: bramble-orders.oto.tools, contextPath: /v1 }
@@ -324,6 +326,7 @@ spec:
     fr: "Des créneaux de deux heures dans 38 villes — consultés, tenus dix minutes, réservés."
   team: Logistics team
   tags: [delivery]
+  catalogue: { categories: [delivery, orders] }
   visibility: public
   draft:
     entrypoint: { domain: bramble-slots.oto.tools, contextPath: /v1 }
@@ -388,6 +391,7 @@ spec:
     fr: "Nos douze entrepôts frigorifiques — leurs horaires, leur capacité, et le carbone de chaque tournée qui en part."
   team: Logistics team
   tags: [delivery, sustainability]
+  catalogue: { categories: [delivery] }
   visibility: public
   draft:
     entrypoint: { domain: bramble-hubs.oto.tools, contextPath: /v1 }
@@ -441,6 +445,7 @@ spec:
     fr: "Six mille recettes de saison, chacune accordée à ce que nos entrepôts ont aujourd’hui."
   team: Marketplace team
   tags: [content, seasonal]
+  catalogue: { categories: [catalogue, loyalty], featured: true }
   visibility: public
   draft:
     entrypoint: { domain: bramble-recipes.oto.tools, contextPath: /v1 }
@@ -496,6 +501,7 @@ spec:
     fr: "Points, récompenses et niveaux de membres — ouverts sur demande aux partenaires avec qui nous travaillons."
   team: Loyalty team
   tags: [members]
+  catalogue: { categories: [loyalty] }
   visibility: semi_public
   draft:
     entrypoint: { domain: bramble-loyalty.oto.tools, contextPath: /v3 }

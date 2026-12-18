@@ -1,0 +1,19 @@
+# The announcements of the APIs of Bramble & Bay, by their name: applied again, nothing changes and nobody is told.
+# notify: true would tell the subscribers once, when one appears.
+apiVersion: otoroshi-apim.io/v1
+kind: Announcement
+metadata:
+  name: winter-catalogue
+spec:
+  api: products
+  title: "The winter catalogue: 120 new products"
+  body: "Squash from Hollow Oak, citrus from the south, and the first cheeses of the season — `GET /products?season=winter`."
+---
+apiVersion: otoroshi-apim.io/v1
+kind: Announcement
+metadata:
+  name: carbon-on-orders
+spec:
+  api: orders
+  title: "Every order says its carbon"
+  body: "`carbon_g` is on every order: the grams of CO₂ of its delivery. Offer the `green` slots first."

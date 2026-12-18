@@ -29,14 +29,18 @@ mise run demo:portals            # both, on the development stack — or `mise r
 mise run demo:portals kosmora    # one of them
 ```
 
-The command makes what the documents do not carry — the workspace, its teams, the categories of its portal,
-where each API stands in the catalogue, an announcement or two, the scripts allowed on Kosmora —, then
-applies the documents with the [CLI](./gitops/cli.mdx), as anyone would:
+Everything they are is a [document](./gitops/declarative-documents.mdx), applied with the [CLI](./gitops/cli.mdx), as
+anyone would — the workspace (made), its categories and its teams, the scripts allowed on Kosmora; the APIs and where
+each stands in the catalogue; their announcements; the design:
 
 ```bash
-otoroshi-apim apply bramble -f examples/portals/bramble-and-bay/apis.yaml --publish --deploy
+otoroshi-apim apply bramble -f examples/portals/bramble-and-bay/workspace.yaml
+otoroshi-apim apply bramble -f examples/portals/bramble-and-bay/apis.yaml -f examples/portals/bramble-and-bay/announcements.yaml --publish --deploy
 otoroshi-apim portal push bramble examples/portals/bramble-and-bay/portal --publish
 ```
+
+The command adds the one thing no document carries: the link of the workspace to a payment account, here the fake
+Stripe of the development stack.
 
 The APIs call the echo server of the development stack; their paid plans are sold through its fake Stripe
 account. On another installation, change their targets, and link a Stripe account to the workspace or make the
@@ -219,6 +223,5 @@ Going this far shows where the design stops:
 - **The theme a visitor picks is kept by their browser for the address**: portals served under the paths of one
   address share it.
 - **The eyebrow of the hero of a themed home is the name of the workspace**: styled, or hidden, not written.
-- **Not every part of a portal is a document**: the workspace, its teams, the categories of its portal, where
-  an API stands in the catalogue, its announcements and the permission of scripts are set from the console,
-  the admin API or the CLI — hence the command that loads the examples.
+- **Its links to the outside are not documents**: the payment account of the workspace, the identity provider of
+  its portal — a connection, a secret —, nor its people, their applications and their subscriptions.

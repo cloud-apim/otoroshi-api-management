@@ -54,7 +54,9 @@ Two faces of one thing, plus the two services that carry them:
   Its design is the workspace's: the product's, themed — its colors, its fonts, its header and footer, the theme
   it opens in —, or written as templates; its APIs have an image of their own and their names in each of its
   languages — two fictional companies show how far it goes (`examples/portals`);
-- **an admin API** (`/api`) — the only way to do anything; the console uses the very same router;
+- **an admin API** (`/api`) — the only way to do anything; the console uses the very same router; a workspace,
+  its APIs, their announcements and its portal are also declarative documents, for the command line, a
+  remote catalog (git, S3, http) or Kubernetes (the APIs);
 - **an ingester** (`/ingest`) — receives Otoroshi events and stores them computed (attributed to
   api, plan, subscription, application) and, optionally, raw.
 

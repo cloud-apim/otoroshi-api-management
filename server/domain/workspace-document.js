@@ -150,14 +150,19 @@ function checkAnnouncementDoc(doc) {
   return { name, spec };
 }
 
-// by its name — or its id, for one written in the console —, for its api: made (its subscribers told when it says
-// notify), or corrected in place, nobody told again
+// by its name — or its id, or the title of one written in the console —, for its api: made (its subscribers told when
+// it says notify), or corrected in place, nobody told again
 export async function applyAnnouncementDocument(ctx, ws, doc, { checkManage = false, dryRun = false } = {}) {
   const { name, spec } = checkAnnouncementDoc(doc);
   const { getApi, requireManageApi } = await import('./apis.js');
   const api = await getApi(ws.id, String(spec.api));
   if (checkManage) await requireManageApi(ctx, api);
-  const found = (await db`select * from api_announcements where workspace_id = ${ws.id} and api_slug = ${api.slug} and (name = ${name} or id = ${name})`)[0];
+  // by its name, or its id; else one written in the console with its title, which it takes over — not made twice
+  const found = (
+    await db`select * from api_announcements where workspace_id = ${ws.id} and api_slug = ${api.slug}
+      and (name = ${name} or id = ${name} or (name is null and title = ${String(spec.title ?? '')}))
+      order by (name = ${name} or id = ${name}) desc nulls last limit 1`
+  )[0];
   const title = String(spec.title ?? found?.title ?? '');
   const body = String(spec.body ?? found?.body ?? '');
   if (!found) {

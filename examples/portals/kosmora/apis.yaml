@@ -16,6 +16,7 @@ spec:
   image: { file: images/imagery.svg }   # its own image, a file beside this document
   team: Imagery team
   tags: [archive, tiles, 30cm]
+  catalogue: { categories: [imagery], featured: true }   # where it stands in the catalogue
   visibility: public
   draft:
     entrypoint: { domain: kosmora-imagery.oto.tools, contextPath: /v2 }
@@ -148,6 +149,7 @@ spec:
   image: { file: images/tasking.svg }   # its own image, a file beside this document
   team: Imagery team
   tags: [tasking, on-demand]
+  catalogue: { categories: [tasking, imagery], featured: true }
   visibility: public
   draft:
     entrypoint: { domain: kosmora-tasking.oto.tools, contextPath: /v1 }
@@ -239,6 +241,7 @@ spec:
   image: { file: images/change-detection.svg }   # its own image, a file beside this document
   team: Insights team
   tags: [alerts, webhooks, ai]
+  catalogue: { categories: [insights], featured: true }
   visibility: public
   draft:
     entrypoint: { domain: kosmora-changes.oto.tools, contextPath: /v1 }
@@ -318,6 +321,7 @@ spec:
   image: { file: images/atmosphere.svg }   # its own image, a file beside this document
   team: Insights team
   tags: [beta, air-quality]
+  catalogue: { categories: [insights] }
   visibility: public
   draft:
     entrypoint: { domain: kosmora-atmosphere.oto.tools, contextPath: /v0 }
@@ -366,6 +370,7 @@ spec:
   image: { file: images/places.svg }   # its own image, a file beside this document
   team: Platform team
   tags: [geocoding]
+  catalogue: { categories: [platform] }
   visibility: public
   draft:
     entrypoint: { domain: kosmora-places.oto.tools, contextPath: /v1 }

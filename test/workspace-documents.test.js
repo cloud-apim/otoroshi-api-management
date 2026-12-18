@@ -152,17 +152,21 @@ describe('the declarative documents of a workspace', () => {
     const docs = await ok('GET', ws('/documents?kind=Announcement'));
     expect(docs.map((d) => d.metadata.name)).toEqual(['winter', byHand.id]);
     expect((await ok('POST', ws('/apply'), docs)).map((r) => r.action)).toEqual(['unchanged', 'unchanged']);
+    // one written in the console, declared later under a name of its own: taken over by its title, not made twice
+    const takeOver = await ok('POST', ws(`/apis/${state.api.id}/announcements`), { title: 'Written by hand first', body: 'y', notify: false });
+    expect((await ok('POST', ws('/apply'), [announcementDoc({ title: 'Written by hand first', body: 'y' }, 'by-hand')]))[0]).toMatchObject({ action: 'unchanged', id: takeOver.id });
+    expect((await ok('GET', ws('/documents?kind=Announcement'))).map((d) => d.metadata.name)).toEqual(['winter', byHand.id, 'by-hand']);
     expect((await apply([announcementDoc({}, 'Not A Name')])).status).toBe(400);
     expect((await apply([announcementDoc({ api: 'missing' }, 'lost')])).status).toBe(404);
   });
 
   test('every document of the workspace exported, then applied back: nothing changes', async () => {
     const docs = await ok('GET', ws('/documents'));
-    expect(docs.map((d) => d.kind)).toEqual(['Workspace', 'Api', 'Announcement', 'Announcement']);
+    expect(docs.map((d) => d.kind)).toEqual(['Workspace', 'Api', 'Announcement', 'Announcement', 'Announcement']);
     expect(docs[0].spec).toMatchObject({ name: `Acme ${RUN}`, portal: { scripts: { allowed: false } } });
     expect(docs[1].spec.catalogue).toEqual({ categories: ['commerce'], featured: true });
     const res = await ok('POST', ws('/apply'), docs);
-    expect(res.filter((r) => r.kind !== 'Api').map((r) => r.action)).toEqual(['unchanged', 'unchanged', 'unchanged']);
+    expect(res.filter((r) => r.kind !== 'Api').map((r) => r.action)).toEqual(['unchanged', 'unchanged', 'unchanged', 'unchanged']);
   });
 
   test('a remote catalog: the workspace and the announcements reconciled — never the permission of scripts', async () => {

@@ -1,0 +1,28 @@
+# The workspace of Kosmora: its settings, the categories of its portal, its teams of the console — a document
+#   otoroshi-apim apply kosmora -f workspace.yaml
+# makes the workspace when it does not exist yet (an administrator of the installation), and writes what it says.
+# A team it no longer lists stays; the categories are this list.
+apiVersion: otoroshi-apim.io/v1
+kind: Workspace
+metadata:
+  name: kosmora
+spec:
+  name: Kosmora
+  description: "A fictional company of Earth observation: a portal in the mode templates, with a script."
+  teams:
+    - { name: Imagery team, description: "The archive and its tiles." }
+    - { name: Insights team, description: "Change detection and the atmosphere." }
+    - { name: Platform team, description: "Places, keys and the developer portal." }
+  portal:
+    languages: [en, fr]
+    defaultLanguage: en
+    selfSignup: true
+    discovery: { reviews: true, usage: true }
+    categories:
+      - { slug: imagery, name: { en: "Imagery", fr: "Imagerie" } }
+      - { slug: tasking, name: { en: "Tasking", fr: "Missions" } }
+      - { slug: insights, name: { en: "Insights & alerts", fr: "Analyses et alertes" } }
+      - { slug: platform, name: { en: "Platform", fr: "Plateforme" } }
+    # its design holds a script — a field of stars behind the home: allowed here, the warning acknowledged; applied by
+    # an administrator (a remote catalog may not allow it)
+    scripts: { allowed: true, acknowledge: true }

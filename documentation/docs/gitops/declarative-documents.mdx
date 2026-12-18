@@ -1,14 +1,24 @@
 ---
 sidebar_position: 3
 title: Declarative documents
-description: The Api document — one API-version with its plans and its documentation — that the CLI, the export and remote catalogs share.
+description: The Api document — one API-version with its plans and its documentation —, and the Workspace, Announcement and Portal documents beside it, that the CLI, the export and remote catalogs share.
 ---
 
 # Declarative documents
 
 The declarative unit is the **API-version**: since a version is an API, one document
 carries an API and its plans, with its documentation pages beside them. `apis get` produces it,
-`apply` consumes it, and [remote catalogs](./remote-catalogs.mdx) reconcile it.
+`apply` consumes it, and [remote catalogs](./remote-catalogs.mdx) reconcile it. Beside it, three other kinds:
+
+| Kind | What it carries |
+|---|---|
+| `Api` | an API-version: its draft, its plans, its pages, its name and image, [where it stands in the catalogue](#where-an-api-stands-in-the-catalogue) |
+| [`Workspace`](#the-workspace) | the workspace: its name, its description, the domains of its APIs, the settings of its portal and its categories, its teams of the console, the permission of scripts |
+| [`Announcement`](#announcements) | an announcement of an API, by its name |
+| [`Portal`](#the-design-of-a-portal) | the design of its portal |
+
+Everything a workspace is made of goes in documents, but its people, its applications and subscriptions, and its
+links to the outside (the payment provider, the identity provider of its portal): they are acts, or secrets.
 
 To start from an API that exists, **Export** on its page in the console gives its document — the
 draft as saved —, to copy or download as a file of a remote catalog or for `otoroshi-apim apply`; or
@@ -126,6 +136,76 @@ most, png, jpg, gif, webp, avif or svg), read like the files of the pages and se
 uploaded image by its digest (`{ hash, contentType }`): applied to the installation it comes from, it is found
 again; elsewhere, give the file.
 
+## Where an API stands in the catalogue
+
+Its categories in the catalogue of the portal and whether it is featured: `spec.catalogue`. They are set **at once**,
+not with the draft — the place of an API is an editorial decision, across its versions, not a description to
+publish. Its categories are those the [workspace](#the-workspace) declares: apply the workspace first, or in the
+same command. A document without `catalogue` leaves the place of the API as it is.
+
+```yaml
+spec:
+  catalogue: { categories: [commerce, delivery], featured: true }
+```
+
+## The workspace
+
+```yaml
+apiVersion: otoroshi-apim.io/v1
+kind: Workspace
+metadata:
+  name: acme                     # the slug of the workspace
+spec:
+  name: Acme
+  description: Our APIs, for our partners.
+  apiDomains: ['*.api.acme.example']      # the domains its APIs may be served on
+  teams:                                  # its teams of the console: made by name, their description written
+    - { name: Orders team, description: Baskets and checkout }
+    - { name: Platform team }
+  portal:                                 # the settings of its portal (Developer portal › Settings)
+    languages: [en, fr]
+    defaultLanguage: en
+    selfSignup: true
+    joining: { approval: true }
+    discovery: { reviews: true, usage: true }
+    categories:                           # their truth: a category it no longer lists is gone
+      - { slug: commerce, name: { en: Commerce, fr: Commerce } }
+      - { slug: delivery, name: { en: Delivery, fr: Livraison } }
+    scripts: { allowed: true, acknowledge: true }
+```
+
+- **Applied to a workspace that does not exist, it makes it** — an administrator of the installation. Then the
+  administrators of the workspace apply it.
+- **What it says is written, the rest kept.** The settings of the portal it holds are `languages`,
+  `defaultLanguage`, `selfSignup`, `joining`, `discovery`, `categories`, `usageHistoryDays`, `aiSpend` and
+  `maintenance`; another key is refused. Its identity provider (a secret) and its design (a [Portal](#the-design-of-a-portal)
+  document) are not there.
+- **Its teams, by name: their name and their description.** A team it lists is made, or its description written;
+  a team it no longer lists stays. Their members are not in it: adding one is an act of the console, and a document
+  gives no rights on an API.
+- **The permission of scripts** on its portal — a script runs in the session of every consumer — is given by a
+  document only with the warning acknowledged (`acknowledge: true`), and by an administrator: it is audited as from
+  the console. `allowed: false` takes it back. A [remote catalog](./remote-catalogs.mdx) may take it back, never
+  give it: whoever writes to its repository is not an administrator of the workspace.
+
+## Announcements
+
+```yaml
+apiVersion: otoroshi-apim.io/v1
+kind: Announcement
+metadata:
+  name: winter-catalogue         # its name, for its API: lowercase letters, digits and dashes
+spec:
+  api: products                  # the slug of its API: it belongs to every version
+  title: The winter catalogue
+  body: { file: news/winter.md } # Markdown, or a file beside the document
+  notify: false
+```
+
+An announcement is found by its name — or by its id, or by its title for one written in the console, which the
+document then names. Made, it tells the subscribers of its API **only when it says `notify: true`**, once. Changed,
+it is corrected in place, and nobody is told again. One that a document no longer lists stays.
+
 ## Applying
 
 ```bash
@@ -142,8 +222,22 @@ name, its tags…) keep their value; its pages are their truth when it lists the
 `--managed-by <source>` marks the API as owned by that source: the console then refuses to edit it
 by hand.
 
+Several files, documents of any kind: they are applied in their order of need — the workspace (its categories,
+its teams), the APIs, their announcements, the portal —, whatever their order in the files.
+
+```bash
+otoroshi-apim apply acme -f workspace.yaml -f apis.yaml -f announcements.yaml --publish --deploy
+```
+
 Over HTTP: `POST /api/workspaces/<ws>/apply?publish=true&deploy=true` with one document, a list, or
-`{"items": […]}`.
+`{"items": […]}`; it answers a line a document, its `kind` said.
+
+## Every document of a workspace
+
+`otoroshi-apim documents <ws> [-o all.yaml] [--kind …]` writes every document of a workspace — the workspace, each
+version of its APIs, the announcements of its APIs —, as `apply` takes them back: applied again, nothing changes
+(`GET /api/workspaces/<ws>/documents`, `GET …/document` for the Workspace one). Its portal is a folder of its own:
+`otoroshi-apim portal pull`.
 
 ## The design of a portal
 
