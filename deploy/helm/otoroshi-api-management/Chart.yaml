@@ -2,7 +2,7 @@ apiVersion: v2
 name: otoroshi-api-management
 description: The API management console and developer portals that drive an Otoroshi cluster, and the controller of their Kubernetes resources
 type: application
-version: 0.5.0
-appVersion: "0.5.0"
+version: 0.6.0
+appVersion: "0.6.0"
 keywords: [otoroshi, api-management, developer-portal, gateway]
 icon: https://raw.githubusercontent.com/cloud-apim/otoroshi-api-management/main/documentation/static/img/logo.png

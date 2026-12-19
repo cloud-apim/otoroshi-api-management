@@ -32,7 +32,7 @@ it on Kubernetes.
 - **Helm 3** (3.8 or later), for the chart. Each release publishes it on the GitHub container registry, as an OCI
   chart at the version of the product — `oci://ghcr.io/cloud-apim/charts/otoroshi-api-management`, from the release
   after 0.5.0 —; it is also in the repository, to install from a clone at the tag of the version you install
-  (`git clone --branch v0.5.0 https://github.com/cloud-apim/otoroshi-api-management`, the chart in
+  (`git clone --branch v0.6.0 https://github.com/cloud-apim/otoroshi-api-management`, the chart in
   `deploy/helm/otoroshi-api-management`).
 - **Otoroshi 18.3.0** or later, its admin API reachable from the pods, and an **admin API key with every
   right** (see [what an installation needs](./install.mdx#what-an-installation-needs)).
@@ -114,7 +114,7 @@ described [below](#the-values):
 
 ```yaml
 image:
-  tag: "0.5.0"                     # pinned: the chart defaults to its appVersion
+  tag: "0.6.0"                     # pinned: the chart defaults to its appVersion
 
 config:
   publicUrl: https://apim.example.com
@@ -202,7 +202,7 @@ Every value of the chart, by group. **Sets** is the variable it sets — its mea
 | Value | Default | Sets | |
 |---|---|---|---|
 | `image.repository` | `ghcr.io/cloud-apim/otoroshi-api-management` | | the image the releases publish, for `linux/amd64` and `linux/arm64` |
-| `image.tag` | the `appVersion` of the chart | | pin it: `"0.5.0"` |
+| `image.tag` | the `appVersion` of the chart | | pin it: `"0.6.0"` |
 | `image.pullPolicy` | `IfNotPresent` | | |
 | `imagePullSecrets` | `[]` | | for a registry of your own: `[{ name: regcred }]` |
 | `replicaCount` | `2` | | the replicas of the product. They hold no state: sessions, the task queue and the analytics are in PostgreSQL |
@@ -673,7 +673,7 @@ resources:
 images:
   # the name the base gives the image
   - name: ghcr.io/cloud-apim/otoroshi-api-management
-    newTag: "0.5.0"
+    newTag: "0.6.0"
 patches:
   # kustomize leaves the subject of the controller's binding in its namespace: move it
   - target: { kind: ClusterRoleBinding, name: otoroshi-api-management-controller }

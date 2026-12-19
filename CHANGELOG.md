@@ -3,7 +3,12 @@
 The notes of each release: the section of a version is the body of its GitHub release
 (`.github/workflows/release.yaml`).
 
-## Unreleased
+## 0.6.0 — beta
+
+On Otoroshi 18.3: the portal for the people who join it — accounts verified, teams with owners and invitations,
+access asked for, joining and plans validated in steps —, the consumers told before it counts, the workspace and what
+it composes as documents, and an installation simpler to run: one database for both, the metrics pushed over OTLP,
+the Helm chart published.
 
 ### What it needs
 
