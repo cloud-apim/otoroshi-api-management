@@ -33,7 +33,7 @@ export async function typeAvailable(type) {
 }
 
 // a draft whose type the gateway does not serve, or whose plans count what its extension does not (the
-// quotas of tool calls and of events need a version of the extension with their plugin): nothing said when
+// quotas of tool calls and of events need the LLM extension 0.0.93, the Event Brokers extension 1.3.0): nothing said when
 // the catalog of the gateway cannot be read
 export async function typeWarnings(draft) {
   const d = normalizeDraft(draft);
@@ -44,8 +44,8 @@ export async function typeWarnings(draft) {
   const has = (id) => catalog.some((p) => p.id === id);
   if (!has(t.plugin)) return [{ path: 'type', code: 'extension_missing', message: `the gateway has no ${t.extension}: it cannot serve an api of the type ${t.label} — an operator installs the extension first` }];
   const counting = d.plans.filter((p) => SERVED_STATUSES.includes(p.status) && typedQuotaPlugin(p, d.type)).map((p) => `"${p.name}"`);
-  const plugin = d.type === 'mcp' ? TOOLS_QUOTA_PLUGIN : EVENTS_QUOTA_PLUGIN;
+  const [plugin, since] = d.type === 'mcp' ? [TOOLS_QUOTA_PLUGIN, '0.0.93'] : [EVENTS_QUOTA_PLUGIN, '1.3.0'];
   if (counting.length && !has(plugin))
-    return [{ path: 'plans', code: 'quota_plugin_missing', message: `the ${t.extension} of the gateway cannot count the ${d.type === 'mcp' ? 'tool calls' : 'events'} of the plan${counting.length > 1 ? 's' : ''} ${counting.join(', ')}: a version with its quotas plugin is needed — meanwhile only the calls are counted` }];
+    return [{ path: 'plans', code: 'quota_plugin_missing', message: `the ${t.extension} of the gateway cannot count the ${d.type === 'mcp' ? 'tool calls' : 'events'} of the plan${counting.length > 1 ? 's' : ''} ${counting.join(', ')}: its version ${since} or later is needed — meanwhile only the calls are counted` }];
   return [];
 }

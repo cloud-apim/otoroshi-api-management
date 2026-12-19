@@ -219,10 +219,12 @@ describe('an Api tuned by hand, adopted', () => {
     const sub = await otoroshi('GET', `${SUBS}/${SUB}`);
     expect(sub).toMatchObject({ name: 'Dockers', description: 'the night shift', tags: ['night'], owner_ref: expect.any(String), token_refs: state.sub.token_refs });
     expect(sub.metadata).toMatchObject({ contract: 'C-12', id_ref: expect.any(String) });
-    const { metadata, ...key } = await otoroshi('GET', `/api/apikeys/${state.key.clientId}`);
-    const { metadata: before, ...keyBefore } = state.key;
+    const { metadata: { subscription_metadata: given, ...metadata }, ...key } = await otoroshi('GET', `/api/apikeys/${state.key.clientId}`);
+    const { metadata: { subscription_metadata: givenBefore, ...before }, ...keyBefore } = state.key;
     expect(lines(diff(keyBefore, key))).toEqual([]);
     expect(metadata).toMatchObject(before);
+    // the gateway names on the key the metadata its subscription gave it: the marks of the product join them
+    expect(given.split(' | ')).toEqual(expect.arrayContaining([...givenBefore.split(' | '), 'apim_managed_by', 'id_ref']));
   });
 });
 

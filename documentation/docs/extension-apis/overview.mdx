@@ -23,15 +23,15 @@ tokens and dollars, tool calls, events.
 ## What the gateway needs
 
 - **Otoroshi 18.3.0** or later, as for any API.
-- **The LLM extension**, 0.0.92 or later, for the AI inference APIs and the MCP servers.
-- **The Event Brokers extension**, 1.2.0 or later, for the event broker APIs. It is enabled in the
+- **The LLM extension**, 0.0.93 or later, for the AI inference APIs and the MCP servers.
+- **The Event Brokers extension**, 1.3.0 or later, for the event broker APIs. It is enabled in the
   configuration of the gateway
   (`otoroshi.admin-extensions.configurations.cloud-apim_extensions_eventbrokers.enabled=true`), and
   reaches the brokers its connections name.
 - For the [quotas of tool calls](./mcp-servers.mdx#its-plans-the-tools-the-scopes-the-tool-calls) and the
-  [quotas of events](./event-brokers.mdx#its-plans-the-channels-the-events), the versions of the extensions that
-  have the plugins counting them — `McpToolsQuota` in the LLM extension, `EventBrokersQuota` in the
-  Event Brokers extension. Without them, a plan counts the calls only, and its draft and its
+  [quotas of events](./event-brokers.mdx#its-plans-the-channels-the-events), these versions — the
+  first with the plugins counting them, `McpToolsQuota` in the LLM extension, `EventBrokersQuota` in the
+  Event Brokers extension. On an older one (0.0.92, 1.2.0), a plan counts the calls only, and its draft and its
   deployment are warned (`quota_plugin_missing`).
 
 The product reads the plugins of the gateway to know the types it serves. **APIs › New API** offers

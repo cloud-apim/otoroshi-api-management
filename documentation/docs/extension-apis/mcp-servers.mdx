@@ -90,7 +90,7 @@ minute, the current day and the current month in UTC, each subscription apart �
 The extension counts them: the plan projects its `McpToolsQuota` plugin, partitioned by the
 subscription of the key (`${apikey.metadata.apim_subscription_id}`). A tool call over the quota answers
 a tool error — `the quota of tool calls is exceeded` — that the agent reads like any; the other messages
-go through. A gateway whose extension has no such plugin counts the calls only, and the draft is warned
+go through. A gateway whose extension has no such plugin — before 0.0.93 — counts the calls only, and the draft is warned
 (`quota_plugin_missing`).
 
 An MCP server has no endpoint to open to the public on its own: `tools/list` and a tool call are

@@ -420,14 +420,16 @@ projection refused meanwhile waits and is replayed.
 
 The extensions of the gateway are the gateway's: the product needs none, and uses the ones it finds —
 the **Threat Protection Suite** for the threat protection of the plans, the **LLM extension** for the
-AI and MCP audits it ingests. In the development stack, the gateway starts with the jars of a
-directory on its classpath, both extensions enabled:
+AI inference APIs, the MCP servers and the audits it ingests, the **Event Brokers extension** for the
+event broker APIs. In the development stack, the gateway starts with the jars of a directory on its
+classpath, the three extensions enabled:
 
 ```sh
-# the latest releases, built for Otoroshi 18.2 or later (see below), in a directory of their own
+# the latest releases, built for Otoroshi 18.3 (see below), in a directory of their own
 mkdir -p ~/otoroshi-extensions && cd ~/otoroshi-extensions
 gh release download -R cloud-apim/otoroshi-waf-extension -p 'otoroshi-waf-extension_3-*.jar*'
 gh release download -R cloud-apim/otoroshi-llm-extension -p 'otoroshi-llm-extension_3-*.jar*'
+gh release download -R cloud-apim/otoroshi-event-brokers-extension -p 'otoroshi-event-brokers-extension_3-*.jar*'
 # each checksum file holds the digest alone
 for f in *.jar; do echo "$(cat $f.sha256)  $f"; done | sha256sum -c -
 # the gateway restarted with them (docker/extensions, empty, by default)
@@ -437,9 +439,11 @@ mise run demo   # the demo again, if the gateway lost its state (mise run reset)
 
 :::warning An extension is built for an Otoroshi
 An extension runs only on an Otoroshi close to the one it was built against: on Otoroshi 18.3.0, the
-releases built for 18.2 — the Threat Protection Suite 1.2.0, the LLM extension 0.0.92 and the Event
-Brokers extension 1.2.0 — or later; the releases built for 18.0 do not start. Without them the product runs: a plan that asks for the threat protection is warned, and no
-AI or MCP audit comes in.
+releases built for 18.3 — the Threat Protection Suite 1.3.0, the LLM extension 0.0.93 and the Event
+Brokers extension 1.3.0 — or later. The releases built for 18.2 (1.2.0, 0.0.92, 1.2.0) start on it,
+but do not count the quotas of tool calls and of events, nor keep a key to some tools; the releases
+built for 18.0 do not start. Without them the product runs: a plan that asks for the threat protection
+is warned, and no AI or MCP audit comes in.
 :::
 
 ### Ingestion

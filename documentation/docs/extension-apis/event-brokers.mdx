@@ -101,7 +101,7 @@ subscription of the key (`${apikey.metadata.apim_subscription_id}`).
 - A request over the quota answers `429` (`quota_exceeded`); a websocket frame over it is answered
   `quota_exceeded`.
 
-A gateway whose extension has no such plugin counts the calls only, and the draft is warned
+A gateway whose extension has no such plugin — before 1.3.0 — counts the calls only, and the draft is warned
 (`quota_plugin_missing`).
 
 ## On the portal

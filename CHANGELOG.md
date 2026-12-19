@@ -13,8 +13,13 @@ The notes of each release: the section of a version is the body of its GitHub re
   new window, places the keys of a subscription in its location, strips a context path and adopts routes.
   The setup refuses an older gateway.
 - **PostgreSQL 14** or later, two databases.
-- Its extensions, optional: the releases built for Otoroshi 18.2 or later — the **Threat Protection
-  Suite 1.2.0**, the **LLM extension 0.0.92**, the **Event Brokers extension 1.2.0**.
+- Its extensions, optional: the releases built for Otoroshi 18.3 — the **[Threat Protection
+  Suite 1.3.0](https://github.com/cloud-apim/otoroshi-waf-extension/releases/tag/1.3.0)**, the **[LLM
+  extension 0.0.93](https://github.com/cloud-apim/otoroshi-llm-extension/releases/tag/0.0.93)**, the
+  **[Event Brokers extension 1.3.0](https://github.com/cloud-apim/otoroshi-event-brokers-extension/releases/tag/1.3.0)**:
+  they count the quotas of tool calls and of events, of a plan and of a subscription, and keep a key to the
+  tools of an MCP server its plan names. The releases built for 18.2 (1.2.0, 0.0.92, 1.2.0) start on it,
+  without these.
 
 ### What changes
 
@@ -280,6 +285,10 @@ The notes of each release: the section of a version is the body of its GitHub re
 
 ### Upgrades
 
+- **The gateway first: [Otoroshi 18.3.0](https://github.com/MAIF/otoroshi/releases/tag/v18.3.0)**, then
+  its extensions, to their releases built for 18.3, then the product — the setup refuses an older gateway.
+  The subscriptions with a rate limit or quotas of their own, and the plans with quotas of tool calls or of
+  events, are counted as they say once the gateway and its extensions run these versions.
 - **A sign-up on a portal no longer signs in at once**: a link is sent to its email first. Without an
   email transport, the link is in **Global settings › Email**. A script that signed people up through
   `POST …/front/api/auth/signup` follows the link: `POST …/front/api/auth/verify` with its `token`. The

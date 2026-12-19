@@ -235,10 +235,8 @@ plan's), `PUT …/subscriptions/<sub>/overrides`, the same body as its [access](
 A part of its own replaces its plan's as a whole: `0` or empty is no limit. The deployment of a plan keeps
 them; the drift detection compares them to the gateway; the portal shows the consumer the limits of its own a
 subscription has. The gateway keeps a rate limit and quotas of its own on the subscription (Otoroshi 18.3.0);
-the quotas of tool calls and of events on its keys, read by the versions of the LLM and Event Brokers extensions
-after 0.0.92 and 1.2.0 ([llm#261](https://github.com/cloud-apim/otoroshi-llm-extension/issues/261),
-[event-brokers#14](https://github.com/cloud-apim/otoroshi-event-brokers-extension/issues/14)): the plugin of its plan
-counts them, so its plan needs some — the console says when it has none.
+the quotas of tool calls and of events on its keys, read by the LLM extension 0.0.93 and the Event Brokers
+extension 1.3.0 or later: the plugin of its plan counts them, so its plan needs some — the console says when it has none.
 
 ![A subscription with its own models and AI budget, instead of its plan's](/img/screens/console-subscription-own.png)
 
@@ -412,10 +410,9 @@ consumer what a plan lets its keys use, and what their own subscription does.
 
 ![The channels and operations the keys of a plan of an event broker proxy may do](/img/screens/console-plan-channels.png)
 
-The tools of an MCP server by their name are read on the key by the versions of the LLM extension after
-0.0.92 ([llm#262](https://github.com/cloud-apim/otoroshi-llm-extension/issues/262)); the other
-parts by the released extensions — the models since 0.0.55, the scopes since 0.0.92, the
-channels since Event Brokers 1.2.0.
+The tools of an MCP server by their name are read on the key by the LLM extension 0.0.93 or later; the
+other parts by earlier ones too — the models since 0.0.55, the scopes since 0.0.92, the channels since
+Event Brokers 1.2.0.
 
 ## Plan plugins
 

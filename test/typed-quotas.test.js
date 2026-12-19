@@ -3,8 +3,8 @@
 // call over the quota is refused — not a tools/list —; an event published over the quota is not published;
 // a stream of events consumed ends when its quota is reached.
 //
-// Needs the docker stack (mise run up) with versions of the LLM and Event Brokers extensions that have
-// their quotas plugins (McpToolsQuota, EventBrokersQuota), and its Redis.
+// Needs the docker stack (mise run up) with the LLM extension 0.0.93 and the Event Brokers extension 1.3.0 or
+// later — their quotas plugins (McpToolsQuota, EventBrokersQuota) —, and its Redis.
 
 import { describe, test, expect, beforeAll, afterAll, setDefaultTimeout } from 'bun:test';
 
