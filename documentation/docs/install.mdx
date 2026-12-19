@@ -402,6 +402,13 @@ key and its secrets key — are refused outside `DEV=true`: the instance does no
 
 One installation drives one Otoroshi cluster, with an administration key.
 
+The gateway counts the calls of each address, its admin API's included: past its
+`perIpThrottlingQuota` (500 in 10 seconds by default; **Danger zone** of its backoffice), it answers
+`429` until the window ends. The product stays under it — its sweeps read the gateway a list at a time,
+and space the reads it cannot list —, but its instances share that quota when they leave through the
+same address, with whatever else calls the gateway from there: on a large installation, raise it. A
+projection refused meanwhile waits and is replayed.
+
 | Variable | Default | Meaning |
 |---|---|---|
 | `OTOROSHI_URL` | required (`http://localhost:8080`) | where the product reaches the Otoroshi admin API |

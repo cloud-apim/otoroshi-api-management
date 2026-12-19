@@ -18,7 +18,7 @@
 import { adb, db } from '../db/index.js';
 import { audit } from './audit.js';
 import { open, seal } from './secrets.js';
-import { oto } from '../otoroshi/client.js';
+import { oto, gatewayView, pacer } from '../otoroshi/client.js';
 import { runningDraft } from './subscription-fields.js';
 import { normalizeKeyReminders, normalizeUsageWarnings } from './model.js';
 import { normalizeOverrides } from './subscription-overrides.js';
@@ -57,6 +57,8 @@ export async function keySweep({ now = Date.now() } = {}) {
     where c.status = 'active' and c.kind in ('apikey', 'client_credentials') and s.status = 'active'`;
   const planOf = planReader();
   const out = { expiring: 0, rotating: 0, rotated: 0 };
+  // the keys read in one list, not one by one
+  const gw = gatewayView();
   for (const cred of rows) {
     const sub = { id: cred.subscription_id, workspace_id: cred.workspace_id, api_id: cred.api_id, plan_id: cred.plan_id, application_id: cred.sub_application_id, request: cred.request };
     const { plan } = await planOf(sub);
@@ -65,7 +67,7 @@ export async function keySweep({ now = Date.now() } = {}) {
     const validity = Number(c.validityDays) > 0;
     const rotation = !!c.rotation?.enabled;
     if (!validity && !rotation) continue;
-    const key = await oto.getApikey(cred.client_id).catch(() => null);
+    const key = await gw.getApikey(cred.client_id).catch(() => null);
     if (!key) continue;
     if (validity) out.expiring += await keyExpiring(sub, cred, key, normalizeKeyReminders(c.keyReminders), now);
     if (rotation) {
@@ -154,7 +156,8 @@ const startOfMonth = (ms) => Date.UTC(new Date(ms).getUTCFullYear(), new Date(ms
 const nextMonth = (ms) => Date.UTC(new Date(ms).getUTCFullYear(), new Date(ms).getUTCMonth() + 1, 1);
 
 // what a subscription may spend and spent, by measure: { id, window, used, limit, resets }
-export async function measuresOf(sub, plan, draft, now = Date.now()) {
+// `pace` spaces the reads of the gateway of a sweep
+export async function measuresOf(sub, plan, draft, now = Date.now(), { pace = null } = {}) {
   const out = [];
   const day = { window: iso(startOfDay(now)).slice(0, 10), from: startOfDay(now), resets: startOfDay(now) + DAY };
   const month = { window: iso(startOfMonth(now)).slice(0, 7), from: startOfMonth(now), resets: nextMonth(now) };
@@ -168,6 +171,7 @@ export async function measuresOf(sub, plan, draft, now = Date.now()) {
     for (const c of creds) {
       const counted = await countedKeyOf(sub, c).catch(() => null);
       if (!counted) continue;
+      await pace?.();
       const q = await oto.apikeyQuotas(counted).catch(() => null);
       if (!q) continue;
       for (const [id, w, used, limit, wanted] of [
@@ -221,13 +225,15 @@ export async function usageSweep({ now = Date.now(), subscriptionIds = null } = 
   if (!ids.length) return { told: 0, read: 0 };
   const subs = await db`select * from subscriptions where id in ${db(ids)} and status = 'active'`;
   const planOf = planReader();
+  // the gateway has no list of the quotas of its keys: one read each, spaced
+  const pace = pacer();
   let told = 0;
   for (const sub of subs) {
     const { draft, plan } = await planOf(sub);
     if (!plan) continue;
     const shares = normalizeUsageWarnings(plan.usageWarnings);
     if (!shares.length) continue;
-    for (const m of await measuresOf(sub, plan, draft, now)) {
+    for (const m of await measuresOf(sub, plan, draft, now, { pace })) {
       const percent = (m.used / m.limit) * 100;
       const key = `${m.id}:${m.window}`;
       const current = (await db`select usage_warnings from subscriptions where id = ${sub.id}`)[0]?.usage_warnings || {};

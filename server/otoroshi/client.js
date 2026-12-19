@@ -156,6 +156,39 @@ export const oto = {
   listTeams: () => otoroshi('GET', '/apis/organize.otoroshi.io/v1/teams'),
 };
 
+// What the gateway holds, read for a sweep a kind at a time — a list each — rather than an entity at a time: on a
+// gateway of many apis and keys, hundreds of calls at once from the product go past the calls one address may make
+// (Otoroshi's perIpThrottlingQuota, 500 in 10 seconds by default), and the gateway refuses the product's other calls
+// meanwhile. A list holds what a read of each would answer (the gateway applies the same rights to both): an entity
+// it does not hold is missing. Read once, kept for the sweep that made the view.
+export function gatewayView() {
+  const lists = new Map();
+  const listed = (path, idOf = (e) => e.id) => {
+    if (!lists.has(path)) lists.set(path, oto.listEntities(path).then((all) => new Map((Array.isArray(all) ? all : []).map((e) => [idOf(e), e]))));
+    return lists.get(path);
+  };
+  return {
+    getApi: async (id) => (await listed(API_BASE)).get(id) ?? null,
+    getSubscription: async (id) => (await listed(SUB_BASE)).get(id) ?? null,
+    getApikey: async (clientId) => (await listed('/api/apikeys', (k) => k.clientId)).get(clientId) ?? null,
+    getEntity: async (path, id) => (await listed(path)).get(id) ?? null,
+    listApis: async () => [...(await listed(API_BASE)).values()],
+  };
+}
+
+// Calls a sweep makes one after the other, at most `perSecond`, where the gateway has no list to read them from (the
+// quotas of a key): what the gateway lets one address do is shared with the product's other calls.
+export function pacer(perSecond = 10) {
+  const gap = 1000 / perSecond;
+  let next = 0;
+  return async () => {
+    const now = Date.now();
+    const wait = next - now;
+    next = Math.max(now, next) + gap;
+    if (wait > 0) await Bun.sleep(wait);
+  };
+}
+
 // the gateway's plugin catalog, kept a minute: the flows tab, the plugin editor and the validation
 // of a draft read it often. Empty when the gateway cannot be reached and was never read
 let pluginCatalog = { at: 0, list: null };

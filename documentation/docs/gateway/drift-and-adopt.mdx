@@ -12,7 +12,8 @@ shows it readably, and lets you repair it — or take over what already runs.
 ## Drift detection
 
 Every `APIM_DRIFT_INTERVAL_MS` (one minute by default), and on demand, the product compares what
-should run with what the gateway holds:
+should run with what the gateway holds — read a list a kind of entity, a handful of calls whatever the
+size of the installation:
 
 - **APIs**: the `Api` entity computed from the deployed snapshot against the actual one — every
   field the product writes: its name, domain, context path, state, location, the ownership marker,

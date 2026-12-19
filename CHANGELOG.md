@@ -272,6 +272,11 @@ The notes of each release: the section of a version is the body of its GitHub re
 - **The theme a portal opens in**, for a visitor who chose none: their system's, light or dark
   (`theme.default`, themed and templates) — written into the page served, so that a portal that opens dark is dark
   from its first paint. The switch of the header stays the visitor's. Console: Developer portal › Design › Opens in.
+- **The drift detection reads the gateway a list a kind of entity**: it read each API, each derived object, each
+  subscription and each key on its own, every minute — on a gateway of a few hundred APIs, past the calls one address
+  may make (`perIpThrottlingQuota` of the gateway, 500 in 10 seconds by default), the gateway then refusing the
+  product's other calls (`429`) until the window ended. The keys told before they expire or rotate are read in one
+  list too, the quotas of the keys told as they are spent spaced (10 reads a second at most).
 
 ### Upgrades
 

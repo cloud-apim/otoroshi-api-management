@@ -6,7 +6,7 @@
 import { db, newId } from '../db/index.js';
 import { diff } from '../domain/diff.js';
 import { normalizeDraft, defaultPlan, PUBLIC_PLAN_ID } from '../domain/model.js';
-import { DERIVED_PATHS, META, OWNER_MARKER, oto } from './client.js';
+import { DERIVED_PATHS, META, OWNER_MARKER, oto, gatewayView } from './client.js';
 import { open, seal } from '../domain/secrets.js';
 import { recordSharedCredential } from '../domain/subscriptions.js';
 import { API_OWNED, PLAN_OWNED, apiBase, backendBase, planBase, presetBase, routeBase, slotBase, targetBase } from './projection.js';
@@ -26,7 +26,7 @@ async function saveReport(r) {
     do update set status = excluded.status, diff = excluded.diff, checked_at = now(), workspace_id = excluded.workspace_id`;
 }
 
-export async function checkApi(api) {
+export async function checkApi(api, gw = oto) {
   const dep = (await db`select d.*, s.content, s.number from api_deployments d join api_snapshots s on s.id = d.snapshot_id
     where d.api_id = ${api.id} and d.status = 'deployed' and d.action = 'deploy' order by d.finished_at desc limit 1`)[0];
   const lastAction = (await db`select action from api_deployments where api_id = ${api.id} and status = 'deployed' order by finished_at desc limit 1`)[0];
@@ -37,11 +37,11 @@ export async function checkApi(api) {
   // where its workspace projects its entities: a location changed is a drift until it is deployed again
   const location = await workspaceLocation(api.workspace_id);
   const expected = buildOtoroshiApi(dep.content, { snapshotId: dep.snapshot_id, snapshotNumber: dep.number, lifecycle: api.lifecycle, location });
-  const actual = await oto.getApi(api.id);
+  const actual = await gw.getApi(api.id);
   const changes = actual ? diff(comparableApi(expected), comparableApi(actual)) : [];
   // the derived objects drift too: they are the product's, even though they live apart
   for (const d of derivedEntities(dep.content, { location })) {
-    const got = await oto.getEntity(d.path, d.id);
+    const got = await gw.getEntity(d.path, d.id);
     if (!got) changes.push({ op: 'remove', path: `derived[${d.kind} ${d.id}]`, before: 'present' });
     else diff(comparableDerived(d.entity), comparableDerived(got), `derived[${d.kind} ${d.entity.name}]`, changes);
   }
@@ -58,9 +58,9 @@ export async function checkApi(api) {
   return report;
 }
 
-export async function checkSubscription(sub) {
+export async function checkSubscription(sub, gw = oto) {
   if (!['active', 'suspended', 'expired'].includes(sub.status)) return null;
-  const actual = await oto.getSubscription(sub.id);
+  const actual = await gw.getSubscription(sub.id);
   const changes = [];
   if (actual) {
     const wanted = sub.status === 'active' ? 'enabled' : 'disabled';
@@ -89,7 +89,7 @@ export async function checkSubscription(sub) {
     if (JSON.stringify(wantedRl) !== JSON.stringify(actualRl)) changes.push({ op: 'change', path: 'rate_limiting', before: wantedRl, after: actualRl });
     // its own AI budget
     if (draft?.type === 'ai' && normalizeOverrides(sub.overrides).aiBudget) {
-      const got = await oto.getEntity(DERIVED_PATHS.AiBudget, ownBudgetId(sub.id)).catch(() => null);
+      const got = await gw.getEntity(DERIVED_PATHS.AiBudget, ownBudgetId(sub.id)).catch(() => null);
       const want = ownBudget(sub, { name: '', version: '' }, derivedBudget({ id: sub.api_id, name: '', version: '' }, { id: sub.plan_id, name: '', aiBudget: { ...normalizeOverrides(sub.overrides).aiBudget, mode: 'described' } }, {}), {});
       if (!got) changes.push({ op: 'remove', path: `aiBudget[${ownBudgetId(sub.id)}]`, before: 'present' });
       else if (JSON.stringify(comparableBudget(want)) !== JSON.stringify(comparableBudget(got))) changes.push({ op: 'change', path: `aiBudget[${ownBudgetId(sub.id)}]`, before: comparableBudget(want), after: comparableBudget(got) });
@@ -100,14 +100,14 @@ export async function checkSubscription(sub) {
     // the key Otoroshi provisioned for the client id of a token or certificate subscription
     if (IDENTITY_KINDS.includes(sub.auth_kind))
       for (const ref of actual.token_refs || []) {
-        const key = ref.apikey ? await oto.getApikey(ref.apikey) : null;
+        const key = ref.apikey ? await gw.getApikey(ref.apikey) : null;
         if (!key) changes.push({ op: 'remove', path: `apikey[${ref.apikey}]`, before: 'present' });
         else if (key.enabled !== (sub.status === 'active'))
           changes.push({ op: 'change', path: `apikey[${ref.apikey}].enabled`, before: sub.status === 'active', after: key.enabled });
       }
     const creds = await db`select * from credentials where subscription_id = ${sub.id} and status = 'active'`;
     for (const c of creds) {
-      const key = await oto.getApikey(c.client_id);
+      const key = await gw.getApikey(c.client_id);
       if (!key) changes.push({ op: 'remove', path: `apikey[${c.client_id}]`, before: 'present' });
       else {
         if (key.enabled !== (sub.status === 'active'))
@@ -125,7 +125,7 @@ export async function checkSubscription(sub) {
       const ref = (actual.token_refs || []).find((r) => r.shared);
       if (shared && ref?.apikey && ref.apikey !== shared.client_id)
         changes.push({ op: 'change', path: 'token_refs.shared', before: shared.client_id, after: ref.apikey });
-      const key = shared ? await oto.getApikey(shared.client_id) : null;
+      const key = shared ? await gw.getApikey(shared.client_id) : null;
       if (shared && !key) changes.push({ op: 'remove', path: `apikey[${shared.client_id}]`, before: 'present' });
       else if (key) {
         if (key.enabled !== true) changes.push({ op: 'change', path: `apikey[${shared.client_id}].enabled`, before: true, after: key.enabled });
@@ -152,9 +152,10 @@ export async function runDriftDetection({ workspaceId = null } = {}) {
   const started = Date.now();
   const apis = await db`select * from apis where (${workspaceId}::text is null or workspace_id = ${workspaceId})`;
   const results = { apis: 0, subscriptions: 0, drifted: 0, missing: 0, errors: [] };
+  const gw = gatewayView();
   for (const api of apis) {
     try {
-      const r = await checkApi(api);
+      const r = await checkApi(api, gw);
       if (r) {
         results.apis++;
         if (r.status === 'drifted') results.drifted++;
@@ -167,7 +168,7 @@ export async function runDriftDetection({ workspaceId = null } = {}) {
   const subs = await db`select * from subscriptions where status in ('active', 'suspended', 'expired') and (${workspaceId}::text is null or workspace_id = ${workspaceId})`;
   for (const s of subs) {
     try {
-      const r = await checkSubscription(s);
+      const r = await checkSubscription(s, gw);
       if (r) {
         results.subscriptions++;
         if (r.status === 'drifted') results.drifted++;
@@ -179,7 +180,7 @@ export async function runDriftDetection({ workspaceId = null } = {}) {
   }
   // unmanaged apis on the gateway: candidates for adopt mode
   try {
-    const all = (await oto.listApis()) || [];
+    const all = await gw.listApis();
     const unmanaged = all.filter((a) => a.metadata?.[META.createdBy] !== OWNER_MARKER);
     await db`delete from drift_reports where status = 'unmanaged'`;
     for (const a of unmanaged) {
